@@ -1,7 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
+import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse, WeeklySummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
 type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
@@ -25,9 +25,10 @@ export class HomeComponent {
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
-  readonly weeklyNarrative = computed(() => this.summary()?.weeklySummary.content ?? null);
-  readonly weeklySummaryStatus = computed(() => this.summary()?.weeklySummary.status ?? 'pending');
-  readonly weeklySummaryIsCurrent = computed(() => this.summary()?.weeklySummary.isCurrent ?? false);
+  readonly weeklySummary = signal<WeeklySummaryResponse | null>(null);
+  readonly weeklyNarrative = computed(() => this.weeklySummary()?.content ?? null);
+  readonly weeklySummaryStatus = computed(() => this.weeklySummary()?.status ?? 'pending');
+  readonly weeklySummaryIsCurrent = computed(() => this.weeklySummary()?.isCurrent ?? false);
   readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
@@ -43,9 +44,10 @@ export class HomeComponent {
     this.state.set('loading');
     try {
       const date = this.todayKey();
-      const [review, summary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date)]);
+      const [review, summary, weeklySummary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date), this.reviewApi.getWeeklySummary(date)]);
       this.summary.set(summary);
-      if (summary.weeklySummary.status === 'pending' || summary.weeklySummary.status === 'generating') {
+      this.weeklySummary.set(weeklySummary);
+      if (weeklySummary.status === 'pending' || weeklySummary.status === 'generating') {
         await this.waitForWeeklySummary(date);
       }
       if (!review) {
@@ -82,9 +84,9 @@ export class HomeComponent {
     for (let attempt = 0; attempt < 12; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1000));
       try {
-        const updated = await this.reviewApi.getReviewSummary(date);
-        this.summary.set(updated);
-        if (updated.weeklySummary.status !== 'pending' && updated.weeklySummary.status !== 'generating') return;
+        const updated = await this.reviewApi.getWeeklySummary(date);
+        this.weeklySummary.set(updated);
+        if (updated.status !== 'pending' && updated.status !== 'generating') return;
       } catch {
         return;
       }
