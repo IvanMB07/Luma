@@ -40,12 +40,18 @@ export class QuestionnaireComponent {
     ...(this.includeComplementary() ? COMPLEMENTARY_QUESTIONS : [])
   ]);
   readonly currentIndex = signal(0);
+  readonly editingFromReview = signal(false);
   readonly answers = signal<Record<string, AnswerDraft>>({});
   readonly customEmotions = signal<string[]>([]);
   readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
   readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
   readonly completedCount = computed(() =>
     this.questions().filter(question => this.hasAnswer(question)).length
+  );
+  readonly unansweredCount = computed(() => this.questions().length - this.completedCount());
+  readonly reviewProgress = computed(() => this.questions().length
+    ? (this.completedCount() / this.questions().length) * 100
+    : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
 
@@ -109,6 +115,10 @@ export class QuestionnaireComponent {
   }
 
   next(): void {
+    if (this.editingFromReview()) {
+      this.returnToReview();
+      return;
+    }
     this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
       this.animateQuestionChange(() => {
@@ -122,6 +132,10 @@ export class QuestionnaireComponent {
   }
 
   previous(): void {
+    if (this.editingFromReview()) {
+      this.returnToReview();
+      return;
+    }
     if (this.currentIndex() > 0) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index - 1);
@@ -151,10 +165,18 @@ export class QuestionnaireComponent {
   }
 
   editAnswer(index: number): void {
+    this.editingFromReview.set(true);
     this.currentIndex.set(index);
     this.questionTransition.set(false);
     this.screen.set('questions');
     this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
+  }
+
+  returnToReview(): void {
+    this.editingFromReview.set(false);
+    this.questionTransition.set(true);
+    this.screen.set('review');
+    this.saveDraft();
   }
 
   goToClosing(): void {
@@ -201,12 +223,13 @@ export class QuestionnaireComponent {
     this.answers.set({});
     this.currentIndex.set(0);
     this.includeComplementary.set(false);
+    this.editingFromReview.set(false);
     this.screen.set('welcome');
   }
 
   displayValue(question: QuestionDefinition): string {
     const value = this.answerValue(question.id);
-    if (value === null || value === '') return 'Sin respuesta';
+    if (value === null || value === '') return this.answerDetail(question.id).trim() || 'Sin respuesta';
     const option = this.optionsFor(question).find(item => item.value === value);
     const shownValue = option?.label ?? String(value);
     const detail = this.answerDetail(question.id);
