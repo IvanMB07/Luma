@@ -1,7 +1,11 @@
 <main class="page-shell">
   <header class="page-header"><p class="eyebrow">TU ESPACIO PERSONAL</p><h1>Perfil</h1><p class="intro">Tu cuenta y tus preferencias de Luma.</p></header>
   <section class="profile-card"><span class="profile-indicator"></span><div><span class="muted">Sesión iniciada como</span><strong>{{ auth.user()?.username }}</strong></div></section>
-  <section class="settings-card"><p class="eyebrow">PREFERENCIAS</p><p>La configuración de tu experiencia estará disponible aquí.</p></section>
+  <section class="settings-card">
+    <p class="eyebrow">PREFERENCIAS</p>
+    <p>Estamos preparando los recordatorios diarios de Luma para que puedas elegir cuándo recibir un pequeño aviso para tu reflexión.</p>
+    <p class="notification-note">En iPhone, las notificaciones estarán disponibles cuando instales Luma desde Safari en la pantalla de inicio y autorices los avisos.</p>
+  </section>
   <button class="logout-button" type="button" (click)="logout()">Cerrar sesión</button>
 </main>
 <app-navigation />

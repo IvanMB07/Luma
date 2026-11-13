@@ -6,3 +6,5 @@
 .logout-button{width:100%;min-height:48px;margin-top:24px;border:1px solid rgba(255,150,63,.28);border-radius:13px;background:rgba(255,150,63,.08);color:var(--luma-accent);font-size:13px;font-weight:600;cursor:pointer}
 
 .page-shell::-webkit-scrollbar{display:none}
+
+.notification-note{margin-top:12px!important;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:12px!important;color:var(--luma-text-muted)!important;line-height:1.6}
