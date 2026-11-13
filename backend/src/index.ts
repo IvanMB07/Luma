@@ -34,7 +34,7 @@ export default {
 			}
 		}
 
-		if (url.pathname === "/api/reviews" || url.pathname.startsWith("/api/analyses/")) {
+		if (url.pathname === "/api/reviews" || url.pathname.startsWith("/api/reviews/") || url.pathname.startsWith("/api/analyses/")) {
 			try {
 				return await handleAnalysisRequest(request, env.luma_db, env.AI, context);
 			} catch {

@@ -173,7 +173,7 @@
       <header class="analysis-header">
         <div class="analysis-status-line">
           <span class="analysis-mark" aria-hidden="true">✓</span>
-          <p class="analysis-kicker">TU DÍA QUEDA GUARDADO</p>
+          <p class="analysis-kicker">{{ existingReviewNotice() ? 'REVISIÓN DE HOY' : analysisStatus() === 'error' && analysisMessage() ? 'NO SE HA PODIDO COMPROBAR' : 'TU DÍA QUEDA GUARDADO' }}</p>
         </div>
         @if (existingReviewNotice()) {
           <h1>Hoy ya has hecho tu revisión.</h1>

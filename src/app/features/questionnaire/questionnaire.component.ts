@@ -92,6 +92,7 @@ export class QuestionnaireComponent {
       this.isTransitioning.set(false);
       this.analysisStatus.set('error');
       this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
+      this.screen.set('analysis');
     }
   }
 
