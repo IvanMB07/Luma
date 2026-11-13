@@ -620,28 +620,25 @@
 .choice-option.selected::before {
   content: "";
   position: absolute;
-  inset: -9px;
-  z-index: 1;
-  padding: 2px;
-  border-radius: 23px;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(255,130,43,.05) 38deg,
-    rgba(255,153,75,.9) 82deg,
-    rgba(255,207,156,.68) 108deg,
-    rgba(255,126,36,.1) 148deg,
-    transparent 192deg,
-    transparent 255deg,
-    rgba(255,153,75,.58) 316deg,
-    transparent 360deg
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  filter: blur(8px);
-  opacity: .82;
-  animation: selection-edge-travel 6.5s linear infinite;
+  inset: -5px;
+  z-index: 0;
+  border: 2px solid transparent;
+  border-radius: 21px;
+  background:
+    linear-gradient(#1b1816, #1b1816) padding-box,
+    conic-gradient(
+      from 0deg,
+      rgba(255,145,65,.04),
+      rgba(255,145,65,.12) 24%,
+      rgba(255,190,132,.88) 38%,
+      rgba(255,126,36,.12) 54%,
+      rgba(255,145,65,.04) 72%,
+      rgba(255,190,132,.5) 88%,
+      rgba(255,145,65,.04)
+    ) border-box;
+  filter: blur(6px);
+  opacity: .72;
+  animation: choice-perimeter-light 7s linear infinite;
   pointer-events: none;
 }
 .choice-option.selected::after {
@@ -652,6 +649,9 @@
   border: 1px solid rgba(255,166,99,.4);
   border-radius: 16px;
   pointer-events: none;
+}
+@keyframes choice-perimeter-light {
+  to { transform: rotate(360deg); }
 }
 .emotion-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .emotion-grid .choice-option { min-height: 50px; }
