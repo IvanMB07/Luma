@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
+import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
 
@@ -54,8 +55,11 @@ export class QuestionnaireComponent {
     : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+  readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
+  readonly analysisContent = signal<AnalysisContent | null>(null);
+  readonly analysisMessage = signal('');
 
-  constructor() {
+  constructor(private readonly reviewApi: DailyReviewApiService) {
     this.restoreCustomEmotions();
     this.restoreDraft();
   }
@@ -186,9 +190,13 @@ export class QuestionnaireComponent {
   finish(): void {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
-    this.transitionTimer = setTimeout(() => {
+    this.analysisStatus.set('saving');
+    this.analysisContent.set(null);
+    this.analysisMessage.set('');
+    this.transitionTimer = setTimeout(async () => {
       const completedAt = new Date().toISOString();
-      const answers: DailyAnswer[] = this.questions().map(question => {
+      const questions = this.questions();
+      const answers: DailyAnswer[] = questions.map(question => {
         const draft = this.answers()[question.id];
         return {
           questionId: question.id,
@@ -206,15 +214,53 @@ export class QuestionnaireComponent {
         createdAt: completedAt,
         completedAt
       };
+      this.screen.set('analysis');
       try {
         localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
         localStorage.removeItem('luma:questionnaire-draft');
       } catch {
-        // The completed state remains available in memory if browser storage is unavailable.
+        // The server remains the source of truth for completed reviews.
       }
-      this.screen.set('analysis');
-      this.isTransitioning.set(false);
+
+      try {
+        const saved = await this.reviewApi.completeReview(
+          this.getTodayKey(),
+          answers.map((answer, index) => ({
+            ...answer,
+            questionType: questions[index].type,
+            section: questions[index].section
+          }))
+        );
+        await this.waitForAnalysis(saved.analysisId);
+      } catch {
+        this.analysisStatus.set('error');
+        this.analysisMessage.set('No se ha podido guardar la revisión o iniciar el análisis. Comprueba tu conexión e inténtalo de nuevo.');
+      } finally {
+        this.isTransitioning.set(false);
+      }
     }, 1450);
+  }
+
+  private async waitForAnalysis(analysisId: string): Promise<void> {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const analysis = await this.reviewApi.getAnalysis(analysisId);
+      this.analysisStatus.set(analysis.status);
+      if (analysis.status === 'completed') {
+        this.analysisContent.set(analysis.content);
+        return;
+      }
+      if (analysis.status === 'insufficient_data') {
+        this.analysisMessage.set('Hoy has dejado pocas respuestas para elaborar una reflexión con fundamento. La revisión sí se ha guardado.');
+        return;
+      }
+      if (analysis.status === 'error') {
+        this.analysisMessage.set('La revisión se ha guardado, pero no se ha podido generar el análisis.');
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    this.analysisStatus.set('pending');
+    this.analysisMessage.set('La revisión está guardada. El análisis sigue preparándose; vuelve a esta pantalla dentro de un momento.');
   }
 
   startAnotherReview(): void {
