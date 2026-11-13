@@ -46,6 +46,10 @@ export class QuestionnaireComponent {
     this.includeComplementary.set(value);
   }
 
+  ticks(scale: { min: number; max: number }): number[] {
+    return Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index);
+  }
+
   answerValue(questionId: string): string | number | null {
     return this.answers()[questionId]?.value ?? null;
   }
