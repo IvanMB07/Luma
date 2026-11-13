@@ -1,6 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -29,7 +28,6 @@ export class HomeComponent {
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
   constructor(
-    readonly auth: AuthService,
     private readonly reviewApi: DailyReviewApiService,
     private readonly router: Router
   ) {
