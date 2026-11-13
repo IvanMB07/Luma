@@ -11,14 +11,14 @@
   "background_color": "#100f0e",
   "theme_color": "#100f0e",
   "categories": [
-    "lifestyle",
-    "health"
+    "lifestyle"
   ],
   "icons": [
     {
-      "src": "/favicon.ico",
+      "src": "/icons/luma.svg",
       "sizes": "any",
-      "type": "image/x-icon"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }
