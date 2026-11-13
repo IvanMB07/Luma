@@ -1,6 +1,10 @@
 <nav class="bottom-nav" aria-label="Navegación principal">
-  <a class="nav-item" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="nav-icon">⌂</span><span>Inicio</span></a>
-  <a class="nav-item" routerLink="/statistics" routerLinkActive="active"><span class="nav-icon">◷</span><span>Estadísticas</span></a>
-  <a class="nav-item" routerLink="/history" routerLinkActive="active"><span class="nav-icon">▤</span><span>Historial</span></a>
-  <a class="nav-item" routerLink="/profile" routerLinkActive="active"><span class="nav-icon">○</span><span>Perfil</span></a>
+  <a class="nav-item" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="nav-icon" aria-hidden="true">⌂</span><span>Inicio</span></a>
+  <a class="nav-item" routerLink="/statistics" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◷</span><span>Estadísticas</span></a>
+  <a class="nav-orb-link" routerLink="/review" aria-label="Comenzar la revisión diaria">
+    <span class="nav-orb-art" aria-hidden="true"><span class="nav-orb-shadow"></span><span class="nav-orb-core"></span></span>
+    <span class="nav-orb-label">Revisión</span>
+  </a>
+  <a class="nav-item" routerLink="/history" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Historial</span></a>
+  <a class="nav-item" routerLink="/profile" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">○</span><span>Perfil</span></a>
 </nav>
