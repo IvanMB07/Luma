@@ -21,6 +21,19 @@ export interface AnalysisResponse {
   content: AnalysisContent | null;
 }
 
+export interface ReviewSummaryEntry {
+  date: string;
+  dayRating: number | null;
+  energy: number | null;
+  rest: number | null;
+}
+
+export interface ReviewSummaryResponse {
+  from: string;
+  to: string;
+  reviews: ReviewSummaryEntry[];
+}
+
 export interface ExistingDailyReview {
   reviewId: string;
   analysisId: string;
@@ -48,6 +61,12 @@ export class DailyReviewApiService {
   getTodayReview(date: string): Promise<ExistingDailyReview | null> {
     return firstValueFrom(
       this.http.get<ExistingDailyReview | null>(`/api/reviews/today?date=${encodeURIComponent(date)}`, { withCredentials: true })
+    );
+  }
+
+  getReviewSummary(date: string): Promise<ReviewSummaryResponse> {
+    return firstValueFrom(
+      this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?date=${encodeURIComponent(date)}`, { withCredentials: true })
     );
   }
 

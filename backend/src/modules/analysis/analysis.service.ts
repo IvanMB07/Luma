@@ -367,3 +367,34 @@ export async function getReviewForDate(
 		.bind(userId, date)
 		.first<{ reviewId: string; analysisId: string }>();
 }
+
+
+export interface ReviewSummaryAnswer {
+  review_date: string;
+  question_key: string;
+  value_json: string;
+}
+
+export async function getReviewSummary(database: D1Database, userId: string, fromDate: string, toDate: string) {
+  const rows = await database.prepare(
+    `SELECT daily_reviews.review_date AS review_date, questions.question_key, answers.value_json
+     FROM daily_reviews
+     INNER JOIN answers ON answers.review_id = daily_reviews.id
+     INNER JOIN questions ON questions.id = answers.question_id
+     WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
+       AND daily_reviews.review_date BETWEEN ? AND ?
+       AND questions.question_key IN ('day-rating', 'energy', 'rest')
+     ORDER BY daily_reviews.review_date ASC`
+  ).bind(userId, fromDate, toDate).all<ReviewSummaryAnswer>();
+  const byDate = new Map<string, { date: string; dayRating: number | null; energy: number | null; rest: number | null }>();
+  for (const row of rows.results ?? []) {
+    const entry = byDate.get(row.review_date) ?? { date: row.review_date, dayRating: null, energy: null, rest: null };
+    const value = JSON.parse(row.value_json) as unknown;
+    const numeric = typeof value === 'number' && Number.isFinite(value) ? value : null;
+    if (row.question_key === 'day-rating') entry.dayRating = numeric;
+    if (row.question_key === 'energy') entry.energy = numeric;
+    if (row.question_key === 'rest') entry.rest = numeric;
+    byDate.set(row.review_date, entry);
+  }
+  return [...byDate.values()];
+}

@@ -2,7 +2,7 @@ import { Component, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { AnalysisResponse, DailyReviewApiService } from '../../core/services/daily-review-api.service';
+import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
 
 type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
 
@@ -23,6 +23,11 @@ export class HomeComponent {
   }).format(new Date());
   readonly state = signal<HomeState>('loading');
   readonly analysis = signal<AnalysisResponse | null>(null);
+  readonly summary = signal<ReviewSummaryResponse | null>(null);
+  readonly averageDay = computed(() => this.average('dayRating'));
+  readonly averageEnergy = computed(() => this.average('energy'));
+  readonly averageRest = computed(() => this.average('rest'));
+  readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
   constructor(
@@ -37,7 +42,8 @@ export class HomeComponent {
     this.state.set('loading');
     try {
       const date = this.todayKey();
-      const review = await this.reviewApi.getTodayReview(date);
+      const [review, summary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date)]);
+      this.summary.set(summary);
       if (!review) {
         this.analysis.set(null);
         this.state.set('empty');
@@ -51,6 +57,25 @@ export class HomeComponent {
     }
   }
 
+  average(key: 'dayRating' | 'energy' | 'rest'): string {
+    const values = (this.summary()?.reviews ?? []).map(review => review[key]).filter((value): value is number => value !== null);
+    if (!values.length) return '—';
+    return (values.reduce((total, value) => total + value, 0) / values.length).toFixed(1).replace('.', ',');
+  }
+
+  dateOffset(offset: number): string {
+    const date = new Date(); date.setDate(date.getDate() - offset); return this.localDateKey(date);
+  }
+
+  weekdayLetter(offset: number): string {
+    const date = new Date(); date.setDate(date.getDate() - offset);
+    return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' }).format(date);
+  }
+
+  scrollToSummary(): void {
+    document.getElementById('weekly-summary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   startReview(): void {
     void this.router.navigateByUrl('/review');
   }
@@ -61,8 +86,11 @@ export class HomeComponent {
   }
 
   private todayKey(): string {
-    const now = new Date();
-    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    return this.localDateKey(new Date());
+  }
+
+  private localDateKey(date: Date): string {
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return localDate.toISOString().slice(0, 10);
   }
 }

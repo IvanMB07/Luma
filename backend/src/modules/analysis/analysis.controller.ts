@@ -4,6 +4,7 @@ import {
 	generateDailyAnalysis,
 	getAnalysis,
 	getReviewForDate,
+	getReviewSummary,
 	type WorkersAiBinding,
 } from "./analysis.service";
 
@@ -35,6 +36,19 @@ export async function handleAnalysisRequest(
 	const url = new URL(request.url);
 	const session = await getSessionUser(database, request, url);
 	if (!session) return json({ error: "No hay una sesión activa." }, 401);
+
+	if (url.pathname === "/api/reviews/summary") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const date = url.searchParams.get("date");
+		if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const from = new Date(date + "T12:00:00.000Z");
+		from.setUTCDate(from.getUTCDate() - 6);
+		const fromDate = from.toISOString().slice(0, 10);
+		const reviews = await getReviewSummary(database, session.user.id, fromDate, date);
+		return json({ from: fromDate, to: date, reviews }, 200, session.responseHeaders);
+	}
 
 	if (url.pathname === "/api/reviews/today") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });

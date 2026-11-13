@@ -1,62 +1,54 @@
 <main class="home-shell">
-  <header class="home-top">
+  <header class="home-top home-arrive">
     <div class="brand-mark" aria-label="Luma">luma<span>.</span></div>
     <p class="home-date">{{ dateLabel }}</p>
   </header>
-
-  <section class="welcome-copy">
+  <section class="welcome-copy home-arrive">
     <p class="eyebrow">{{ greeting }}</p>
-    <h1>Un espacio para<br>volver a <em>ti.</em></h1>
-    <p class="welcome-description">Un momento para reconocer lo que has vivido, sin prisa y sin exigencias.</p>
+    <h1>No todos los días<br>tienen que ser<br>extraordinarios para<br>merecer ser <em>recordados.</em></h1>
   </section>
-
-  <section class="daily-card" aria-live="polite">
+  <section class="daily-card home-arrive" aria-live="polite">
     @if (state() === 'loading') {
-      <div class="card-orb is-loading" aria-hidden="true"></div>
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>Un momento para ti.</h2>
-      <p class="card-description">Estamos preparando tu espacio…</p>
+      <div class="card-orb is-loading" aria-hidden="true"></div><p class="card-label">TU DÍA, A SU RITMO</p><h2>Un momento para ti.</h2><p class="card-description">Estamos preparando tu espacio…</p>
     } @else if (state() === 'error') {
-      <div class="card-orb" aria-hidden="true"></div>
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>No hemos podido cargar tu día.</h2>
-      <p class="card-description">Comprueba tu conexión e inténtalo de nuevo.</p>
-      <button class="text-action" type="button" (click)="loadToday()">Volver a intentar <span>↗</span></button>
+      <div class="card-orb" aria-hidden="true"></div><p class="card-label">TU DÍA, A SU RITMO</p><h2>No hemos podido cargar tu día.</h2><p class="card-description">Comprueba tu conexión e inténtalo de nuevo.</p><button class="primary-action" type="button" (click)="loadToday()">Volver a intentar <span>↗</span></button>
     } @else if (state() === 'reviewed') {
-      <div class="card-topline"><span class="status-dot"></span><span>UN MOMENTO PARA RECORDAR</span></div>
-      <h2>Hoy ya has estado aquí.</h2>
-      <p class="card-description">Tu revisión está guardada. Puedes volver a leer lo que has descubierto sobre tu día.</p>
+      <div class="card-topline"><span class="status-dot"></span><span>UN MOMENTO PARA RECORDAR</span></div><h2>Hoy ya has estado aquí.</h2><p class="card-description">Tu revisión está guardada. Puedes volver a leer lo que has descubierto sobre tu día.</p>
       @if (analysis()?.status === 'completed' && analysis()?.content; as content) {
-        <div class="analysis-preview">
-          <span class="preview-label">TU REFLEXIÓN</span>
-          <p>{{ content.headline }}</p>
-        </div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Volver a mi reflexión <span>→</span></button>
+        <div class="analysis-preview"><span class="preview-label">TU REFLEXIÓN</span><p>{{ content.headline }}</p></div><button class="primary-action" type="button" (click)="openAnalysis()">Volver a mi reflexión <span>→</span></button>
       } @else if (analysis()?.status === 'pending' || analysis()?.status === 'generating') {
-        <div class="analysis-preview"><span class="preview-label">TU REFLEXIÓN</span><p>Estamos preparando una mirada a tu día.</p></div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Ver estado <span>→</span></button>
+        <div class="analysis-preview"><span class="preview-label">TU REFLEXIÓN</span><p>Estamos preparando una mirada a tu día.</p></div><button class="primary-action" type="button" (click)="openAnalysis()">Ver estado <span>→</span></button>
       } @else {
-        <div class="analysis-preview"><span class="preview-label">TU REFLEXIÓN</span><p>{{ analysis()?.status === 'insufficient_data' ? 'Hoy no había suficientes respuestas para elaborar una reflexión.' : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p></div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Ver mi revisión <span>→</span></button>
+        <div class="analysis-preview"><span class="preview-label">TU REFLEXIÓN</span><p>{{ analysis()?.status === 'insufficient_data' ? 'Hoy no había suficientes respuestas para elaborar una reflexión.' : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p></div><button class="primary-action" type="button" (click)="openAnalysis()">Ver mi revisión <span>→</span></button>
       }
     } @else {
-      <div class="card-orb" aria-hidden="true"></div>
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>¿Cómo quieres recordar hoy?</h2>
-      <p class="card-description">Regálate unos minutos para poner en palabras lo que ha sido importante.</p>
-      <button class="primary-action" type="button" (click)="startReview()">Dedicar un momento <span>→</span></button>
+      <div class="card-orb" aria-hidden="true"></div><p class="card-label">TU DÍA, A SU RITMO</p><h2>¿Cómo quieres recordar hoy?</h2><p class="card-description">Regálate unos minutos para poner en palabras lo que ha sido importante.</p><button class="primary-action" type="button" (click)="startReview()">Dedicar un momento <span>→</span></button>
     }
   </section>
-
-  <section class="home-note">
-    <span class="note-line" aria-hidden="true"></span>
-    <p>No todos los días tienen que ser extraordinarios para merecer ser recordados.</p>
+  <section class="weekly-summary home-arrive" id="weekly-summary">
+    <div class="section-heading"><div><p class="eyebrow">UNA MIRADA A TU SEMANA</p><h2>Lo que vas viviendo.</h2></div><span class="summary-period">7 DÍAS</span></div>
+    @if (state() === 'loading') {
+      <p class="summary-empty">Recopilando tus últimos días…</p>
+    } @else if (reviewedDays() === 0) {
+      <p class="summary-empty">Cuando completes tus primeras revisiones, aquí podrás ver cómo han sido tus últimos días.</p>
+    } @else {
+      <div class="summary-grid">
+        <article class="summary-stat"><span class="stat-value">{{ reviewedDays() }}<small>/7</small></span><span class="stat-label">DÍAS CON REVISIÓN</span></article>
+        <article class="summary-stat"><span class="stat-value">{{ averageDay() }}<small>/10</small></span><span class="stat-label">VALORACIÓN MEDIA</span></article>
+        <article class="summary-stat"><span class="stat-value">{{ averageEnergy() }}<small>/10</small></span><span class="stat-label">ENERGÍA MEDIA</span></article>
+        <article class="summary-stat"><span class="stat-value">{{ averageRest() }}<small>/10</small></span><span class="stat-label">DESCANSO MEDIO</span></article>
+      </div>
+      <div class="week-dots" aria-label="Revisiones de los últimos siete días">
+        @for (offset of [6,5,4,3,2,1,0]; track offset) {
+          <div class="week-day"><span class="day-dot" [class.has-review]="summary()?.reviews?.some(review => review.date === dateOffset(offset))"></span><span>{{ weekdayLetter(offset) }}</span></div>
+        }
+      </div>
+    }
   </section>
-
   <nav class="bottom-nav" aria-label="Navegación principal">
     <a class="nav-item active" routerLink="/" aria-current="page"><span class="nav-icon">⌂</span><span>Inicio</span></a>
-    <button class="nav-item" type="button" disabled aria-label="Estadísticas, próximamente"><span class="nav-icon">◷</span><span>Estadísticas</span></button>
-    <button class="nav-item" type="button" disabled aria-label="Historial, próximamente"><span class="nav-icon">▤</span><span>Historial</span></button>
-    <button class="nav-item" type="button" disabled aria-label="Perfil, próximamente"><span class="nav-icon">○</span><span>Perfil</span></button>
+    <button class="nav-item" type="button" (click)="scrollToSummary()"><span class="nav-icon">◷</span><span>Estadísticas</span></button>
+    <button class="nav-item" type="button" (click)="openAnalysis()"><span class="nav-icon">▤</span><span>Historial</span></button>
+    <button class="nav-item" type="button" (click)="auth.logout().then(() => router.navigateByUrl('/login'))"><span class="nav-icon">○</span><span>Salir</span></button>
   </nav>
 </main>
