@@ -213,7 +213,7 @@ describe("Weekly AI home summary", () => {
 			password: "correct horse battery staple",
 		});
 		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
-		const request = new IncomingRequest("http://example.com/api/reviews/summary?date=2026-11-13", {
+		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
 			headers: { Cookie: cookie },
 		});
 		const firstContext = createExecutionContext();
@@ -229,7 +229,7 @@ describe("Weekly AI home summary", () => {
 			isCurrent: true,
 		});
 
-		const second = await SELF.fetch("https://example.com/api/reviews/summary?date=2026-11-13", {
+		const second = await SELF.fetch("https://example.com/api/reviews/weekly-summary?date=2026-11-13", {
 			headers: { Cookie: cookie },
 		});
 		expect(second.status).toBe(200);
