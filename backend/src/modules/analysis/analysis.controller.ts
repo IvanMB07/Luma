@@ -1,0 +1,138 @@
+import { getSessionUser } from "../auth/auth.service";
+import {
+	createCompletedReview,
+	generateDailyAnalysis,
+	getAnalysis,
+	getReviewForDate,
+	getReviewSummary,
+	getReviewHistory,
+	requestWeeklySummary,
+	type WorkersAiBinding,
+} from "./analysis.service";
+
+function json(body: unknown, status = 200, headers?: HeadersInit): Response {
+	return Response.json(body, {
+		status,
+		headers: { "Cache-Control": "no-store", ...headers },
+	});
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+	if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) return null;
+	try {
+		const body: unknown = await request.json();
+		return body !== null && typeof body === "object" && !Array.isArray(body)
+			? (body as Record<string, unknown>)
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+export async function handleAnalysisRequest(
+	request: Request,
+	database: D1Database,
+	ai: WorkersAiBinding,
+	context: ExecutionContext,
+): Promise<Response> {
+	const url = new URL(request.url);
+	const session = await getSessionUser(database, request, url);
+	if (!session) return json({ error: "No hay una sesión activa." }, 401);
+
+	if (url.pathname === "/api/reviews/weekly-summary") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const date = url.searchParams.get("date");
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const monday = new Date(date + "T12:00:00.000Z");
+		const day = monday.getUTCDay();
+		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
+		const weekStart = monday.toISOString().slice(0, 10);
+		const sunday = new Date(monday);
+		sunday.setUTCDate(sunday.getUTCDate() + 6);
+		const weekEnd = sunday.toISOString().slice(0, 10);
+		const weeklySummary = await requestWeeklySummary(database, ai, session.user.id, weekStart, weekEnd, context);
+		return json(weeklySummary, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews/summary") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const date = url.searchParams.get("date");
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const monday = new Date(date + "T12:00:00.000Z");
+		const day = monday.getUTCDay();
+		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
+		const fromDate = monday.toISOString().slice(0, 10);
+		const sunday = new Date(monday);
+		sunday.setUTCDate(sunday.getUTCDate() + 6);
+		const toDate = sunday.toISOString().slice(0, 10);
+		const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
+		return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews/history") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const entries = await getReviewHistory(database, session.user.id);
+		return json(entries.map((entry) => {
+			let content: unknown = null;
+			if (typeof entry.content === "string") {
+				try { content = JSON.parse(entry.content); } catch { content = null; }
+			}
+			return { ...entry, content, headline: content && typeof content === "object" && "headline" in content ? (content as { headline: string }).headline : null };
+		}), 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews/today") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const date = url.searchParams.get("date");
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			return json({ error: "La fecha de la revisión no es válida." }, 400, session.responseHeaders);
+		}
+		const review = await getReviewForDate(database, session.user.id, date);
+		return json(review, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews") {
+		if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+		const body = await readJson(request);
+		if (!body) return json({ error: "Se requiere un cuerpo JSON válido." }, 400);
+		const result = await createCompletedReview(database, session.user.id, body.date, body.answers);
+		if ("error" in result) return json({ error: result.error }, result.status, session.responseHeaders);
+
+		if (!result.existing) {
+			context.waitUntil(
+				generateDailyAnalysis(database, ai, session.user.id, result.analysisId, String(body.date)),
+			);
+		}
+		return json(
+			{
+				reviewId: result.reviewId,
+				analysisId: result.analysisId,
+				status: result.existing ? "existing" : "pending",
+			},
+			result.existing ? 200 : 202,
+			session.responseHeaders,
+		);
+	}
+
+	const match = url.pathname.match(/^\/api\/analyses\/([a-f0-9-]{36})$/i);
+	if (match) {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const analysis = await getAnalysis(database, session.user.id, match[1]);
+		if (!analysis) return json({ error: "No se ha encontrado el análisis." }, 404, session.responseHeaders);
+		let content: unknown = null;
+		if (typeof analysis.content === "string") {
+			try {
+				content = JSON.parse(analysis.content);
+			} catch {
+				content = null;
+			}
+		}
+		return json({ ...analysis, content }, 200, session.responseHeaders);
+	}
+
+	return json({ error: "Not found" }, 404);
+}

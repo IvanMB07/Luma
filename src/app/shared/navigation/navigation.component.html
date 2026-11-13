@@ -1,0 +1,21 @@
+<nav class="bottom-nav" aria-label="Navegación principal">
+  <a class="nav-item" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-5.5v-6.5h-4V21H4.5a1 1 0 0 1-1-1z"/></svg>
+    <span>Inicio</span>
+  </a>
+  <a class="nav-item" routerLink="/statistics" routerLinkActive="active">
+    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9"/><path d="M20.5 15A8.5 8.5 0 1 1 9 3.5"/></svg>
+    <span>Estadísticas</span>
+  </a>
+  <a class="nav-orb-link" routerLink="/review" aria-label="Comenzar la revisión diaria">
+    <span class="nav-orb-art" aria-hidden="true"><span class="nav-orb-shadow"></span><span class="nav-orb-core"></span></span>
+  </a>
+  <a class="nav-item" routerLink="/history" routerLinkActive="active">
+    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10M7 7.5h10M7 11.5h10M7 15.5h7"/><path d="M5 2.5h14a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z"/></svg>
+    <span>Historial</span>
+  </a>
+  <a class="nav-item" routerLink="/profile" routerLinkActive="active">
+    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    <span>Perfil</span>
+  </a>
+</nav>

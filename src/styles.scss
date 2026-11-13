@@ -1,1 +1,75 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: dark;
+  --luma-bg: #100f0e;
+  --luma-bg-raised: #171513;
+  --luma-surface: #211e1b;
+  --luma-surface-raised: #292521;
+  --luma-surface-pressed: #332b25;
+  --luma-text: #f2eee9;
+  --luma-text-secondary: #b8afa7;
+  --luma-text-muted: #817971;
+  --luma-border: #39322d;
+  --luma-accent: #ff963f;
+  --luma-accent-strong: #ff8728;
+  --luma-accent-soft: #3a2416;
+  --luma-success: #6bd6a0;
+  --luma-font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --luma-display-font: "Cormorant Garamond", Georgia, serif;
+  --luma-radius-card: 16px;
+  --luma-radius-control: 14px;
+  --luma-radius-pill: 999px;
+  --luma-radius-surface: 16px;
+  --luma-radius-button: 14px;
+  --luma-touch-target: 44px;
+  --luma-button-height: 50px;
+  --luma-button-gradient: linear-gradient(110deg, #ffa34f, #ff8d35);
+  --luma-button-text: #21140b;
+  --luma-text-micro: 11px;
+  --luma-text-small: 13px;
+  --luma-text-body: 15px;
+  --luma-ease: cubic-bezier(.2, .7, .2, 1);
+  font-family: var(--luma-font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+* { box-sizing: border-box; }
+html, body {
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #090807;
+}
+body {
+  height: 100vh;
+  height: 100dvh;
+}
+app-root {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+button, input, textarea { font: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--luma-accent);
+  outline-offset: 3px;
+}
+::selection { background: rgba(255,150,63,.25); }
+
+/* Consistent opacity-only transition when navigating between Luma screens. */
+@keyframes luma-route-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+router-outlet + * {
+  animation: luma-route-fade 420ms ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  router-outlet + * { animation-duration: .01ms !important; }
+}

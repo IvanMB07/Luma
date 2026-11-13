@@ -1,0 +1,40 @@
+<main class="page-shell">
+  <header class="page-header"><p class="eyebrow">TU ESPACIO PERSONAL</p><h1>Perfil</h1><p class="intro">Tu cuenta y tus preferencias de Luma.</p></header>
+  <section class="profile-card"><span class="profile-indicator"></span><div><span class="muted">Sesión iniciada como</span><strong>{{ auth.user()?.username }}</strong></div></section>
+
+  <section class="settings-card">
+    <p class="eyebrow">RECORDATORIO DIARIO</p>
+    <h2>Un momento para ti</h2>
+    <p class="settings-description">Puedes recibir un pequeño aviso para dedicar unos minutos a tu día. Tú decides si activarlo y a qué hora.</p>
+
+    @if (loading()) {
+      <p class="status-text">Cargando tus preferencias…</p>
+    } @else {
+      <label class="time-label" for="reminder-time">Hora del recordatorio</label>
+      <div class="time-control">
+        <input id="reminder-time" type="time" step="300" [value]="settings().time" (change)="setTime($event)" [disabled]="saving()">
+        <button type="button" class="save-button" (click)="saveTime()" [disabled]="saving()">Guardar hora</button>
+      </div>
+      <p class="timezone-note">Hora local · {{ settings().timezone }}</p>
+
+      @if (settings().enabled) {
+        <button type="button" class="disable-button" (click)="disableNotifications()" [disabled]="saving()">Desactivar recordatorio</button>
+      } @else {
+        <button type="button" class="enable-button" (click)="enableNotifications()" [disabled]="saving() || !supported()">Activar recordatorio</button>
+      }
+      @if (!supported()) {
+        <p class="notice">Este navegador no parece ser compatible con notificaciones push.</p>
+      } @else if (!installed()) {
+        <p class="notice">En iPhone, instala Luma desde Safari: Compartir → Añadir a pantalla de inicio. Después, abre Luma desde su icono para activar las notificaciones.</p>
+      } @else if (permission() === 'denied') {
+        <p class="notice">El permiso está bloqueado en el sistema. Puedes modificarlo desde los ajustes de notificaciones.</p>
+      }
+    }
+
+    @if (message()) { <p class="success-message" role="status">{{ message() }}</p> }
+    @if (error()) { <p class="error-message" role="alert">{{ error() }}</p> }
+  </section>
+
+  <button class="logout-button" type="button" (click)="logout()">Cerrar sesión</button>
+</main>
+<app-navigation />
