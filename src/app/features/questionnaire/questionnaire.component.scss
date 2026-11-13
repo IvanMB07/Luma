@@ -14,7 +14,7 @@ h1 { max-width:600px; margin:0; font-size:clamp(32px,5vw,48px); line-height:1.12
 .toggle-copy { display:grid; gap:4px; }
 .toggle-copy strong { font-size:13px; font-weight:600; }
 .toggle-copy small { color:var(--muted); font-size:12px; line-height:1.5; }
-.primary-button { min-height:52px; display:inline-flex; align-items:center; justify-content:center; gap:20px; padding:0 25px; border:0; border-radius:999px; background:var(--accent); color:#211b17; font:650 14px inherit; cursor:pointer; transition:transform .2s,background .2s; }
+.primary-button { min-height:52px; display:inline-flex; align-items:center; justify-content:center; gap:20px; padding:0 25px; border:0; border-radius:999px; background:var(--accent); color:#211b17; font-family:inherit; font-size:14px; font-weight:650; cursor:pointer; transition:transform .2s,background .2s; }
 .primary-button:hover { transform:translateY(-1px); background:#efb17d; }
 .primary-button span { font-size:19px; }
 .time-note { margin:15px 0 0; color:var(--muted); font-size:11px; }
