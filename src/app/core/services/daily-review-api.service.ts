@@ -1,0 +1,48 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { DailyAnswer } from '../models/answer.model';
+
+export interface AnalysisContent {
+  headline: string;
+  overview: string;
+  best_moment: string;
+  reflection: string;
+  improvement: string;
+  intention: string;
+}
+
+export type AnalysisStatus = 'pending' | 'generating' | 'completed' | 'error' | 'insufficient_data';
+
+export interface AnalysisResponse {
+  id: string;
+  status: AnalysisStatus;
+  review_date: string;
+  content: AnalysisContent | null;
+}
+
+interface CompleteReviewResponse {
+  reviewId: string;
+  analysisId: string;
+  status: 'pending';
+}
+
+@Injectable({ providedIn: 'root' })
+export class DailyReviewApiService {
+  constructor(private readonly http: HttpClient) {}
+
+  completeReview(
+    date: string,
+    answers: Array<DailyAnswer & { questionType: string; section: string }>
+  ): Promise<CompleteReviewResponse> {
+    return firstValueFrom(
+      this.http.post<CompleteReviewResponse>('/api/reviews', { date, answers }, { withCredentials: true })
+    );
+  }
+
+  getAnalysis(analysisId: string): Promise<AnalysisResponse> {
+    return firstValueFrom(
+      this.http.get<AnalysisResponse>(`/api/analyses/${analysisId}`, { withCredentials: true })
+    );
+  }
+}
