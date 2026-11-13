@@ -1,5 +1,4 @@
 import { Component, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { DailyReviewApiService, ReviewHistoryEntry } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
@@ -7,7 +6,7 @@ import { NavigationComponent } from '../../shared/navigation/navigation.componen
 @Component({
   selector: 'app-history',
   standalone: true,
-  imports: [NavigationComponent, DatePipe],
+  imports: [NavigationComponent],
   templateUrl: './history.component.html',
   styleUrl: './history.component.scss'
 })
@@ -25,6 +24,10 @@ export class HistoryComponent {
     try { this.entries.set(await this.api.getReviewHistory()); }
     catch { this.error.set(true); }
     finally { this.loading.set(false); }
+  }
+
+  formatDate(value: string): string {
+    return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value + 'T12:00:00'));
   }
 
   openAnalysis(id: string): void {
