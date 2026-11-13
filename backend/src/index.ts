@@ -1,3 +1,4 @@
+import { handleAuthRequest } from "./modules/auth/auth.controller";
 import { getHealthResponse } from "./modules/health/health.controller";
 
 function jsonError(message: string, status: number, headers?: HeadersInit): Response {
@@ -23,6 +24,14 @@ export default {
 			}
 
 			return getHealthResponse(env.luma_db);
+		}
+
+		if (url.pathname.startsWith("/api/auth/")) {
+			try {
+				return await handleAuthRequest(request, env.luma_db);
+			} catch {
+				return jsonError("Internal server error", 500);
+			}
 		}
 
 		return jsonError("Not found", 404);

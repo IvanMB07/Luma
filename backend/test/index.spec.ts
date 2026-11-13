@@ -4,10 +4,22 @@ import {
 	waitOnExecutionContext,
 	SELF,
 } from "cloudflare:test";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import worker from "../src/index";
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
+
+async function resetUsers(): Promise<void> {
+	await env.luma_db.prepare("DELETE FROM users").run();
+}
+
+async function postJson(path: string, body: unknown): Promise<Response> {
+	return SELF.fetch(`https://example.com${path}`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
 
 describe("Health endpoint", () => {
 	it("reports the Worker and D1 as available", async () => {
@@ -83,5 +95,107 @@ describe("Health endpoint", () => {
 
 		expect(response.status).toBe(404);
 		await expect(response.json()).resolves.toEqual({ error: "Not found" });
+	});
+});
+
+describe("Authentication", () => {
+	beforeEach(async () => {
+		await resetUsers();
+	});
+
+	it("registers the first account and issues an HttpOnly session cookie", async () => {
+		const response = await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
+		expect(response.headers.get("Set-Cookie")).toContain("SameSite=Lax");
+		expect(response.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
+		await expect(response.json()).resolves.toMatchObject({
+			user: { username: "ivan" },
+		});
+	});
+
+	it("does not allow a second account to register", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		const response = await postJson("/api/auth/register", {
+			username: "another",
+			password: "another secure password",
+		});
+
+		expect(response.status).toBe(409);
+	});
+
+	it("rejects weak passwords and invalid usernames", async () => {
+		const weakPassword = await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "short",
+		});
+		const invalidUsername = await postJson("/api/auth/register", {
+			username: "i",
+			password: "a sufficiently long password",
+		});
+
+		expect(weakPassword.status).toBe(400);
+		expect(invalidUsername.status).toBe(400);
+	});
+
+	it("logs in, resolves the session and revokes it on logout", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+
+		const login = await postJson("/api/auth/login", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		expect(login.status).toBe(200);
+		const cookie = login.headers.get("Set-Cookie");
+		expect(cookie).toBeTruthy();
+		const cookiePair = cookie!.split(";")[0];
+
+		const session = await SELF.fetch("https://example.com/api/auth/me", {
+			headers: { Cookie: cookiePair },
+		});
+		expect(session.status).toBe(200);
+		await expect(session.json()).resolves.toMatchObject({
+			user: { username: "ivan" },
+		});
+
+		const logout = await SELF.fetch("https://example.com/api/auth/logout", {
+			method: "POST",
+			headers: { Cookie: cookiePair },
+		});
+		expect(logout.status).toBe(200);
+
+		const afterLogout = await SELF.fetch("https://example.com/api/auth/me", {
+			headers: { Cookie: cookiePair },
+		});
+		expect(afterLogout.status).toBe(401);
+	});
+
+	it("returns the same error for unknown users and incorrect passwords", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		const unknown = await postJson("/api/auth/login", {
+			username: "nobody",
+			password: "correct horse battery staple",
+		});
+		const incorrect = await postJson("/api/auth/login", {
+			username: "ivan",
+			password: "incorrect password value",
+		});
+
+		expect(unknown.status).toBe(401);
+		expect(incorrect.status).toBe(401);
+		await expect(unknown.json()).resolves.toEqual(await incorrect.json());
 	});
 });
