@@ -1,5 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
@@ -61,9 +61,27 @@ export class QuestionnaireComponent {
   readonly analysisMessage = signal('');
   readonly existingReviewNotice = signal(false);
 
-  constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router) {
+  constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     this.restoreCustomEmotions();
     this.restoreDraft();
+    const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
+    if (analysisId) void this.openHistoricalAnalysis(analysisId);
+  }
+
+  private async openHistoricalAnalysis(analysisId: string): Promise<void> {
+    this.screen.set('analysis');
+    this.analysisStatus.set('saving');
+    this.analysisMessage.set('Cargando la reflexión que guardaste aquel día…');
+    try {
+      const analysis = await this.reviewApi.getAnalysis(analysisId);
+      this.analysisStatus.set(analysis.status);
+      this.analysisContent.set(analysis.content);
+      if (analysis.status === 'insufficient_data') this.analysisMessage.set('Ese día no había suficientes respuestas para elaborar una reflexión.');
+      else if (analysis.status === 'error') this.analysisMessage.set('No se pudo generar la reflexión de ese día.');
+    } catch {
+      this.analysisStatus.set('error');
+      this.analysisMessage.set('No hemos podido cargar esa reflexión. Comprueba tu conexión e inténtalo de nuevo.');
+    }
   }
 
   async start(): Promise<void> {
