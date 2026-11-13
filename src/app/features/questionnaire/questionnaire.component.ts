@@ -134,11 +134,16 @@ export class QuestionnaireComponent {
 
   private animateQuestionChange(change: () => void): void {
     if (this.questionTransitionTimer) clearTimeout(this.questionTransitionTimer);
+
+    // Finish the outgoing fade before swapping the question content.
     this.questionTransition.set(false);
     this.questionTransitionTimer = setTimeout(() => {
       change();
-      this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
-    }, 220);
+      // A frame boundary lets Angular render the new question before its entrance.
+      this.questionTransitionTimer = setTimeout(() => {
+        this.questionTransition.set(true);
+      }, 70);
+    }, 360);
   }
 
   skip(): void {
