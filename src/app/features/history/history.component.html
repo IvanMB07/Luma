@@ -7,7 +7,7 @@
     <section class="history-list">
       @for (entry of entries(); track entry.analysisId) {
         <button class="history-entry" type="button" (click)="openAnalysis(entry.analysisId)">
-          <span class="entry-date">{{ entry.reviewDate | date:'EEEE, d MMMM y':'':'es-ES' }}</span>
+          <span class="entry-date">{{ formatDate(entry.reviewDate) }}</span>
           <strong>{{ entry.headline || (entry.status === 'pending' || entry.status === 'generating' ? 'Tu reflexión se está preparando' : 'Una revisión de tu día') }}</strong>
           <span class="entry-status">{{ entry.status === 'completed' ? 'Leer reflexión' : entry.status === 'insufficient_data' ? 'Ver revisión' : 'Consultar estado' }} <span aria-hidden="true">→</span></span>
         </button>
