@@ -24,6 +24,8 @@ export class HomeComponent {
   readonly state = signal<HomeState>('loading');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
+  readonly showHistory = signal(false);
+  readonly showProfile = signal(false);
   readonly averageDay = computed(() => this.average('dayRating'));
   readonly averageEnergy = computed(() => this.average('energy'));
   readonly averageRest = computed(() => this.average('rest'));
@@ -72,6 +74,9 @@ export class HomeComponent {
     return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' }).format(date);
   }
 
+  toggleHistory(): void { this.showHistory.update(value => !value); this.showProfile.set(false); }
+  toggleProfile(): void { this.showProfile.update(value => !value); this.showHistory.set(false); }
+  closePanels(): void { this.showHistory.set(false); this.showProfile.set(false); }
   scrollToSummary(): void {
     document.getElementById('weekly-summary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

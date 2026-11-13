@@ -45,10 +45,33 @@
       </div>
     }
   </section>
+  @if (showHistory()) {
+    <div class="panel-backdrop" (click)="closePanels()">
+      <section class="home-panel" (click)="$event.stopPropagation()" aria-label="Historial reciente">
+        <button class="panel-close" type="button" (click)="closePanels()" aria-label="Cerrar">×</button>
+        <p class="eyebrow">TUS ÚLTIMOS DÍAS</p><h2>Un poco de tu camino.</h2>
+        @if (summary()?.reviews?.length) {
+          @for (review of summary()!.reviews; track review.date) {
+            <div class="history-row"><span>{{ review.date }}</span><span>{{ review.dayRating === null ? '—' : review.dayRating + '/10' }}</span></div>
+          }
+        } @else { <p class="summary-empty">Todavía no hay revisiones en los últimos siete días.</p> }
+      </section>
+    </div>
+  }
+  @if (showProfile()) {
+    <div class="panel-backdrop" (click)="closePanels()">
+      <section class="home-panel" (click)="$event.stopPropagation()" aria-label="Perfil">
+        <button class="panel-close" type="button" (click)="closePanels()" aria-label="Cerrar">×</button>
+        <p class="eyebrow">TU ESPACIO</p><h2>{{ auth.user()?.username }}</h2>
+        <p class="summary-empty">Más adelante encontrarás aquí tus preferencias, apariencia y notificaciones.</p>
+        <button class="profile-logout" type="button" (click)="logout()">Cerrar sesión</button>
+      </section>
+    </div>
+  }
   <nav class="bottom-nav" aria-label="Navegación principal">
     <a class="nav-item active" routerLink="/" aria-current="page"><span class="nav-icon">⌂</span><span>Inicio</span></a>
     <button class="nav-item" type="button" (click)="scrollToSummary()"><span class="nav-icon">◷</span><span>Estadísticas</span></button>
-    <button class="nav-item" type="button" (click)="openAnalysis()"><span class="nav-icon">▤</span><span>Historial</span></button>
-    <button class="nav-item" type="button" (click)="auth.logout().then(() => router.navigateByUrl('/login'))"><span class="nav-icon">○</span><span>Salir</span></button>
+    <button class="nav-item" type="button" (click)="toggleHistory()"><span class="nav-icon">▤</span><span>Historial</span></button>
+    <button class="nav-item" type="button" (click)="toggleProfile()"><span class="nav-icon">○</span><span>Perfil</span></button>
   </nav>
 </main>
