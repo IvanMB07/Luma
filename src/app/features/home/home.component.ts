@@ -1,5 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { AnalysisResponse, DailyReviewApiService } from '../../core/services/daily-review-api.service';
 
@@ -8,6 +9,7 @@ type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
 @Component({
   selector: 'app-home',
   standalone: true,
+  imports: [RouterLink],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
