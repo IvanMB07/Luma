@@ -27,6 +27,7 @@ export class QuestionnaireComponent {
   ]);
   readonly currentIndex = signal(0);
   readonly answers = signal<Record<string, AnswerDraft>>({});
+  readonly customEmotions = signal<string[]>([]);
   readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
   readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
   readonly completedCount = computed(() =>
@@ -35,6 +36,7 @@ export class QuestionnaireComponent {
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
 
   constructor() {
+    this.restoreCustomEmotions();
     this.restoreDraft();
   }
 
@@ -48,6 +50,15 @@ export class QuestionnaireComponent {
 
   ticks(scale: { min: number; max: number }): number[] {
     return Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index);
+  }
+
+  optionsFor(question: QuestionDefinition) {
+    const defaults = question.options ?? [];
+    if (question.id !== 'main-emotion') return defaults;
+    return [
+      ...defaults,
+      ...this.customEmotions().map(emotion => ({ value: `custom:${emotion}`, label: emotion }))
+    ];
   }
 
   answerValue(questionId: string): string | number | null {
@@ -64,6 +75,17 @@ export class QuestionnaireComponent {
 
   setDetail(question: QuestionDefinition, detail: string): void {
     this.updateAnswer(question.id, { value: this.answerValue(question.id), detail });
+    if (question.id === 'main-emotion' && detail.trim()) {
+      const emotion = detail.trim();
+      if (!this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) {
+        this.customEmotions.update(items => [...items, emotion]);
+        try {
+          localStorage.setItem('luma:custom-emotions', JSON.stringify(this.customEmotions()));
+        } catch {
+          // Custom options remain available for the current session.
+        }
+      }
+    }
   }
 
   isFollowUpVisible(question: QuestionDefinition): boolean {
@@ -170,6 +192,15 @@ export class QuestionnaireComponent {
       }));
     } catch {
       // Draft autosave is best-effort until a backend is connected.
+    }
+  }
+
+  private restoreCustomEmotions(): void {
+    try {
+      const stored = localStorage.getItem('luma:custom-emotions');
+      if (stored) this.customEmotions.set(JSON.parse(stored) as string[]);
+    } catch {
+      this.customEmotions.set([]);
     }
   }
 
