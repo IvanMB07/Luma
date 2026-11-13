@@ -97,7 +97,11 @@ export class HomeComponent {
     void this.router.navigateByUrl('/review');
   }
 
-  openAnalysis(): void { void this.router.navigateByUrl('/history'); }
+  openAnalysis(): void {
+    const analysisId = this.analysis()?.id;
+    if (analysisId) void this.router.navigate(['/review'], { queryParams: { analysisId } });
+    else void this.router.navigateByUrl('/history');
+  }
 
   private todayKey(): string {
     return this.localDateKey(new Date());
