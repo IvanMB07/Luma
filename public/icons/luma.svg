@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#100f0e"/>
+<circle cx="256" cy="256" r="166" fill="#7d2e0b" opacity=".38"/>
+<circle cx="256" cy="256" r="142" fill="url(#orb)"/>
+<circle cx="256" cy="256" r="142" fill="none" stroke="#ffb16b" stroke-opacity=".35" stroke-width="3"/>
+<defs><radialGradient id="orb" cx="34%" cy="25%" r="78%"><stop offset="0" stop-color="#ffd09a"/><stop offset=".24" stop-color="#ff963f"/><stop offset=".58" stop-color="#e45b13"/><stop offset="1" stop-color="#371306"/></radialGradient></defs>
+</svg>
