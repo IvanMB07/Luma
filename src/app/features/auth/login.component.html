@@ -12,7 +12,7 @@
       <label for="username">Nombre de usuario</label>
       <input id="username" type="text" formControlName="username" autocomplete="username"
         autocapitalize="none" spellcheck="false" placeholder="Tu usuario">
-      @if (form.controls.username.touched && form.controls.username.invalid) {
+      @if (form.controls['username'].touched && form.controls['username'].invalid) {
         <small class="field-error">Introduce un nombre de usuario válido.</small>
       }
 
