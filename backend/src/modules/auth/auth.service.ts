@@ -99,6 +99,11 @@ export async function registerUser(
 		return { ok: false, status: 400, error: "La contraseña debe tener entre 12 y 128 caracteres." };
 	}
 
+	const existingUser = await database.prepare("SELECT 1 AS exists FROM users LIMIT 1").first();
+	if (existingUser) {
+		return { ok: false, status: 409, error: "Ya existe una cuenta en Luma. El registro inicial está cerrado." };
+	}
+
 	const userId = crypto.randomUUID();
 	const now = new Date().toISOString();
 	const salt = crypto.getRandomValues(new Uint8Array(16));
