@@ -64,7 +64,8 @@ Usar tema oscuro como identidad base, inspirado directamente en la referencia:
 
 ### Tipografía
 
-- Usar Inter o la tipografía de sistema equivalente; priorizar legibilidad y apariencia de app nativa.
+- Usar DM Sans para cuerpo y Fraunces para mensajes emocionales de bienvenida/cierre. Fallbacks: system sans-serif y Georgia. La tipografía display debe sentirse cálida y expresiva, sin comprometer legibilidad.
+- Cargar fuentes con fallback local; si no hay conexión, la interfaz debe seguir siendo usable.
 - Titulares de pregunta: 24–30 px en móvil, peso 600/650, line-height aproximado 1.15.
 - Texto de cuerpo: 14–16 px, line-height 1.45–1.6.
 - Labels y metadatos: 11–13 px.
@@ -175,6 +176,8 @@ La referencia muestra futuras áreas de producto. Aplicar sus patrones cuando se
 ## 6. Movimiento
 
 - Transición entre preguntas: 180–260 ms, fade y pequeño desplazamiento horizontal/vertical.
+- Bienvenida/cierre: fondo ambiental con gradientes lentos, esfera con respiración y halo sutil; al tocar, zoom de inmersión al centro (1,2–1,6 s), texto se desvanece y se revela la siguiente pantalla.
+- La animación de inmersión debe poder cancelarse o terminar sin bloquear la app; respetar reduced-motion.
 - Selección: respuesta visual inmediata, transición de color/borde 120–180 ms.
 - CTA: cambio sutil de tono y escala al pulsar.
 - Elementos decorativos estáticos o con animación muy discreta; no usar animaciones perpetuas llamativas.
