@@ -77,7 +77,16 @@ export async function savePushSubscription(
   const p256dh = keys.p256dh;
   const auth = keys.auth;
   const expirationTime = value.expirationTime;
-  if (typeof endpoint !== "string" || endpoint.length > 2048 || !endpoint.startsWith("https://") ||
+  let endpointUrl: URL | null = null;
+  try { if (typeof endpoint === "string") endpointUrl = new URL(endpoint); } catch { endpointUrl = null; }
+  const host = endpointUrl?.hostname.toLowerCase() ?? "";
+  const trustedPushHost = host === "web.push.apple.com" ||
+    host === "fcm.googleapis.com" ||
+    host === "updates.push.services.mozilla.com" ||
+    host.endsWith(".notify.windows.com");
+  if (!endpointUrl || endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password ||
+      !trustedPushHost || endpointUrl.port && endpointUrl.port !== "443" ||
+      typeof endpoint !== "string" || endpoint.length > 2048 ||
       typeof p256dh !== "string" || p256dh.length > 256 ||
       typeof auth !== "string" || auth.length > 128 ||
       (expirationTime !== null && expirationTime !== undefined && typeof expirationTime !== "number")) {
