@@ -39,10 +39,10 @@
               [attr.aria-label]="question.text">
             <div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
             <div class="scale-ticks">
-              @for (tick of [].constructor(scale.max - scale.min + 1); track $index) {
-                <button type="button" [class.selected]="answerValue(question.id) === scale.min + $index"
-                  (click)="setValue(question, scale.min + $index)" [attr.aria-label]="'Valor ' + (scale.min + $index)">
-                  {{ scale.min + $index }}
+              @for (tick of ticks(scale); track tick) {
+                <button type="button" [class.selected]="answerValue(question.id) === tick"
+                  (click)="setValue(question, tick)" [attr.aria-label]="'Valor ' + tick">
+                  {{ tick }}
                 </button>
               }
             </div>
