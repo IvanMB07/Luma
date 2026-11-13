@@ -1,10 +1,12 @@
 <main class="home-shell">
   <header class="home-top home-arrive">
+    <div class="home-greeting">
+      <p class="eyebrow">{{ greeting }}@if (username()) {, {{ username() }}}</p>
+      <p class="home-date">{{ dateLabel }}</p>
+    </div>
     <div class="brand-mark" aria-label="Luma">luma<span>.</span></div>
-    <p class="home-date">{{ dateLabel }}</p>
   </header>
   <section class="welcome-copy home-arrive">
-    <p class="eyebrow">{{ greeting }}</p>
     <h1>Un espacio para volver a <em>ti.</em></h1>
     <p class="home-subtitle">No todos los días tienen que ser extraordinarios para merecer ser recordados.</p>
   </section>
