@@ -502,7 +502,7 @@
 .scale-options { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 5px; }
 .scale-options.scale-five { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
 .scale-option {
-  position: relative; width: 44px; max-width: 44px; height: 44px; min-height: 44px;
+  position: relative; width: 100%; max-width: 44px; height: 44px; min-height: 44px;
   justify-self: center; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 50%; background: transparent;
   color: var(--luma-text-secondary); font-size: 12px; line-height: 1; cursor: pointer;
