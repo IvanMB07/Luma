@@ -1,6 +1,6 @@
 <main class="app-viewport">
   @if (screen() === 'welcome') {
-    <button class="orb-scene welcome-scene screen-transition" type="button" (click)="start()"
+    <button class="orb-scene welcome-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="start()"
       aria-label="Comenzar la revisión diaria">
       <span class="scene-date">{{ todayLabel }}</span>
       <span class="orb-art" aria-hidden="true">
@@ -90,7 +90,7 @@
   }
 
   @if (screen() === 'closing') {
-    <button class="orb-scene closing-scene screen-transition" type="button" (click)="finish()" aria-label="Guardar revisión y continuar al análisis">
+    <button class="orb-scene closing-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="finish()" aria-label="Guardar revisión y continuar al análisis">
       <span class="scene-date">{{ todayLabel }}</span>
       <span class="orb-art" aria-hidden="true"><span class="orb-shadow"></span><span class="orb-core"></span></span>
       <span class="scene-message">Gracias por regalarte<br class="desktop-break"> este momento.</span>
