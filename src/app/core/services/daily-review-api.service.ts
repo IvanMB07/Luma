@@ -48,7 +48,6 @@ export interface ReviewSummaryResponse {
   from: string;
   to: string;
   reviews: ReviewSummaryEntry[];
-  weeklySummary: WeeklySummaryResponse;
 }
 
 export interface ReviewHistoryEntry {
@@ -93,6 +92,10 @@ export class DailyReviewApiService {
     return firstValueFrom(
       this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?date=${encodeURIComponent(date)}`, { withCredentials: true })
     );
+  }
+
+  getWeeklySummary(date: string): Promise<WeeklySummaryResponse> {
+    return firstValueFrom(this.http.get<WeeklySummaryResponse>(`/api/reviews/weekly-summary?date=${encodeURIComponent(date)}`, { withCredentials: true }));
   }
 
   getReviewHistory(): Promise<ReviewHistoryEntry[]> {
