@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "backend-tests",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-10",
+  "d1_databases": [
+    {
+      "binding": "luma_db",
+      "database_name": "luma-db",
+      "database_id": "a077b8cf-25e0-447a-b980-02f22c0f0676"
+    }
+  ]
+}
