@@ -139,11 +139,11 @@ export class QuestionnaireComponent {
     this.questionTransition.set(false);
     this.questionTransitionTimer = setTimeout(() => {
       change();
-      // A frame boundary lets Angular render the new question before its entrance.
+      // Let Angular render the new content before starting its slow opacity fade.
       this.questionTransitionTimer = setTimeout(() => {
         this.questionTransition.set(true);
-      }, 70);
-    }, 360);
+      }, 50);
+    }, 520);
   }
 
   skip(): void {
