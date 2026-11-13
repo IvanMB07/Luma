@@ -44,7 +44,7 @@ Usar tema oscuro como identidad base, inspirado directamente en la referencia:
   --luma-accent-soft: #3a2416;
   --luma-success: #6bd6a0;
 
-  --luma-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --luma-font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;\n  --luma-display-font: "Cormorant Garamond", Georgia, serif;
   --luma-radius-card: 16px;
   --luma-radius-control: 14px;
   --luma-radius-pill: 999px;
@@ -64,7 +64,7 @@ Usar tema oscuro como identidad base, inspirado directamente en la referencia:
 
 ### Tipografía
 
-- Usar DM Sans para cuerpo y Fraunces para mensajes emocionales de bienvenida/cierre. Fallbacks: system sans-serif y Georgia. La tipografía display debe sentirse cálida y expresiva, sin comprometer legibilidad.
+- Usar DM Sans para cuerpo y Cormorant Garamond para titulares emocionales y encabezados de pregunta. Fallbacks: system sans-serif y Georgia. Cormorant debe aportar una cualidad literaria, delicada y serena; cuidar tamaños y pesos para mantener legibilidad.
 - Cargar fuentes con fallback local; si no hay conexión, la interfaz debe seguir siendo usable.
 - Titulares de pregunta: 24–30 px en móvil, peso 600/650, line-height aproximado 1.15.
 - Texto de cuerpo: 14–16 px, line-height 1.45–1.6.
@@ -176,7 +176,7 @@ La referencia muestra futuras áreas de producto. Aplicar sus patrones cuando se
 ## 6. Movimiento
 
 - Transición entre preguntas: 180–260 ms, fade y pequeño desplazamiento horizontal/vertical.
-- Bienvenida/cierre: fondo ambiental con gradientes lentos, esfera con respiración y halo sutil; al tocar, zoom de inmersión al centro (1,2–1,6 s), texto se desvanece y se revela la siguiente pantalla.
+- Bienvenida/cierre: fondo ambiental con capas de luz cálida en movimiento lento, halos difusos y esfera con respiración; el texto "Toca para comenzar" pulsa suavemente entre opacidad 0 y 1. Al tocar, zoom de inmersión al centro (1,2–1,6 s), texto se desvanece y se revela la siguiente pantalla.
 - La animación de inmersión debe poder cancelarse o terminar sin bloquear la app; respetar reduced-motion.
 - Selección: respuesta visual inmediata, transición de color/borde 120–180 ms.
 - CTA: cambio sutil de tono y escala al pulsar.
