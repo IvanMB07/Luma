@@ -412,16 +412,16 @@
 .question-screen:not(.question-entering) .question-content,
 .question-screen:not(.question-entering) .question-actions {
   opacity: 0;
-  transition: opacity 520ms ease-in-out;
+  transition: opacity 420ms ease-in-out;
 }
 .question-screen.question-entering .question-minimal-header {
-  animation: question-fade-in 1050ms ease-in-out both;
+  animation: question-fade-in 420ms ease-in-out both;
 }
 .question-screen.question-entering .question-content {
   animation: question-fade-in 1050ms ease-in-out both;
 }
 .question-screen.question-entering .question-actions {
-  animation: actions-fade-in 900ms ease-in-out both;
+  animation: actions-fade-in 420ms ease-in-out both;
 }
 @keyframes question-fade-in {
   from { opacity: 0; }
