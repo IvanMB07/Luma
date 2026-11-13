@@ -188,32 +188,42 @@ export async function loginUser(
 	};
 }
 
-export async function getSessionUser(database: D1Database, request: Request): Promise<AuthUser | null> {
+export async function getSessionUser(
+	database: D1Database,
+	request: Request,
+	requestUrl: URL,
+): Promise<{ user: AuthUser; responseHeaders: HeadersInit } | null> {
 	const token = readSessionCookie(request);
 	if (!token) return null;
 
 	const tokenHash = await hashSessionToken(token);
 	const now = new Date().toISOString();
-	const user = await database
+	const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
+	const session = await database
 		.prepare(
-			`SELECT users.id, users.username
-			 FROM user_sessions
-			 INNER JOIN users ON users.id = user_sessions.user_id
-			 WHERE user_sessions.token_hash = ?
-			   AND user_sessions.revoked_at IS NULL
-			   AND user_sessions.expires_at > ?`,
+			`UPDATE user_sessions
+			 SET last_used_at = ?, expires_at = ?
+			 WHERE token_hash = ?
+			   AND revoked_at IS NULL
+			   AND expires_at > ?
+			 RETURNING user_id`,
 		)
-		.bind(tokenHash, now)
+		.bind(now, expiresAt, tokenHash, now)
+		.first<{ user_id: string }>();
+
+	if (!session) return null;
+
+	const user = await database
+		.prepare("SELECT id, username FROM users WHERE id = ?")
+		.bind(session.user_id)
 		.first<AuthUser>();
 
 	if (!user) return null;
 
-	await database
-		.prepare("UPDATE user_sessions SET last_used_at = ? WHERE token_hash = ?")
-		.bind(now, tokenHash)
-		.run();
-
-	return user;
+	return {
+		user,
+		responseHeaders: { "Set-Cookie": sessionCookie(token, requestUrl) },
+	};
 }
 
 export async function logoutUser(database: D1Database, request: Request, requestUrl: URL): Promise<HeadersInit> {
