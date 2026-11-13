@@ -42,6 +42,8 @@ export default {
 			}
 		}
 
-		return jsonError("Not found", 404);
+		if (url.pathname.startsWith("/api/")) return jsonError("Not found", 404);
+
+		return env.ASSETS.fetch(request);
 	},
 } satisfies ExportedHandler<Env>;

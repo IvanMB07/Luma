@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	luma_db: D1Database;
 	AI: Ai;
+	ASSETS: Fetcher;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
