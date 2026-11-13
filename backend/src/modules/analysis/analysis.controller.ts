@@ -6,6 +6,7 @@ import {
 	getReviewForDate,
 	getReviewSummary,
 	getReviewHistory,
+	requestWeeklySummary,
 	type WorkersAiBinding,
 } from "./analysis.service";
 
@@ -51,8 +52,11 @@ export async function handleAnalysisRequest(
 		const sunday = new Date(monday);
 		sunday.setUTCDate(sunday.getUTCDate() + 6);
 		const toDate = sunday.toISOString().slice(0, 10);
-		const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
-		return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
+		const [reviews, weeklySummary] = await Promise.all([
+			getReviewSummary(database, session.user.id, fromDate, toDate),
+			requestWeeklySummary(database, ai, session.user.id, fromDate, toDate, context),
+		]);
+		return json({ from: fromDate, to: toDate, reviews, weeklySummary }, 200, session.responseHeaders);
 	}
 
 	if (url.pathname === "/api/reviews/history") {
