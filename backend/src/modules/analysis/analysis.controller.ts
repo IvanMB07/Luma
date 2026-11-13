@@ -39,6 +39,23 @@ export async function handleAnalysisRequest(
 	const session = await getSessionUser(database, request, url);
 	if (!session) return json({ error: "No hay una sesión activa." }, 401);
 
+	if (url.pathname === "/api/reviews/weekly-summary") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const date = url.searchParams.get("date");
+		if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const monday = new Date(date + "T12:00:00.000Z");
+		const day = monday.getUTCDay();
+		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
+		const weekStart = monday.toISOString().slice(0, 10);
+		const sunday = new Date(monday);
+		sunday.setUTCDate(sunday.getUTCDate() + 6);
+		const weekEnd = sunday.toISOString().slice(0, 10);
+		const weeklySummary = await requestWeeklySummary(database, ai, session.user.id, weekStart, weekEnd, context);
+		return json(weeklySummary, 200, session.responseHeaders);
+	}
+
 	if (url.pathname === "/api/reviews/summary") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		const date = url.searchParams.get("date");
@@ -52,11 +69,8 @@ export async function handleAnalysisRequest(
 		const sunday = new Date(monday);
 		sunday.setUTCDate(sunday.getUTCDate() + 6);
 		const toDate = sunday.toISOString().slice(0, 10);
-		const [reviews, weeklySummary] = await Promise.all([
-			getReviewSummary(database, session.user.id, fromDate, toDate),
-			requestWeeklySummary(database, ai, session.user.id, fromDate, toDate, context),
-		]);
-		return json({ from: fromDate, to: toDate, reviews, weeklySummary }, 200, session.responseHeaders);
+		const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
+		return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
 	}
 
 	if (url.pathname === "/api/reviews/history") {
