@@ -26,7 +26,12 @@ export default {
     if (url.pathname.startsWith("/api/auth/")) {
       try {
         return await handleAuthRequest(request, env.luma_db);
-      } catch {
+      } catch (error) {
+        console.error(
+          "Authentication request failed:",
+          error instanceof Error ? error.stack ?? error.message : String(error),
+        );
+
         return jsonError("Internal server error", 500);
       }
     }

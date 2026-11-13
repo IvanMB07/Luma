@@ -1,19 +1,262 @@
-:host{display:block}
-.bottom-nav{position:fixed;z-index:10;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;width:100%;max-width:560px;margin:0 auto;padding:7px 10px max(9px,env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.07);background:rgba(17,15,14,.96);backdrop-filter:blur(18px)}
-.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:45px;border:0;background:transparent;color:#8c8178;font-size:11px;text-decoration:none;cursor:pointer;transition:color 180ms ease,transform 180ms ease}
-.nav-item.active{color:var(--luma-accent)}.nav-item:active{transform:scale(.94)}.nav-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
-.nav-orb-link{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:45px;height:45px;padding:0;color:var(--luma-accent);text-decoration:none;isolation:isolate}
-.nav-orb-art{position:absolute;top:50%;left:50%;display:block;width:56px;height:56px;flex:0 0 56px;overflow:visible;border-radius:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 12px rgba(255,111,25,.3));transition:filter 220ms ease}
-.nav-orb-art::before{content:"";position:absolute;inset:-27%;border-radius:50%;background:radial-gradient(circle,rgba(255,103,22,.25),rgba(255,91,0,.1) 38%,transparent 70%);filter:blur(9px);animation:nav-orb-glow 3.2s ease-in-out infinite alternate}
-.nav-orb-art::after{content:"";position:absolute;inset:-14%;border-radius:50%;background:conic-gradient(from 210deg,transparent 0deg,rgba(255,159,84,.2) 48deg,transparent 105deg,rgba(255,91,16,.25) 185deg,transparent 255deg,rgba(255,170,99,.16) 310deg,transparent 360deg);filter:blur(7px);mix-blend-mode:screen;animation:nav-orb-orbit 8s linear infinite}
-.nav-orb-core{position:absolute;inset:0;z-index:1;border-radius:50%;background:radial-gradient(circle at 69% 23%,rgba(255,184,111,.98) 0%,rgba(255,137,54,.97) 8%,rgba(255,92,13,.93) 24%,rgba(211,65,3,.92) 45%,rgba(111,37,8,.96) 68%,rgba(12,8,6,1) 100%);box-shadow:inset -7px -9px 17px rgba(0,0,0,.72),inset 5px 4px 9px rgba(255,176,96,.34),0 0 19px rgba(255,92,15,.28);animation:nav-orb-breathe 3.8s ease-in-out infinite}
-.nav-orb-core::after{content:"";position:absolute;inset:-9%;border-radius:50%;background:radial-gradient(circle at 50% 50%,transparent 56%,rgba(255,111,20,.2) 70%,transparent 76%);filter:blur(5px);animation:nav-orb-glow 2.7s ease-in-out infinite alternate}
-.nav-orb-shadow{position:absolute;inset:12% -4% -2% -8%;z-index:2;border-radius:50%;background:radial-gradient(circle at 35% 36%,rgba(27,18,13,.99) 0 40%,rgba(20,13,9,.93) 57%,transparent 72%);transform:translate(-10%,5%) scale(.98);filter:blur(.4px);opacity:.97;animation:nav-shadow-drift 4.6s ease-in-out infinite alternate}
-.nav-orb-link:active .nav-orb-art{filter:drop-shadow(0 0 19px rgba(255,111,25,.5))}.nav-orb-link:active .nav-orb-core{transform:scale(1.08)}
-.nav-orb-link:focus-visible{outline:2px solid var(--luma-accent);outline-offset:3px;border-radius:16px}
-@keyframes nav-orb-glow{0%{opacity:.38;transform:scale(.86)}45%{opacity:1;transform:scale(1.18)}100%{opacity:.58;transform:scale(1.02)}}
-@keyframes nav-orb-orbit{0%{transform:rotate(0deg) scale(.92)}50%{transform:rotate(180deg) scale(1.12)}100%{transform:rotate(360deg) scale(.92)}}
-@keyframes nav-orb-breathe{0%{transform:scale(.94) rotate(-5deg);filter:brightness(.88) saturate(1.05)}28%{transform:scale(1.045) rotate(2deg);filter:brightness(1.2) saturate(1.25)}62%{transform:scale(.98) rotate(6deg);filter:brightness(1.04) saturate(1.12)}100%{transform:scale(1.035) rotate(-2deg);filter:brightness(1.14) saturate(1.2)}}
-@keyframes nav-shadow-drift{0%{transform:translate(-13%,7%) scale(.94)}35%{transform:translate(-3%,0%) scale(1.04)}70%{transform:translate(-9%,4%) scale(1.02)}100%{transform:translate(-5%,-2%) scale(.97)}}
-@media(min-width:600px){.bottom-nav{bottom:24px;border-radius:0 0 28px 28px}}
-@media(prefers-reduced-motion:reduce){.nav-orb-art::before,.nav-orb-art::after,.nav-orb-core,.nav-orb-core::after,.nav-orb-shadow{animation:none!important}.nav-orb-link:active .nav-orb-core{transform:none}}
+:host {
+    display: block
+}
+
+
+.bottom-nav {
+    position: fixed;
+    z-index: 10;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 7px 10px max(9px, env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    background: rgba(17, 15, 14, .96);
+    backdrop-filter: blur(18px);
+    isolation: isolate;
+}
+
+/* Extensión visual de la navegación hasta el borde inferior */
+.bottom-nav::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: max(56px, env(safe-area-inset-bottom));
+    background: rgba(17, 15, 14, .96);
+    pointer-events: none;
+}
+
+
+.nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 45px;
+    border: 0;
+    background: transparent;
+    color: #8c8178;
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 180ms ease, transform 180ms ease
+}
+
+.nav-item.active {
+    color: var(--luma-accent)
+}
+
+.nav-item:active {
+    transform: scale(.94)
+}
+
+.nav-icon {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.55;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: 0 0 auto
+}
+
+.nav-orb-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 45px;
+    height: 45px;
+    padding: 0;
+    color: var(--luma-accent);
+    text-decoration: none;
+    isolation: isolate
+}
+
+.nav-orb-art {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: block;
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+    overflow: visible;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 12px rgba(255, 111, 25, .3));
+    transition: filter 220ms ease
+}
+
+.nav-orb-art::before {
+    content: "";
+    position: absolute;
+    inset: -27%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 103, 22, .25), rgba(255, 91, 0, .1) 38%, transparent 70%);
+    filter: blur(9px);
+    animation: nav-orb-glow 3.2s ease-in-out infinite alternate
+}
+
+.nav-orb-art::after {
+    content: "";
+    position: absolute;
+    inset: -14%;
+    border-radius: 50%;
+    background: conic-gradient(from 210deg, transparent 0deg, rgba(255, 159, 84, .2) 48deg, transparent 105deg, rgba(255, 91, 16, .25) 185deg, transparent 255deg, rgba(255, 170, 99, .16) 310deg, transparent 360deg);
+    filter: blur(7px);
+    mix-blend-mode: screen;
+    animation: nav-orb-orbit 8s linear infinite
+}
+
+.nav-orb-core {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 69% 23%, rgba(255, 184, 111, .98) 0%, rgba(255, 137, 54, .97) 8%, rgba(255, 92, 13, .93) 24%, rgba(211, 65, 3, .92) 45%, rgba(111, 37, 8, .96) 68%, rgba(12, 8, 6, 1) 100%);
+    box-shadow: inset -7px -9px 17px rgba(0, 0, 0, .72), inset 5px 4px 9px rgba(255, 176, 96, .34), 0 0 19px rgba(255, 92, 15, .28);
+    animation: nav-orb-breathe 3.8s ease-in-out infinite
+}
+
+.nav-orb-core::after {
+    content: "";
+    position: absolute;
+    inset: -9%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(255, 111, 20, .2) 70%, transparent 76%);
+    filter: blur(5px);
+    animation: nav-orb-glow 2.7s ease-in-out infinite alternate
+}
+
+.nav-orb-shadow {
+    position: absolute;
+    inset: 12% -4% -2% -8%;
+    z-index: 2;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 36%, rgba(27, 18, 13, .99) 0 40%, rgba(20, 13, 9, .93) 57%, transparent 72%);
+    transform: translate(-10%, 5%) scale(.98);
+    filter: blur(.4px);
+    opacity: .97;
+    animation: nav-shadow-drift 4.6s ease-in-out infinite alternate
+}
+
+.nav-orb-link:active .nav-orb-art {
+    filter: drop-shadow(0 0 19px rgba(255, 111, 25, .5))
+}
+
+.nav-orb-link:active .nav-orb-core {
+    transform: scale(1.08)
+}
+
+.nav-orb-link:focus-visible {
+    outline: 2px solid var(--luma-accent);
+    outline-offset: 3px;
+    border-radius: 16px
+}
+
+@keyframes nav-orb-glow {
+    0% {
+        opacity: .38;
+        transform: scale(.86)
+    }
+
+    45% {
+        opacity: 1;
+        transform: scale(1.18)
+    }
+
+    100% {
+        opacity: .58;
+        transform: scale(1.02)
+    }
+}
+
+@keyframes nav-orb-orbit {
+    0% {
+        transform: rotate(0deg) scale(.92)
+    }
+
+    50% {
+        transform: rotate(180deg) scale(1.12)
+    }
+
+    100% {
+        transform: rotate(360deg) scale(.92)
+    }
+}
+
+@keyframes nav-orb-breathe {
+    0% {
+        transform: scale(.94) rotate(-5deg);
+        filter: brightness(.88) saturate(1.05)
+    }
+
+    28% {
+        transform: scale(1.045) rotate(2deg);
+        filter: brightness(1.2) saturate(1.25)
+    }
+
+    62% {
+        transform: scale(.98) rotate(6deg);
+        filter: brightness(1.04) saturate(1.12)
+    }
+
+    100% {
+        transform: scale(1.035) rotate(-2deg);
+        filter: brightness(1.14) saturate(1.2)
+    }
+}
+
+@keyframes nav-shadow-drift {
+    0% {
+        transform: translate(-13%, 7%) scale(.94)
+    }
+
+    35% {
+        transform: translate(-3%, 0%) scale(1.04)
+    }
+
+    70% {
+        transform: translate(-9%, 4%) scale(1.02)
+    }
+
+    100% {
+        transform: translate(-5%, -2%) scale(.97)
+    }
+}
+
+@media(min-width:600px) {
+    .bottom-nav {
+        bottom: 24px;
+        border-radius: 0 0 28px 28px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    .nav-orb-art::before,
+    .nav-orb-art::after,
+    .nav-orb-core,
+    .nav-orb-core::after,
+    .nav-orb-shadow {
+        animation: none !important
+    }
+
+    .nav-orb-link:active .nav-orb-core {
+        transform: none
+    }
+}
