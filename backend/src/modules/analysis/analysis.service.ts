@@ -499,6 +499,7 @@ export async function requestWeeklySummary(
 		 INNER JOIN question_versions ON question_versions.id = answers.question_version_id
 		 WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
 		   AND daily_reviews.review_date BETWEEN ? AND ?
+		   AND questions.question_key IN ('day-rating', 'main-emotion', 'energy', 'rest', 'physical-activity', 'social-time', 'learning', 'goals', 'progress', 'self-care', 'important-event')
 		 ORDER BY daily_reviews.review_date ASC, questions.position ASC`
 	).bind(userId, weekStart, weekEnd).all<WeeklyContextRow>();
 
