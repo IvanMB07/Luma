@@ -1,0 +1,196 @@
+import { Component, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DailyAnswer } from '../../core/models/answer.model';
+import { QuestionDefinition } from '../../core/models/question.model';
+import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
+
+type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'completed';
+
+interface AnswerDraft {
+  value: string | number | null;
+  detail: string;
+}
+
+@Component({
+  selector: 'app-questionnaire',
+  standalone: true,
+  imports: [FormsModule],
+  templateUrl: './questionnaire.component.html',
+  styleUrl: './questionnaire.component.scss'
+})
+export class QuestionnaireComponent {
+  readonly screen = signal<Screen>('welcome');
+  readonly includeComplementary = signal(false);
+  readonly questions = computed(() => [
+    ...DAILY_QUESTIONS,
+    ...(this.includeComplementary() ? COMPLEMENTARY_QUESTIONS : [])
+  ]);
+  readonly currentIndex = signal(0);
+  readonly answers = signal<Record<string, AnswerDraft>>({});
+  readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
+  readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
+  readonly completedCount = computed(() =>
+    this.questions().filter(question => this.hasAnswer(question)).length
+  );
+  readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+
+  constructor() {
+    this.restoreDraft();
+  }
+
+  start(): void {
+    this.screen.set('questions');
+  }
+
+  toggleComplementary(value: boolean): void {
+    this.includeComplementary.set(value);
+  }
+
+  answerValue(questionId: string): string | number | null {
+    return this.answers()[questionId]?.value ?? null;
+  }
+
+  answerDetail(questionId: string): string {
+    return this.answers()[questionId]?.detail ?? '';
+  }
+
+  setValue(question: QuestionDefinition, value: string | number): void {
+    this.updateAnswer(question.id, { value, detail: this.answerDetail(question.id) });
+  }
+
+  setDetail(question: QuestionDefinition, detail: string): void {
+    this.updateAnswer(question.id, { value: this.answerValue(question.id), detail });
+  }
+
+  isFollowUpVisible(question: QuestionDefinition): boolean {
+    if (!question.followUp) return false;
+    const value = this.answerValue(question.id);
+    return String(value ?? '').toLowerCase() === String(question.followUp.when).toLowerCase()
+      || (question.id === 'physical-activity' && (value === 'si' || value === 'algo'));
+  }
+
+  next(): void {
+    if (this.currentIndex() < this.questions().length - 1) {
+      this.currentIndex.update(index => index + 1);
+      this.saveDraft();
+    } else {
+      this.screen.set('review');
+      this.saveDraft();
+    }
+  }
+
+  previous(): void {
+    if (this.currentIndex() > 0) {
+      this.currentIndex.update(index => index - 1);
+    } else {
+      this.screen.set('welcome');
+    }
+  }
+
+  skip(): void {
+    this.next();
+  }
+
+  editAnswer(index: number): void {
+    this.currentIndex.set(index);
+    this.screen.set('questions');
+  }
+
+  goToClosing(): void {
+    this.screen.set('closing');
+  }
+
+  finish(): void {
+    const completedAt = new Date().toISOString();
+    const answers: DailyAnswer[] = this.questions().map(question => {
+      const draft = this.answers()[question.id];
+      return {
+        questionId: question.id,
+        questionVersion: question.version,
+        questionText: question.text,
+        value: draft?.value ?? null,
+        ...(draft?.detail.trim() ? { detail: draft.detail.trim() } : {})
+      };
+    });
+    const review = {
+      id: this.getTodayKey(),
+      date: this.getTodayKey(),
+      status: 'completed',
+      answers,
+      createdAt: completedAt,
+      completedAt
+    };
+    try {
+      localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
+      localStorage.removeItem('luma:questionnaire-draft');
+    } catch {
+      // The completed state remains available in memory if browser storage is unavailable.
+    }
+    this.screen.set('completed');
+  }
+
+  startAnotherReview(): void {
+    this.answers.set({});
+    this.currentIndex.set(0);
+    this.includeComplementary.set(false);
+    this.screen.set('welcome');
+  }
+
+  displayValue(question: QuestionDefinition): string {
+    const value = this.answerValue(question.id);
+    if (value === null || value === '') return 'Sin respuesta';
+    const option = question.options?.find(item => item.value === value);
+    const shownValue = option?.label ?? String(value);
+    const detail = this.answerDetail(question.id);
+    if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
+    return detail ? `${shownValue} · ${detail}` : shownValue;
+  }
+
+  hasAnswer(question: QuestionDefinition): boolean {
+    const answer = this.answers()[question.id];
+    return answer !== undefined && (answer.value !== null && answer.value !== '' || answer.detail.trim().length > 0);
+  }
+
+  private updateAnswer(questionId: string, answer: AnswerDraft): void {
+    this.answers.update(current => ({ ...current, [questionId]: answer }));
+    this.saveDraft();
+  }
+
+  private saveDraft(): void {
+    try {
+      localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+        date: this.getTodayKey(),
+        currentIndex: this.currentIndex(),
+        includeComplementary: this.includeComplementary(),
+        answers: this.answers()
+      }));
+    } catch {
+      // Draft autosave is best-effort until a backend is connected.
+    }
+  }
+
+  private restoreDraft(): void {
+    try {
+      const raw = localStorage.getItem('luma:questionnaire-draft');
+      if (!raw) return;
+      const draft = JSON.parse(raw) as {
+        date: string;
+        currentIndex: number;
+        includeComplementary: boolean;
+        answers: Record<string, AnswerDraft>;
+      };
+      if (draft.date !== this.getTodayKey()) return;
+      this.includeComplementary.set(draft.includeComplementary);
+      this.answers.set(draft.answers ?? {});
+      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.questions().length - 1));
+    } catch {
+      localStorage.removeItem('luma:questionnaire-draft');
+    }
+  }
+
+  private getTodayKey(): string {
+    const now = new Date();
+    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 10);
+  }
+}
