@@ -587,7 +587,7 @@
 .choice-list { display: grid; gap: 9px; margin-top: 30px; }
 .choice-option {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   width: 100%;
   min-height: 54px;
   display: flex;
@@ -606,19 +606,52 @@
 .choice-option:hover { transform: translateY(-2px); border-color: #59402e; color: #fff0e3; }
 .choice-option.selected {
   position: relative;
+  isolation: isolate;
+  overflow: visible;
   border: 1.5px solid var(--luma-accent);
   background: linear-gradient(110deg, rgba(255,150,63,.15), rgba(255,150,63,.045));
   color: #ffe0c3;
-  box-shadow: 0 0 0 1px rgba(255,150,63,.12), 0 0 13px rgba(255,126,36,.12);
-  animation: choice-outline-breathe 3.8s ease-in-out infinite;
+  box-shadow: 0 0 0 1px rgba(255,150,63,.08);
 }
-@keyframes choice-outline-breathe {
-  0%, 100% {
-    box-shadow: 0 0 0 1px rgba(255,150,63,.10), 0 0 9px rgba(255,126,36,.08);
-  }
-  50% {
-    box-shadow: 0 0 0 2px rgba(255,150,63,.18), 0 0 18px rgba(255,126,36,.2);
-  }
+.choice-option.selected > span {
+  position: relative;
+  z-index: 2;
+}
+.choice-option.selected::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  z-index: 1;
+  padding: 2px;
+  border-radius: 23px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(255,130,43,.05) 38deg,
+    rgba(255,153,75,.9) 82deg,
+    rgba(255,207,156,.68) 108deg,
+    rgba(255,126,36,.1) 148deg,
+    transparent 192deg,
+    transparent 255deg,
+    rgba(255,153,75,.58) 316deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: blur(8px);
+  opacity: .82;
+  animation: selection-edge-travel 6.5s linear infinite;
+  pointer-events: none;
+}
+.choice-option.selected::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  border: 1px solid rgba(255,166,99,.4);
+  border-radius: 16px;
+  pointer-events: none;
 }
 .emotion-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .emotion-grid .choice-option { min-height: 50px; }
