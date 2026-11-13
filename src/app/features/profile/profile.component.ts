@@ -45,7 +45,12 @@ export class ProfileComponent implements OnInit {
     try {
       const settings = await this.notifications.getSettings();
       const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || settings.timezone;
-      this.settings.set({ ...settings, time: settings.time ?? '21:30', timezone: localTimezone });
+      const current = { ...settings, time: settings.time ?? '21:30', timezone: localTimezone };
+      this.settings.set(current);
+      if (localTimezone !== settings.timezone) {
+        const updated = await this.notifications.saveSettings(current);
+        this.settings.set(updated);
+      }
     } catch {
       this.error.set('No se han podido cargar las preferencias de notificaciones.');
     } finally {

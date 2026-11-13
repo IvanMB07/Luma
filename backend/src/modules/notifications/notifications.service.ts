@@ -97,8 +97,9 @@ export async function savePushSubscription(
   await database.prepare(
     `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, expiration_time, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
-       auth = excluded.auth, expiration_time = excluded.expiration_time, updated_at = excluded.updated_at`
+     ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh,
+       auth = excluded.auth, expiration_time = excluded.expiration_time, updated_at = excluded.updated_at
+     WHERE push_subscriptions.user_id = excluded.user_id`
   ).bind(crypto.randomUUID(), userId, endpoint, p256dh, auth, expirationTime ?? null, now, now).run();
   return { saved: true };
 }
