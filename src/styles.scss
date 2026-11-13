@@ -1,35 +1,35 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Manrope:wght@400;500;600;700&display=swap');
-
 :root {
-  color-scheme: light;
-  /* Core visual tokens from estilo-revolut-plus. */
-  --canvas: #ffffff;
-  --ink: #191c1f;
-  --accent: #494fdf;
-  --teal: #00a87e;
-  --pink: #e61e49;
-  --surface: #f7f7f7;
-  --hairline: #c9c9cd;
-  --muted: #62666d;
-  --font-display: "Manrope", "Inter", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --radius-card: 20px;
-  --radius-control: 14px;
-  --pill: 9999px;
-  --ease-out: cubic-bezier(.2, .7, .2, 1);
-  font-family: var(--font-body);
+  color-scheme: dark;
+  --luma-bg: #100f0e;
+  --luma-bg-raised: #171513;
+  --luma-surface: #211e1b;
+  --luma-surface-raised: #292521;
+  --luma-surface-pressed: #332b25;
+  --luma-text: #f2eee9;
+  --luma-text-secondary: #b8afa7;
+  --luma-text-muted: #817971;
+  --luma-border: #39322d;
+  --luma-accent: #ff963f;
+  --luma-accent-strong: #ff8728;
+  --luma-accent-soft: #3a2416;
+  --luma-success: #6bd6a0;
+  --luma-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --luma-radius-card: 16px;
+  --luma-radius-control: 14px;
+  --luma-radius-pill: 999px;
+  --luma-ease: cubic-bezier(.2, .7, .2, 1);
+  font-family: var(--luma-font);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-
 * { box-sizing: border-box; }
-html, body { min-width: 320px; min-height: 100%; margin: 0; background: var(--canvas); }
+html, body { min-width: 320px; min-height: 100%; margin: 0; background: #090807; }
 body { min-height: 100vh; }
 button, input, textarea { font: inherit; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 2px solid var(--luma-accent);
   outline-offset: 3px;
 }
-::selection { background: rgba(73, 79, 223, .18); }
+::selection { background: rgba(255,150,63,.25); }
