@@ -30,6 +30,8 @@ export class QuestionnaireComponent {
     year: 'numeric'
   }).format(new Date());
   readonly screen = signal<Screen>('welcome');
+  readonly isTransitioning = signal(false);
+  private transitionTimer?: ReturnType<typeof setTimeout>;
   readonly includeComplementary = signal(false);
   readonly questions = computed(() => [
     ...DAILY_QUESTIONS,
@@ -51,7 +53,12 @@ export class QuestionnaireComponent {
   }
 
   start(): void {
-    this.screen.set('questions');
+    if (this.isTransitioning()) return;
+    this.isTransitioning.set(true);
+    this.transitionTimer = setTimeout(() => {
+      this.screen.set('questions');
+      this.isTransitioning.set(false);
+    }, 1450);
   }
 
   openClosing(): void {
@@ -132,35 +139,42 @@ export class QuestionnaireComponent {
   }
 
   finish(): void {
-    const completedAt = new Date().toISOString();
-    const answers: DailyAnswer[] = this.questions().map(question => {
-      const draft = this.answers()[question.id];
-      return {
-        questionId: question.id,
-        questionVersion: question.version,
-        questionText: question.text,
-        value: draft?.value ?? null,
-        ...(draft?.detail.trim() ? { detail: draft.detail.trim() } : {})
+    if (this.isTransitioning()) return;
+    this.isTransitioning.set(true);
+    this.transitionTimer = setTimeout(() => {
+      const completedAt = new Date().toISOString();
+      const answers: DailyAnswer[] = this.questions().map(question => {
+        const draft = this.answers()[question.id];
+        return {
+          questionId: question.id,
+          questionVersion: question.version,
+          questionText: question.text,
+          value: draft?.value ?? null,
+          ...(draft?.detail.trim() ? { detail: draft.detail.trim() } : {})
+        };
+      });
+      const review = {
+        id: this.getTodayKey(),
+        date: this.getTodayKey(),
+        status: 'completed',
+        answers,
+        createdAt: completedAt,
+        completedAt
       };
-    });
-    const review = {
-      id: this.getTodayKey(),
-      date: this.getTodayKey(),
-      status: 'completed',
-      answers,
-      createdAt: completedAt,
-      completedAt
-    };
-    try {
-      localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
-      localStorage.removeItem('luma:questionnaire-draft');
-    } catch {
-      // The completed state remains available in memory if browser storage is unavailable.
-    }
-    this.screen.set('analysis');
+      try {
+        localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
+        localStorage.removeItem('luma:questionnaire-draft');
+      } catch {
+        // The completed state remains available in memory if browser storage is unavailable.
+      }
+      this.screen.set('analysis');
+      this.isTransitioning.set(false);
+    }, 1450);
   }
 
   startAnotherReview(): void {
+    if (this.transitionTimer) clearTimeout(this.transitionTimer);
+    this.isTransitioning.set(false);
     this.answers.set({});
     this.currentIndex.set(0);
     this.includeComplementary.set(false);
