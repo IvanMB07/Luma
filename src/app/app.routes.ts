@@ -13,10 +13,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register.component').then(component => component.RegisterComponent)
   },
   {
-    path: '',
+    path: 'review',
     canActivate: [authGuard],
     loadComponent: () => import('./features/questionnaire/questionnaire.component')
       .then(component => component.QuestionnaireComponent)
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/home/home.component')
+      .then(component => component.HomeComponent)
   },
   { path: '**', redirectTo: '' }
 ];

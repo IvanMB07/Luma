@@ -1,4 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
@@ -60,7 +61,7 @@ export class QuestionnaireComponent {
   readonly analysisMessage = signal('');
   readonly existingReviewNotice = signal(false);
 
-  constructor(private readonly reviewApi: DailyReviewApiService) {
+  constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router) {
     this.restoreCustomEmotions();
     this.restoreDraft();
   }
@@ -298,7 +299,7 @@ export class QuestionnaireComponent {
     this.analysisStatus.set('idle');
     this.analysisContent.set(null);
     this.analysisMessage.set('');
-    this.screen.set('welcome');
+    void this.router.navigateByUrl('/');
   }
 
   displayValue(question: QuestionDefinition): string {
