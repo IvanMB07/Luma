@@ -449,3 +449,191 @@ export async function getReviewHistory(database: D1Database, userId: string, lim
   ).bind(userId, limit).all<ReviewHistoryEntry>();
   return rows.results ?? [];
 }
+
+
+const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v1";
+
+interface WeeklyContextRow {
+	review_id: string;
+	review_date: string;
+	question_key: string;
+	wording: string;
+	value_json: string;
+	detail: string | null;
+}
+
+interface WeeklySummaryRecord {
+	id: string;
+	context_hash: string;
+	prompt_version: string;
+	status: "pending" | "generating" | "completed" | "error";
+	content: string | null;
+	generated_at: string | null;
+	updated_at: string;
+}
+
+export interface WeeklySummaryResult {
+	weekStart: string;
+	weekEnd: string;
+	status: "pending" | "generating" | "completed" | "error";
+	content: string | null;
+	generatedAt: string | null;
+	isCurrent: boolean;
+}
+
+export async function requestWeeklySummary(
+	database: D1Database,
+	ai: WorkersAiBinding,
+	userId: string,
+	weekStart: string,
+	weekEnd: string,
+	context: ExecutionContext,
+): Promise<WeeklySummaryResult> {
+	const rowsResult = await database.prepare(
+		`SELECT daily_reviews.id AS review_id, daily_reviews.review_date,
+		        questions.question_key, question_versions.wording,
+		        answers.value_json, answers.detail
+		 FROM daily_reviews
+		 INNER JOIN answers ON answers.review_id = daily_reviews.id
+		 INNER JOIN questions ON questions.id = answers.question_id
+		 INNER JOIN question_versions ON question_versions.id = answers.question_version_id
+		 WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
+		   AND daily_reviews.review_date BETWEEN ? AND ?
+		 ORDER BY daily_reviews.review_date ASC, questions.position ASC`
+	).bind(userId, weekStart, weekEnd).all<WeeklyContextRow>();
+
+	const rows = rowsResult.results ?? [];
+	const reviewIds = [...new Set(rows.map(row => row.review_id))];
+	const contextData = rows.map(row => ({
+		date: row.review_date,
+		questionKey: row.question_key,
+		question: row.wording,
+		answer: JSON.parse(row.value_json) as unknown,
+		detail: row.detail?.trim() || undefined
+	}));
+	const contextJson = JSON.stringify({ weekStart, weekEnd, daysRecorded: reviewIds.length, reviews: contextData });
+	const contextHash = await sha256(WEEKLY_SUMMARY_PROMPT_VERSION + ":" + contextJson);
+	const now = new Date().toISOString();
+
+	let record = await database.prepare(
+		"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+	).bind(userId, weekStart).first<WeeklySummaryRecord>();
+
+	if (!record) {
+		await database.prepare(
+			"INSERT OR IGNORE INTO weekly_summaries (id, user_id, week_start, week_end, context_hash, prompt_version, status, content, generated_at, requested_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, ?, ?)"
+		).bind(crypto.randomUUID(), userId, weekStart, weekEnd, contextHash, WEEKLY_SUMMARY_PROMPT_VERSION, now, now).run();
+		record = await database.prepare(
+			"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+		).bind(userId, weekStart).first<WeeklySummaryRecord>();
+	} else if (record.context_hash !== contextHash && record.status !== "generating") {
+		await database.prepare(
+			"UPDATE weekly_summaries SET week_end = ?, context_hash = ?, prompt_version = ?, status = 'pending', requested_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND status != 'generating'"
+		).bind(weekEnd, contextHash, WEEKLY_SUMMARY_PROMPT_VERSION, now, now, userId, weekStart).run();
+		record = await database.prepare(
+			"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+		).bind(userId, weekStart).first<WeeklySummaryRecord>();
+	} else if (record.status === "error" && record.context_hash === contextHash) {
+		const lastAttempt = Date.parse(record.updated_at);
+		if (!Number.isFinite(lastAttempt) || Date.now() - lastAttempt >= 5 * 60 * 1000) {
+			await database.prepare(
+				"UPDATE weekly_summaries SET status = 'pending', requested_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND status = 'error' AND context_hash = ?"
+			).bind(now, now, userId, weekStart, contextHash).run();
+			record = await database.prepare(
+				"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+			).bind(userId, weekStart).first<WeeklySummaryRecord>();
+		}
+	}
+
+	if (record?.status === "pending" && record.context_hash === contextHash) {
+		const claim = await database.prepare(
+			"UPDATE weekly_summaries SET status = 'generating', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'pending'"
+		).bind(now, userId, weekStart, contextHash).run();
+		if (claim.meta.changes > 0) {
+			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson));
+			record = { ...record, status: "generating", updated_at: now };
+		} else {
+			record = await database.prepare(
+				"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+			).bind(userId, weekStart).first<WeeklySummaryRecord>();
+		}
+	}
+
+	return {
+		weekStart,
+		weekEnd,
+		status: record?.status ?? "error",
+		content: record?.content ?? null,
+		generatedAt: record?.generated_at ?? null,
+		isCurrent: record?.context_hash === contextHash && record?.status === "completed"
+	};
+}
+
+async function generateWeeklySummary(
+	database: D1Database,
+	ai: WorkersAiBinding,
+	userId: string,
+	weekStart: string,
+	weekEnd: string,
+	contextHash: string,
+	contextJson: string,
+): Promise<void> {
+	try {
+		const parsedContext = JSON.parse(contextJson) as {
+			daysRecorded: number;
+			reviews: Array<{ date: string; questionKey: string; question: string; answer: unknown; detail?: string }>;
+		};
+		if (parsedContext.daysRecorded === 0) {
+			await database.prepare(
+				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
+			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash).run();
+			return;
+		}
+
+		const systemPrompt = [
+			"Eres la voz editorial de Luma, un diario personal cálido, sereno y honesto. Redactas un único texto breve para el inicio de la aplicación que ayude a la persona a entender cómo está transcurriendo su semana.",
+			"Escribe en español natural de España, en segunda persona, con un tono humano, cercano y reflexivo. El resultado debe tener entre 70 y 120 palabras, en un solo párrafo, sin título, listas, viñetas, emojis ni recomendaciones genéricas.",
+			"Utiliza exclusivamente los registros incluidos en el contexto. Integra de forma natural la valoración del día, energía, descanso, emociones, relaciones, actividad física, aprendizaje, objetivos y autocuidado cuando existan datos relevantes.",
+			"Empieza situando la semana según el número real de días registrados. Con un solo día, habla únicamente de ese día y deja claro que todavía es pronto para hablar de tendencias. Con dos o tres días, habla de primeras impresiones, nunca de patrones consolidados. Solo describe evolución o tendencias si hay suficientes registros que realmente las respalden.",
+			"No inventes experiencias, motivos, relaciones, causas, estados emocionales ni progresos. No conviertas valores aislados en diagnósticos ni afirmes que una variable ha mejorado o empeorado sin comparación temporal válida.",
+			"Reconoce aspectos positivos con naturalidad, sin elogios vacíos. Si aparecen dificultades, menciónalas con tacto y sin dramatizar. No fuerces un aspecto negativo si los datos no lo sugieren, ni una conclusión optimista si no está respaldada.",
+			"Si faltan datos de un área, sencillamente no la menciones. Si hay pocos registros, prioriza una observación prudente sobre el momento actual y evita rellenar para alcanzar una extensión artificial.",
+			"Devuelve exclusivamente un objeto JSON con una propiedad 'summary' de tipo string."
+		].join(" ");
+
+		const result = await ai.run(MODEL, {
+			messages: [
+				{ role: "system", content: systemPrompt },
+				{ role: "user", content: "Semana del " + weekStart + " al " + weekEnd + ". Datos registrados en orden cronológico (JSON):\n" + contextJson }
+			],
+			temperature: 0.35,
+			max_tokens: 260,
+			response_format: {
+				type: "json_schema",
+				json_schema: {
+					type: "object",
+					properties: { summary: { type: "string" } },
+					required: ["summary"]
+				}
+			}
+		});
+
+		const payload = result && typeof result === "object" ? result as Record<string, unknown> : {};
+		const candidate = payload.response ?? payload.result ?? payload;
+		const parsed = typeof candidate === "string" ? JSON.parse(candidate) : candidate;
+		const summary = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).summary : null;
+		if (typeof summary !== "string" || summary.trim().length < 20 || summary.trim().length > 1200) {
+			throw new Error("Invalid weekly summary response");
+		}
+
+		const generatedAt = new Date().toISOString();
+		await database.prepare(
+			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
+		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash).run();
+	} catch {
+		const failedAt = new Date().toISOString();
+		await database.prepare(
+			"UPDATE weekly_summaries SET status = 'error', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
+		).bind(failedAt, userId, weekStart, contextHash).run();
+	}
+}
