@@ -1,3 +1,4 @@
+
 import { handleAnalysisRequest } from "./modules/analysis/analysis.controller";
 import { handleAuthRequest } from "./modules/auth/auth.controller";
 import { handleNotificationRequest } from "./modules/notifications/notifications.controller";
@@ -16,26 +17,45 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      if (request.method !== "GET") return jsonError("Method not allowed", 405, { Allow: "GET" });
+      if (request.method !== "GET") {
+        return jsonError("Method not allowed", 405, { Allow: "GET" });
+      }
       return getHealthResponse(env.luma_db);
     }
 
     if (url.pathname.startsWith("/api/auth/")) {
-      try { return await handleAuthRequest(request, env.luma_db); }
-      catch { return jsonError("Internal server error", 500); }
+      try {
+        return await handleAuthRequest(request, env.luma_db);
+      } catch {
+        return jsonError("Internal server error", 500);
+      }
     }
 
     if (url.pathname.startsWith("/api/notifications/")) {
-      try { return await handleNotificationRequest(request, env.luma_db, env); }
-      catch { return jsonError("Internal server error", 500); }
+      try {
+        return await handleNotificationRequest(request, env.luma_db, env);
+      } catch {
+        return jsonError("Internal server error", 500);
+      }
     }
 
-    if (url.pathname === "/api/reviews" || url.pathname.startsWith("/api/reviews/") || url.pathname.startsWith("/api/analyses/")) {
-      try { return await handleAnalysisRequest(request, env.luma_db, env.AI, context); }
-      catch { return jsonError("Internal server error", 500); }
+    if (
+      url.pathname === "/api/reviews" ||
+      url.pathname.startsWith("/api/reviews/") ||
+      url.pathname.startsWith("/api/analyses/")
+    ) {
+      try {
+        return await handleAnalysisRequest(request, env.luma_db, env.AI, context);
+      } catch {
+        return jsonError("Internal server error", 500);
+      }
     }
 
-    return jsonError("Not found", 404);
+    if (url.pathname.startsWith("/api/")) {
+      return jsonError("Not found", 404);
+    }
+
+    return env.ASSETS.fetch(request);
   },
 
   async scheduled(_controller, env): Promise<void> {
