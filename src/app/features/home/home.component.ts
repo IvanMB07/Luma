@@ -1,5 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -21,6 +22,7 @@ export class HomeComponent {
     weekday: 'long', day: 'numeric', month: 'long'
   }).format(new Date());
   readonly state = signal<HomeState>('loading');
+  readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
   readonly weeklyNarrative = computed(() => this.buildWeeklyNarrative());
@@ -28,6 +30,7 @@ export class HomeComponent {
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
   constructor(
+    private readonly auth: AuthService,
     private readonly reviewApi: DailyReviewApiService,
     private readonly router: Router
   ) {
