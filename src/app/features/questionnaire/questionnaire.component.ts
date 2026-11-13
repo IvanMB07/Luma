@@ -70,22 +70,12 @@ export class QuestionnaireComponent {
   }
 
   setValue(question: QuestionDefinition, value: string | number): void {
-    this.updateAnswer(question.id, { value, detail: this.answerDetail(question.id) });
+    const detail = question.id === 'main-emotion' && value !== 'otra' ? '' : this.answerDetail(question.id);
+    this.updateAnswer(question.id, { value, detail });
   }
 
   setDetail(question: QuestionDefinition, detail: string): void {
     this.updateAnswer(question.id, { value: this.answerValue(question.id), detail });
-    if (question.id === 'main-emotion' && detail.trim()) {
-      const emotion = detail.trim();
-      if (!this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) {
-        this.customEmotions.update(items => [...items, emotion]);
-        try {
-          localStorage.setItem('luma:custom-emotions', JSON.stringify(this.customEmotions()));
-        } catch {
-          // Custom options remain available for the current session.
-        }
-      }
-    }
   }
 
   isFollowUpVisible(question: QuestionDefinition): boolean {
@@ -96,6 +86,7 @@ export class QuestionnaireComponent {
   }
 
   next(): void {
+    this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
       this.currentIndex.update(index => index + 1);
       this.saveDraft();
@@ -165,7 +156,7 @@ export class QuestionnaireComponent {
   displayValue(question: QuestionDefinition): string {
     const value = this.answerValue(question.id);
     if (value === null || value === '') return 'Sin respuesta';
-    const option = question.options?.find(item => item.value === value);
+    const option = this.optionsFor(question).find(item => item.value === value);
     const shownValue = option?.label ?? String(value);
     const detail = this.answerDetail(question.id);
     if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
@@ -192,6 +183,18 @@ export class QuestionnaireComponent {
       }));
     } catch {
       // Draft autosave is best-effort until a backend is connected.
+    }
+  }
+
+  private saveCustomEmotionIfNeeded(): void {
+    if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
+    const emotion = this.answerDetail('main-emotion').trim();
+    if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
+    this.customEmotions.update(items => [...items, emotion]);
+    try {
+      localStorage.setItem('luma:custom-emotions', JSON.stringify(this.customEmotions()));
+    } catch {
+      // Custom options remain available for the current session.
     }
   }
 
