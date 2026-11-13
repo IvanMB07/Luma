@@ -111,8 +111,10 @@ export class QuestionnaireComponent {
   next(): void {
     this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
-      this.animateQuestionChange(() => this.currentIndex.update(index => index + 1));
-      this.saveDraft();
+      this.animateQuestionChange(() => {
+        this.currentIndex.update(index => index + 1);
+        this.saveDraft();
+      });
     } else {
       this.screen.set('review');
       this.saveDraft();
@@ -121,7 +123,10 @@ export class QuestionnaireComponent {
 
   previous(): void {
     if (this.currentIndex() > 0) {
-      this.animateQuestionChange(() => this.currentIndex.update(index => index - 1));
+      this.animateQuestionChange(() => {
+        this.currentIndex.update(index => index - 1);
+        this.saveDraft();
+      });
     } else {
       this.screen.set('welcome');
     }
@@ -130,8 +135,10 @@ export class QuestionnaireComponent {
   private animateQuestionChange(change: () => void): void {
     if (this.questionTransitionTimer) clearTimeout(this.questionTransitionTimer);
     this.questionTransition.set(false);
-    change();
-    this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 24);
+    this.questionTransitionTimer = setTimeout(() => {
+      change();
+      this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
+    }, 220);
   }
 
   skip(): void {
@@ -142,7 +149,7 @@ export class QuestionnaireComponent {
     this.currentIndex.set(index);
     this.questionTransition.set(false);
     this.screen.set('questions');
-    this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 24);
+    this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
   }
 
   goToClosing(): void {
