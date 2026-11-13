@@ -1,0 +1,127 @@
+<main class="journal-shell">
+  <div class="brand" aria-label="Luma">
+    <span class="brand-mark">l</span>
+    <span>Luma</span>
+  </div>
+
+  @if (screen() === 'welcome') {
+    <section class="welcome view" aria-labelledby="welcome-title">
+      <div class="ambient-orb" aria-hidden="true"><span></span></div>
+      <p class="eyebrow">UN MOMENTO PARA TI</p>
+      <h1 id="welcome-title">¿Listo para recordar tu día?</h1>
+      <p class="intro">Dedica unos minutos a poner en palabras lo que has vivido. No hay respuestas correctas ni tienes que contestarlo todo.</p>
+      <label class="optional-toggle">
+        <input type="checkbox" [checked]="includeComplementary()" (change)="toggleComplementary($any($event.target).checked)">
+        <span class="toggle-copy"><strong>Incluir preguntas adicionales</strong><small>Algunas preguntas más para profundizar, si te apetece.</small></span>
+      </label>
+      <button class="primary-button" type="button" (click)="start()">Comenzar revisión <span aria-hidden="true">→</span></button>
+      <p class="time-note">Aproximadamente 5–7 minutos</p>
+    </section>
+  }
+
+  @if (screen() === 'questions' && currentQuestion(); as question) {
+    <section class="question-view view" aria-live="polite">
+      <div class="progress-meta">
+        <span>{{ question.section === 'daily' ? 'TU DÍA' : question.section === 'complementary' ? 'UN POCO MÁS' : 'PARA REFLEXIONAR' }}</span>
+        <span>{{ currentIndex() + 1 }} / {{ questions().length }}</span>
+      </div>
+      <div class="progress-track"><span [style.width.%]="progress()"></span></div>
+      <div class="question-content">
+        <p class="eyebrow">UNA PREGUNTA A LA VEZ</p>
+        <h1>{{ question.text }}</h1>
+
+        @if (question.type === 'scale' && question.scale; as scale) {
+          <div class="scale-answer">
+            <div class="scale-value">{{ answerValue(question.id) ?? '—' }}</div>
+            <input type="range" [min]="scale.min" [max]="scale.max" [step]="1"
+              [value]="answerValue(question.id) ?? scale.min"
+              (input)="setValue(question, +$any($event.target).value)"
+              [attr.aria-label]="question.text">
+            <div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
+            <div class="scale-ticks">
+              @for (tick of [].constructor(scale.max - scale.min + 1); track $index) {
+                <button type="button" [class.selected]="answerValue(question.id) === scale.min + $index"
+                  (click)="setValue(question, scale.min + $index)" [attr.aria-label]="'Valor ' + (scale.min + $index)">
+                  {{ scale.min + $index }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (question.type === 'choice' || question.type === 'yes-no') {
+          <div class="choice-list">
+            @for (option of (question.options ?? [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
+              <button type="button" class="choice-option" [class.active]="answerValue(question.id) === option.value"
+                (click)="setValue(question, option.value)">
+                <span>{{ option.label }}</span><span class="choice-check" aria-hidden="true">✓</span>
+              </button>
+            }
+          </div>
+        }
+
+        @if (question.type === 'text') {
+          <textarea [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)"
+            rows="5" placeholder="Escribe lo que te venga a la cabeza..." [attr.aria-label]="question.text"></textarea>
+        }
+
+        @if (isFollowUpVisible(question) && question.followUp; as followUp) {
+          <div class="follow-up">
+            <label [for]="'detail-' + question.id">{{ followUp.label }}</label>
+            <textarea [id]="'detail-' + question.id" rows="3" [value]="answerDetail(question.id)"
+              (input)="setDetail(question, $any($event.target).value)"
+              [placeholder]="followUp.placeholder ?? 'Escribe aquí...'"></textarea>
+          </div>
+        }
+      </div>
+      <div class="question-actions">
+        <button class="text-button" type="button" (click)="previous()">← {{ currentIndex() === 0 ? 'Volver' : 'Anterior' }}</button>
+        <div class="right-actions">
+          <button class="text-button skip-button" type="button" (click)="skip()">Saltar</button>
+          <button class="primary-button compact" type="button" (click)="next()">{{ currentIndex() === questions().length - 1 ? 'Revisar respuestas' : 'Continuar' }} <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (screen() === 'review') {
+    <section class="review-view view">
+      <p class="eyebrow">ANTES DE TERMINAR</p>
+      <h1>Un repaso de tu día</h1>
+      <p class="intro">Puedes volver a cualquier pregunta y cambiar tu respuesta. Las que hayas dejado en blanco seguirán así.</p>
+      <div class="review-list">
+        @for (question of questions(); track question.id; let i = $index) {
+          <button type="button" class="review-item" (click)="editAnswer(i)">
+            <span class="review-question">{{ question.text }}</span>
+            <span class="review-answer">{{ displayValue(question) }}</span>
+            <span class="edit-label">Editar</span>
+          </button>
+        }
+      </div>
+      <div class="question-actions">
+        <button class="text-button" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">← Volver</button>
+        <button class="primary-button compact" type="button" (click)="goToClosing()">Continuar <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+  }
+
+  @if (screen() === 'closing') {
+    <section class="closing view">
+      <div class="ambient-orb closing-orb" aria-hidden="true"><span></span></div>
+      <p class="eyebrow">POR HOY, ES SUFICIENTE</p>
+      <h1>Gracias por dedicarte este momento.</h1>
+      <p class="intro">Cada día tiene algo que merece ser recordado.</p>
+      <button class="primary-button" type="button" (click)="finish()">Finalizar mi día <span aria-hidden="true">→</span></button>
+    </section>
+  }
+
+  @if (screen() === 'completed') {
+    <section class="closing view">
+      <div class="completed-mark" aria-hidden="true">✓</div>
+      <p class="eyebrow">REVISIÓN GUARDADA</p>
+      <h1>Tu día queda aquí.</h1>
+      <p class="intro">Tus respuestas se han guardado en este dispositivo. Más adelante conectaremos el almacenamiento de tu cuenta y el análisis diario.</p>
+      <button class="primary-button" type="button" (click)="startAnotherReview()">Volver al inicio</button>
+    </section>
+  }
+</main>
