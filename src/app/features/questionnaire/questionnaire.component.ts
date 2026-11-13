@@ -19,6 +19,12 @@ interface AnswerDraft {
   styleUrl: './questionnaire.component.scss'
 })
 export class QuestionnaireComponent {
+  readonly Math = Math;
+  readonly todayLabel = new Intl.DateTimeFormat('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(new Date());
   readonly screen = signal<Screen>('welcome');
   readonly includeComplementary = signal(false);
   readonly questions = computed(() => [
