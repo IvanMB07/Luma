@@ -1,1 +1,8 @@
+@if (auth.user(); as user) {
+  <div class="session-chip">
+    <span class="session-indicator" aria-hidden="true"></span>
+    <span class="session-name">{{ user.username }}</span>
+    <button type="button" (click)="logout()" aria-label="Cerrar sesión">Salir</button>
+  </div>
+}
 <router-outlet />

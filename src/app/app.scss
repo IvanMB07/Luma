@@ -1,0 +1,21 @@
+.session-chip {
+  position: fixed;
+  z-index: 20;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 7px 4px 11px;
+  border: 1px solid rgba(185, 169, 153, .18);
+  border-radius: 999px;
+  background: rgba(22, 20, 18, .88);
+  color: var(--luma-text-secondary);
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+}
+.session-indicator { width: 6px; height: 6px; border-radius: 50%; background: var(--luma-success); }
+.session-name { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-chip button { min-height: 28px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--luma-surface-raised); color: var(--luma-text); font-size: 10px; cursor: pointer; }
+@media (max-width: 480px) { .session-chip { top: max(9px, env(safe-area-inset-top)); right: 10px; } }
