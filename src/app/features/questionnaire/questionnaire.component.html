@@ -20,6 +20,12 @@
 
   @if (screen() === 'questions' && currentQuestion(); as question) {
     <section class="question-screen screen-transition" aria-live="polite">
+      <header class="question-minimal-header">
+        <button class="question-back" type="button" aria-label="Volver a la pregunta anterior" (click)="previous()">
+          <span aria-hidden="true">‹</span>
+        </button>
+        <time class="question-date">{{ todayLabel }}</time>
+      </header>
       <div class="question-content">
         <h1>{{ question.text }}</h1>
 
@@ -43,7 +49,7 @@
             </div>
             @if (question.id === 'day-rating' || question.id === 'energy' || question.id === 'rest' || question.id === 'social-time') {
               <div class="scale-explanation">
-                <textarea
+                <textarea class="luma-textarea scale-textarea"
                   [value]="answerDetail(question.id)"
                   (input)="setDetail(question, $any($event.target).value)"
                   rows="2"
@@ -75,7 +81,7 @@
 
         @if (question.type === 'text') {
           <div class="text-response">
-            <textarea
+            <textarea class="luma-textarea reflection-textarea"
               [value]="answerDetail(question.id)"
               (input)="setDetail(question, $any($event.target).value)"
               rows="5"
@@ -88,7 +94,7 @@
 
         @if (isFollowUpVisible(question) && question.followUp; as followUp) {
           <div class="follow-up">
-            <textarea
+            <textarea class="luma-textarea follow-up-textarea"
               [id]="'detail-' + question.id"
               rows="3"
               [value]="answerDetail(question.id)"
