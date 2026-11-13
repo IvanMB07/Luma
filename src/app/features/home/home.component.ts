@@ -25,7 +25,8 @@ export class HomeComponent {
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
-  readonly weeklyNarrative = computed(() => this.buildWeeklyNarrative());
+  readonly weeklyNarrative = computed(() => this.summary()?.weeklySummary.content ?? null);
+  readonly weeklySummaryStatus = computed(() => this.summary()?.weeklySummary.status ?? 'pending');
   readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
@@ -43,6 +44,9 @@ export class HomeComponent {
       const date = this.todayKey();
       const [review, summary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date)]);
       this.summary.set(summary);
+      if (summary.weeklySummary.status === 'pending' || summary.weeklySummary.status === 'generating') {
+        await this.waitForWeeklySummary(date);
+      }
       if (!review) {
         this.analysis.set(null);
         this.state.set('empty');
@@ -73,27 +77,17 @@ export class HomeComponent {
     return (this.summary()?.reviews ?? []).some(review => review.date === this.dateAtWeekIndex(index));
   }
 
-  private buildWeeklyNarrative(): string {
-    const reviews = this.summary()?.reviews ?? [];
-    if (!reviews.length) return 'Todavía no hay días registrados esta semana. Cuando completes alguna revisión, podremos contarte cómo va evolucionando.';
-    const count = reviews.length;
-    const opening = count === 1
-      ? 'Por ahora llevas un día registrado esta semana.'
-      : `Por ahora llevas ${count} días registrados esta semana.`;
-    const average = (key: 'dayRating' | 'energy' | 'rest') => {
-      const values = reviews.map(item => item[key]).filter((value): value is number => value !== null);
-      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-    };
-    const day = average('dayRating');
-    const energy = average('energy');
-    const rest = average('rest');
-    const observations: string[] = [];
-    if (day !== null) observations.push(day >= 7.5 ? 'La valoración del día ha sido positiva.' : day >= 5 ? 'La valoración se ha mantenido en un punto intermedio.' : 'La valoración del día ha sido más baja.');
-    if (energy !== null) observations.push(energy >= 7 ? 'También has tenido buena energía.' : energy >= 5 ? 'Tu energía se ha mantenido moderada.' : 'Tu energía ha estado algo baja.');
-    if (rest !== null) observations.push(rest >= 7 ? 'Y el descanso ha sido satisfactorio.' : rest >= 5 ? 'El descanso ha sido algo irregular.' : 'El descanso merece algo de atención.');
-    if (!observations.length) return opening + ' Aún no hay suficientes respuestas para describir cómo está siendo la semana.';
-    return opening + ' ' + observations.join(' ');
-
+  private async waitForWeeklySummary(date: string): Promise<void> {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      try {
+        const updated = await this.reviewApi.getReviewSummary(date);
+        this.summary.set(updated);
+        if (updated.weeklySummary.status !== 'pending' && updated.weeklySummary.status !== 'generating') return;
+      } catch {
+        return;
+      }
+    }
   }
 
   startReview(): void {
