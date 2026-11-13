@@ -12,6 +12,12 @@
 	},
 	"upload_source_maps": true,
 	"ai": { "binding": "AI", "remote": true },
+	"assets": {
+		"directory": "../dist/luma/browser",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*"]
+	},
 	"d1_databases": [
 		{
 			"binding": "luma_db",
