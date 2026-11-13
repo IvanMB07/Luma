@@ -172,8 +172,48 @@
     <section class="analysis-screen screen-transition">
       <span class="analysis-mark" aria-hidden="true">✓</span>
       <p class="analysis-kicker">TU DÍA QUEDA GUARDADO</p>
-      <h1>Un momento para mirar atrás.</h1>
-      <p>Tu revisión se ha guardado. El análisis personal estará disponible aquí cuando incorporemos esa función.</p>
+
+      @if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
+        <h1>Estamos mirando tu día.</h1>
+        <p>Tu revisión está guardada. Estamos preparando una reflexión a partir de tus respuestas y de los últimos días.</p>
+        <span class="analysis-loading" role="status">Preparando tu análisis…</span>
+      } @else if (analysisStatus() === 'completed' && analysisContent(); as analysis) {
+        <h1>{{ analysis.headline }}</h1>
+        @if (analysis.overview) {
+          <article class="analysis-section">
+            <h2>Una mirada general</h2>
+            <p>{{ analysis.overview }}</p>
+          </article>
+        }
+        @if (analysis.best_moment) {
+          <article class="analysis-section">
+            <h2>Lo mejor de hoy</h2>
+            <p>{{ analysis.best_moment }}</p>
+          </article>
+        }
+        @if (analysis.reflection) {
+          <article class="analysis-section">
+            <h2>Una reflexión</h2>
+            <p>{{ analysis.reflection }}</p>
+          </article>
+        }
+        @if (analysis.improvement) {
+          <article class="analysis-section">
+            <h2>Algo que puedes mejorar</h2>
+            <p>{{ analysis.improvement }}</p>
+          </article>
+        }
+        @if (analysis.intention) {
+          <article class="analysis-section">
+            <h2>Para mañana</h2>
+            <p>{{ analysis.intention }}</p>
+          </article>
+        }
+      } @else {
+        <h1>Un momento para mirar atrás.</h1>
+        <p>{{ analysisMessage() || 'Tu revisión se ha guardado, pero todavía no hay un análisis disponible.' }}</p>
+      }
+
       <button class="primary-button next-button" type="button" (click)="startAnotherReview()">Volver al inicio <span>→</span></button>
     </section>
   }
