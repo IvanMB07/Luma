@@ -45,9 +45,9 @@ export async function handleAuthRequest(request: Request, database: D1Database):
 		if (request.method !== "GET") {
 			return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		}
-		const user = await getSessionUser(database, request);
-		if (!user) return json({ error: "No hay una sesión activa." }, 401);
-		return json({ user });
+		const session = await getSessionUser(database, request, url);
+		if (!session) return json({ error: "No hay una sesión activa." }, 401);
+		return json({ user: session.user }, 200, session.responseHeaders);
 	}
 
 	if (url.pathname === "/api/auth/logout") {
