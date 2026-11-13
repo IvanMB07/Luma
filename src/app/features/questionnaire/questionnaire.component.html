@@ -36,7 +36,7 @@
                   (click)="setValue(question, tick)"
                   [attr.aria-label]="'Valorar con ' + tick"
                   [attr.aria-pressed]="answerValue(question.id) === tick"
-                >{{ tick }}</button>
+                ><span class="scale-value">{{ tick }}</span></button>
               }
             </div>
             <div class="scale-labels">

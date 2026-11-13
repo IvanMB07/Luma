@@ -18,6 +18,15 @@
   --luma-radius-card: 16px;
   --luma-radius-control: 14px;
   --luma-radius-pill: 999px;
+  --luma-radius-surface: 16px;
+  --luma-radius-button: 14px;
+  --luma-touch-target: 44px;
+  --luma-button-height: 50px;
+  --luma-button-gradient: linear-gradient(110deg, #ffa34f, #ff8d35);
+  --luma-button-text: #21140b;
+  --luma-text-micro: 11px;
+  --luma-text-small: 13px;
+  --luma-text-body: 15px;
   --luma-ease: cubic-bezier(.2, .7, .2, 1);
   font-family: var(--luma-font);
   font-synthesis: none;
