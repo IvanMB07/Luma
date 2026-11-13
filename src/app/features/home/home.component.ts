@@ -90,6 +90,11 @@ export class HomeComponent {
     void this.router.navigateByUrl('/review');
   }
 
+  async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/login');
+  }
+
   private todayKey(): string {
     return this.localDateKey(new Date());
   }
