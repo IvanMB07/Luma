@@ -27,6 +27,7 @@ export class HomeComponent {
   readonly summary = signal<ReviewSummaryResponse | null>(null);
   readonly weeklyNarrative = computed(() => this.summary()?.weeklySummary.content ?? null);
   readonly weeklySummaryStatus = computed(() => this.summary()?.weeklySummary.status ?? 'pending');
+  readonly weeklySummaryIsCurrent = computed(() => this.summary()?.weeklySummary.isCurrent ?? false);
   readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
