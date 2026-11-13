@@ -104,11 +104,11 @@
 
       <footer class="question-actions">
         <button class="back-button" type="button" (click)="previous()">
-          {{ currentIndex() === 0 ? 'Inicio' : 'Volver' }}
+          {{ editingFromReview() ? 'Cancelar' : currentIndex() === 0 ? 'Inicio' : 'Volver' }}
         </button>
         <button class="primary-button next-button" type="button" (click)="next()">
-          {{ currentIndex() === questions().length - 1 ? 'Revisar' : 'Siguiente' }}
-          <span aria-hidden="true">→</span>
+          {{ editingFromReview() ? 'Guardar cambio' : currentIndex() === questions().length - 1 ? 'Revisar' : 'Siguiente' }}
+          @if (!editingFromReview()) { <span aria-hidden="true">→</span> }
         </button>
       </footer>
     </section>
@@ -116,21 +116,35 @@
 
   @if (screen() === 'review') {
     <section class="review-screen screen-transition">
-      <h1>Tu día, en tus palabras.</h1>
-      <p class="review-intro">Puedes revisar y cambiar cualquier respuesta antes de finalizar.</p>
+      <header class="review-header">
+        <p class="review-kicker">ANTES DE CERRAR EL DÍA</p>
+        <h1>Tu día, en tus palabras.</h1>
+        <p class="review-intro">Un último vistazo. Puedes cambiar cualquier respuesta.</p>
+      </header>
+
+      <div class="review-status" aria-live="polite">
+        <div class="review-status-line">
+          <strong>{{ completedCount() }} <span>de {{ questions().length }} respondidas</span></strong>
+          <span class="review-status-percent">{{ Math.round(reviewProgress()) }}%</span>
+        </div>
+        <div class="review-progress-track"><span [style.width.%]="reviewProgress()"></span></div>
+        <p>{{ unansweredCount() === 0 ? 'Todo listo para continuar.' : unansweredCount() + (unansweredCount() === 1 ? ' pregunta sin responder. Puedes continuar igualmente.' : ' preguntas sin responder. Puedes continuar igualmente.') }}</p>
+      </div>
+
       <div class="review-list">
         @for (question of questions(); track question.id; let i = $index) {
-          <button type="button" class="review-item" (click)="editAnswer(i)">
+          <button type="button" class="review-item" [class.review-item-unanswered]="!hasAnswer(question)" (click)="editAnswer(i)">
+            <span class="review-item-status" [class.is-answered]="hasAnswer(question)" aria-hidden="true">{{ hasAnswer(question) ? '✓' : '–' }}</span>
             <span class="review-copy">
               <strong>{{ question.text }}</strong>
               <small>{{ displayValue(question) }}</small>
             </span>
-            <span class="review-arrow" aria-hidden="true">›</span>
+            <span class="review-item-edit" aria-hidden="true">Editar&nbsp; ›</span>
           </button>
         }
       </div>
       <div class="review-actions">
-        <button class="skip-button" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">Volver</button>
+        <button class="back-button" type="button" (click)="currentIndex.set(questions().length - 1); editingFromReview.set(false); screen.set('questions')">Volver</button>
         <button class="primary-button next-button" type="button" (click)="openClosing()">Continuar <span aria-hidden="true">→</span></button>
       </div>
     </section>
