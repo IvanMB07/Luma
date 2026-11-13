@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { AuthService } from './core/auth/auth.service';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
@@ -11,10 +10,4 @@ import { AuthService } from './core/auth/auth.service';
 export class App {
   protected readonly title = signal('luma');
 
-  constructor(readonly auth: AuthService, private readonly router: Router) {}
-
-  async logout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/login');
-  }
 }
