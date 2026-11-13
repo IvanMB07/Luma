@@ -262,21 +262,16 @@ export async function generateDailyAnalysis(
 			response_format: {
 				type: "json_schema",
 				json_schema: {
-					name: "luma_daily_analysis",
-					strict: true,
-					schema: {
-						type: "object",
-						properties: {
-							headline: { type: "string" },
-							overview: { type: "string" },
-							best_moment: { type: "string" },
-							reflection: { type: "string" },
-							improvement: { type: "string" },
-							intention: { type: "string" },
-						},
-						required: ["headline", "overview", "best_moment", "reflection", "improvement", "intention"],
-						additionalProperties: false,
+					type: "object",
+					properties: {
+						headline: { type: "string" },
+						overview: { type: "string" },
+						best_moment: { type: "string" },
+						reflection: { type: "string" },
+						improvement: { type: "string" },
+						intention: { type: "string" },
 					},
+					required: ["headline", "overview", "best_moment", "reflection", "improvement", "intention"],
 				},
 			},
 		});
