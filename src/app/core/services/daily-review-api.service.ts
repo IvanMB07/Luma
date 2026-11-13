@@ -35,10 +35,20 @@ export interface ReviewSummaryEntry {
   goals: string | null;
 }
 
+export interface WeeklySummaryResponse {
+  weekStart: string;
+  weekEnd: string;
+  status: 'pending' | 'generating' | 'completed' | 'error';
+  content: string | null;
+  generatedAt: string | null;
+  isCurrent: boolean;
+}
+
 export interface ReviewSummaryResponse {
   from: string;
   to: string;
   reviews: ReviewSummaryEntry[];
+  weeklySummary: WeeklySummaryResponse;
 }
 
 export interface ReviewHistoryEntry {
