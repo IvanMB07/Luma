@@ -99,7 +99,7 @@ export async function registerUser(
 		return { ok: false, status: 400, error: "La contraseña debe tener entre 12 y 128 caracteres." };
 	}
 
-	const existingUser = await database.prepare("SELECT 1 AS exists FROM users LIMIT 1").first();
+	const existingUser = await database.prepare("SELECT 1 AS present FROM users LIMIT 1").first();
 	if (existingUser) {
 		return { ok: false, status: 409, error: "Ya existe una cuenta en Luma. El registro inicial está cerrado." };
 	}
@@ -161,7 +161,11 @@ export async function loginUser(
 	const salt = fromBase64Url(user.password_salt);
 	const expectedHash = fromBase64Url(user.password_hash);
 	const actualHash = await derivePasswordHash(passwordInput, salt, user.password_iterations);
-	if (expectedHash.length !== actualHash.length || !crypto.subtle.timingSafeEqual(expectedHash, actualHash)) {
+	let difference = expectedHash.length ^ actualHash.length;
+	for (let index = 0; index < Math.min(expectedHash.length, actualHash.length); index++) {
+		difference |= expectedHash[index] ^ actualHash[index];
+	}
+	if (difference !== 0) {
 		return { ok: false, status: 401, error: "Usuario o contraseña incorrectos." };
 	}
 
