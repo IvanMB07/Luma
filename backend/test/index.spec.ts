@@ -164,6 +164,7 @@ describe("Authentication", () => {
 			headers: { Cookie: cookiePair },
 		});
 		expect(session.status).toBe(200);
+		expect(session.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
 		await expect(session.json()).resolves.toMatchObject({
 			user: { username: "ivan" },
 		});
