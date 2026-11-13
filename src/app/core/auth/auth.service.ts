@@ -11,8 +11,27 @@ export class AuthService {
   readonly user = signal<AuthUser | null>(null);
   readonly initialized = signal(false);
   readonly busy = signal(false);
+  private lastSessionRefreshAt = 0;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {
+    window.addEventListener('focus', () => void this.refreshSessionIfNeeded());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void this.refreshSessionIfNeeded();
+    });
+  }
+
+  private async refreshSessionIfNeeded(): Promise<void> {
+    if (!this.user() || Date.now() - this.lastSessionRefreshAt < 60 * 60 * 1000) return;
+    try {
+      const response = await firstValueFrom(
+        this.http.get<AuthResponse>('/api/auth/me', { withCredentials: true })
+      );
+      this.user.set(response.user);
+      this.lastSessionRefreshAt = Date.now();
+    } catch {
+      this.user.set(null);
+    }
+  }
 
   async initialize(): Promise<void> {
     try {
@@ -20,6 +39,7 @@ export class AuthService {
         this.http.get<AuthResponse>('/api/auth/me', { withCredentials: true })
       );
       this.user.set(response.user);
+      this.lastSessionRefreshAt = Date.now();
     } catch {
       this.user.set(null);
     } finally {
@@ -32,6 +52,7 @@ export class AuthService {
       this.http.post<AuthResponse>('/api/auth/login', { username, password }, { withCredentials: true })
     );
     this.user.set(response.user);
+    this.lastSessionRefreshAt = Date.now();
   }
 
   async register(username: string, password: string): Promise<void> {
@@ -39,6 +60,7 @@ export class AuthService {
       this.http.post<AuthResponse>('/api/auth/register', { username, password }, { withCredentials: true })
     );
     this.user.set(response.user);
+    this.lastSessionRefreshAt = Date.now();
   }
 
   async logout(): Promise<void> {
@@ -46,6 +68,7 @@ export class AuthService {
       await firstValueFrom(this.http.post('/api/auth/logout', {}, { withCredentials: true }));
     } finally {
       this.user.set(null);
+      this.lastSessionRefreshAt = 0;
     }
   }
 
