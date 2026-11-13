@@ -1,0 +1,5 @@
+:host{display:block}
+.bottom-nav{position:fixed;z-index:10;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:560px;margin:0 auto;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.07);background:rgba(17,15,14,.95);backdrop-filter:blur(18px)}
+.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:45px;border:0;background:transparent;color:#8c8178;font-size:9px;text-decoration:none;cursor:pointer;transition:color 180ms ease,transform 180ms ease}
+.nav-item.active{color:var(--luma-accent)}.nav-item:active{transform:scale(.94)}.nav-icon{font-size:20px;line-height:1}
+@media(min-width:600px){.bottom-nav{bottom:24px;border-radius:0 0 28px 28px}}
