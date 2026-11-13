@@ -33,10 +33,12 @@
     @if (state() === 'loading') {
       <p class="summary-empty">Recopilando tus últimos días…</p>
     } @else {
-      @if (weeklyNarrative()) {
+      @if (weeklyNarrative() && weeklySummaryIsCurrent()) {
         <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
       } @else if (weeklySummaryStatus() === 'pending' || weeklySummaryStatus() === 'generating') {
         <p class="weekly-narrative weekly-narrative-loading">Estamos preparando una mirada a tu semana…</p>
+      } @else if (weeklySummaryStatus() === 'error' && weeklyNarrative()) {
+        <p class="weekly-narrative">{{ weeklyNarrative() }}</p><p class="summary-empty">Este es el último resumen disponible; no hemos podido actualizarlo todavía.</p>
       } @else if (weeklySummaryStatus() === 'error') {
         <p class="weekly-narrative">No hemos podido preparar el resumen de esta semana. Tus revisiones siguen guardadas y podrás volver a intentarlo más adelante.</p>
       } @else {
