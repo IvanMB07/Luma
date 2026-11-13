@@ -375,6 +375,20 @@ export interface ReviewSummaryAnswer {
   value_json: string;
 }
 
+export interface ReviewSummaryEntry {
+  date: string;
+  dayRating: number | null;
+  energy: number | null;
+  rest: number | null;
+  socialTime: number | null;
+  progress: number | null;
+  selfCare: number | null;
+  emotion: string | null;
+  physicalActivity: string | null;
+  learning: string | null;
+  goals: string | null;
+}
+
 export async function getReviewSummary(database: D1Database, userId: string, fromDate: string, toDate: string) {
   const rows = await database.prepare(
     `SELECT daily_reviews.review_date AS review_date, questions.question_key, answers.value_json
@@ -383,18 +397,55 @@ export async function getReviewSummary(database: D1Database, userId: string, fro
      INNER JOIN questions ON questions.id = answers.question_id
      WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
        AND daily_reviews.review_date BETWEEN ? AND ?
-       AND questions.question_key IN ('day-rating', 'energy', 'rest')
+       AND questions.question_key IN ('day-rating', 'energy', 'rest', 'social-time', 'progress', 'self-care', 'main-emotion', 'physical-activity', 'learning', 'goals')
      ORDER BY daily_reviews.review_date ASC`
   ).bind(userId, fromDate, toDate).all<ReviewSummaryAnswer>();
-  const byDate = new Map<string, { date: string; dayRating: number | null; energy: number | null; rest: number | null }>();
+  const byDate = new Map<string, ReviewSummaryEntry>();
   for (const row of rows.results ?? []) {
-    const entry = byDate.get(row.review_date) ?? { date: row.review_date, dayRating: null, energy: null, rest: null };
+    const entry = byDate.get(row.review_date) ?? {
+      date: row.review_date, dayRating: null, energy: null, rest: null,
+      socialTime: null, progress: null, selfCare: null, emotion: null,
+      physicalActivity: null, learning: null, goals: null
+    };
     const value = JSON.parse(row.value_json) as unknown;
     const numeric = typeof value === 'number' && Number.isFinite(value) ? value : null;
-    if (row.question_key === 'day-rating') entry.dayRating = numeric;
-    if (row.question_key === 'energy') entry.energy = numeric;
-    if (row.question_key === 'rest') entry.rest = numeric;
+    switch (row.question_key) {
+      case 'day-rating': entry.dayRating = numeric; break;
+      case 'energy': entry.energy = numeric; break;
+      case 'rest': entry.rest = numeric; break;
+      case 'social-time': entry.socialTime = numeric; break;
+      case 'progress': entry.progress = numeric; break;
+      case 'self-care': entry.selfCare = numeric; break;
+      case 'main-emotion': entry.emotion = typeof value === 'string' ? value : null; break;
+      case 'physical-activity': entry.physicalActivity = typeof value === 'string' ? value : null; break;
+      case 'learning': entry.learning = typeof value === 'string' ? value : null; break;
+      case 'goals': entry.goals = typeof value === 'string' ? value : null; break;
+    }
     byDate.set(row.review_date, entry);
   }
   return [...byDate.values()];
+}
+
+export interface ReviewHistoryEntry {
+  reviewDate: string;
+  analysisId: string;
+  status: string;
+  content: string | null;
+}
+
+export async function getReviewHistory(database: D1Database, userId: string, limit = 90): Promise<ReviewHistoryEntry[]> {
+  const rows = await database.prepare(
+    `SELECT daily_reviews.review_date AS reviewDate, daily_analyses.id AS analysisId,
+            daily_analyses.status AS status, analysis_versions.content AS content
+     FROM daily_reviews
+     INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+     LEFT JOIN analysis_versions ON analysis_versions.analysis_id = daily_analyses.id
+       AND analysis_versions.version = (
+         SELECT MAX(version) FROM analysis_versions WHERE analysis_id = daily_analyses.id
+       )
+     WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
+     ORDER BY daily_reviews.review_date DESC
+     LIMIT ?`
+  ).bind(userId, limit).all<ReviewHistoryEntry>();
+  return rows.results ?? [];
 }
