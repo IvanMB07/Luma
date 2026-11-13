@@ -52,3 +52,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   outline-offset: 3px;
 }
 ::selection { background: rgba(255,150,63,.25); }
+
+/* Consistent opacity-only transition when navigating between Luma screens. */
+@keyframes luma-route-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+router-outlet + * {
+  animation: luma-route-fade 420ms ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  router-outlet + * { animation-duration: .01ms !important; }
+}

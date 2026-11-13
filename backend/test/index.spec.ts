@@ -1,0 +1,249 @@
+import {
+	env,
+	createExecutionContext,
+	waitOnExecutionContext,
+	SELF,
+} from "cloudflare:test";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import worker from "../src/index";
+
+const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
+
+async function resetUsers(): Promise<void> {
+	await env.luma_db.prepare("DELETE FROM users").run();
+}
+
+async function postJson(path: string, body: unknown): Promise<Response> {
+	return SELF.fetch(`https://example.com${path}`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+describe("Health endpoint", () => {
+	it("reports the Worker and D1 as available", async () => {
+		const request = new IncomingRequest("http://example.com/api/health");
+		const context = createExecutionContext();
+		const response = await worker.fetch(request, env, context);
+
+		await waitOnExecutionContext(context);
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
+		await expect(response.json()).resolves.toMatchObject({
+			status: "ok",
+			services: {
+				worker: "ok",
+				database: "ok",
+			},
+		});
+	});
+
+	it("works through the Cloudflare integration runtime", async () => {
+		const response = await SELF.fetch("https://example.com/api/health");
+
+		expect(response.status).toBe(200);
+		await expect(response.json()).resolves.toMatchObject({
+			status: "ok",
+			services: {
+				worker: "ok",
+				database: "ok",
+			},
+		});
+	});
+
+	it("returns 503 when D1 cannot be queried", async () => {
+		const brokenDatabase = {
+			prepare: vi.fn(() => {
+				throw new Error("Database connection failed");
+			}),
+		};
+		const brokenEnv = {
+			...env,
+			luma_db: brokenDatabase,
+		} as unknown as Env;
+		const request = new IncomingRequest("http://example.com/api/health");
+		const context = createExecutionContext();
+
+		const response = await worker.fetch(request, brokenEnv, context);
+		await waitOnExecutionContext(context);
+
+		expect(response.status).toBe(503);
+		await expect(response.json()).resolves.toMatchObject({
+			status: "degraded",
+			services: {
+				worker: "ok",
+				database: "unavailable",
+			},
+		});
+	});
+
+	it("rejects methods other than GET", async () => {
+		const request = new IncomingRequest("http://example.com/api/health", {
+			method: "POST",
+		});
+		const response = await worker.fetch(request, env, createExecutionContext());
+
+		expect(response.status).toBe(405);
+		expect(response.headers.get("Allow")).toBe("GET");
+	});
+
+	it("returns 404 for unknown routes", async () => {
+		const request = new IncomingRequest("http://example.com/unknown");
+		const response = await worker.fetch(request, env, createExecutionContext());
+
+		expect(response.status).toBe(404);
+		await expect(response.json()).resolves.toEqual({ error: "Not found" });
+	});
+});
+
+describe("Authentication", () => {
+	beforeEach(async () => {
+		await resetUsers();
+	});
+
+	it("registers the first account and issues an HttpOnly session cookie", async () => {
+		const response = await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
+		expect(response.headers.get("Set-Cookie")).toContain("SameSite=Lax");
+		expect(response.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
+		await expect(response.json()).resolves.toMatchObject({
+			user: { username: "ivan" },
+		});
+	});
+
+	it("does not allow a second account to register", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		const response = await postJson("/api/auth/register", {
+			username: "another",
+			password: "another secure password",
+		});
+
+		expect(response.status).toBe(409);
+	});
+
+	it("rejects weak passwords and invalid usernames", async () => {
+		const weakPassword = await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "short",
+		});
+		const invalidUsername = await postJson("/api/auth/register", {
+			username: "i",
+			password: "a sufficiently long password",
+		});
+
+		expect(weakPassword.status).toBe(400);
+		expect(invalidUsername.status).toBe(400);
+	});
+
+	it("logs in, resolves the session and revokes it on logout", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+
+		const login = await postJson("/api/auth/login", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		expect(login.status).toBe(200);
+		const cookie = login.headers.get("Set-Cookie");
+		expect(cookie).toBeTruthy();
+		const cookiePair = cookie!.split(";")[0];
+
+		const session = await SELF.fetch("https://example.com/api/auth/me", {
+			headers: { Cookie: cookiePair },
+		});
+		expect(session.status).toBe(200);
+		expect(session.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
+		await expect(session.json()).resolves.toMatchObject({
+			user: { username: "ivan" },
+		});
+
+		const logout = await SELF.fetch("https://example.com/api/auth/logout", {
+			method: "POST",
+			headers: { Cookie: cookiePair },
+		});
+		expect(logout.status).toBe(200);
+
+		const afterLogout = await SELF.fetch("https://example.com/api/auth/me", {
+			headers: { Cookie: cookiePair },
+		});
+		expect(afterLogout.status).toBe(401);
+	});
+
+	it("returns the same error for unknown users and incorrect passwords", async () => {
+		await postJson("/api/auth/register", {
+			username: "ivan",
+			password: "correct horse battery staple",
+		});
+		const unknown = await postJson("/api/auth/login", {
+			username: "nobody",
+			password: "correct horse battery staple",
+		});
+		const incorrect = await postJson("/api/auth/login", {
+			username: "ivan",
+			password: "incorrect password value",
+		});
+
+		expect(unknown.status).toBe(401);
+		expect(incorrect.status).toBe(401);
+		await expect(unknown.json()).resolves.toEqual(await incorrect.json());
+	});
+});
+
+
+describe("Weekly AI home summary", () => {
+	beforeEach(async () => {
+		await resetUsers();
+	});
+
+	it("persists the first weekly summary and reuses it when the data has not changed", async () => {
+		const registration = await postJson("/api/auth/register", {
+			username: "weekly",
+			password: "correct horse battery staple",
+		});
+		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		const firstContext = createExecutionContext();
+		const initial = await worker.fetch(request, env, firstContext);
+		await waitOnExecutionContext(firstContext);
+		expect(initial.status).toBe(200);
+
+		// The initial response is returned before waitUntil finishes. Read the persisted result afterwards.
+		const first = await SELF.fetch("https://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		expect(first.status).toBe(200);
+		const firstBody = await first.json() as {
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
+		};
+		expect(firstBody).toMatchObject({
+			status: "completed",
+			content: expect.any(String),
+			isCurrent: true,
+		});
+
+		const second = await SELF.fetch("https://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		expect(second.status).toBe(200);
+		const secondBody = await second.json() as {
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
+		};
+		expect(secondBody.content).toBe(firstBody.content);
+		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
+		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
+	});
+});

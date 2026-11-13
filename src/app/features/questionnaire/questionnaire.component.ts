@@ -1,6 +1,8 @@
 import { Component, computed, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
+import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
 
@@ -54,19 +56,63 @@ export class QuestionnaireComponent {
     : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+  readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
+  readonly analysisContent = signal<AnalysisContent | null>(null);
+  readonly analysisMessage = signal('');
+  readonly existingReviewNotice = signal(false);
 
-  constructor() {
+  constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     this.restoreCustomEmotions();
     this.restoreDraft();
+    const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
+    if (analysisId) void this.openHistoricalAnalysis(analysisId);
   }
 
-  start(): void {
+  private async openHistoricalAnalysis(analysisId: string): Promise<void> {
+    this.screen.set('analysis');
+    this.analysisStatus.set('saving');
+    this.analysisMessage.set('Cargando la reflexión que guardaste aquel día…');
+    try {
+      const analysis = await this.reviewApi.getAnalysis(analysisId);
+      this.analysisStatus.set(analysis.status);
+      this.analysisContent.set(analysis.content);
+      if (analysis.status === 'insufficient_data') this.analysisMessage.set('Ese día no había suficientes respuestas para elaborar una reflexión.');
+      else if (analysis.status === 'error') this.analysisMessage.set('No se pudo generar la reflexión de ese día.');
+    } catch {
+      this.analysisStatus.set('error');
+      this.analysisMessage.set('No hemos podido cargar esa reflexión. Comprueba tu conexión e inténtalo de nuevo.');
+    }
+  }
+
+  async start(): Promise<void> {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
-    this.transitionTimer = setTimeout(() => {
-      this.screen.set('questions');
+    this.analysisMessage.set('');
+    this.existingReviewNotice.set(false);
+
+    try {
+      const existing = await this.reviewApi.getTodayReview(this.getTodayKey());
+      if (existing) {
+        this.analysisStatus.set('pending');
+        this.analysisContent.set(null);
+        this.existingReviewNotice.set(true);
+        this.analysisMessage.set('Ya has completado la revisión de hoy. Solo puedes guardar una revisión al día; aquí puedes consultar el análisis de la que ya hiciste.');
+        this.screen.set('analysis');
+        await this.waitForAnalysis(existing.analysisId);
+        this.isTransitioning.set(false);
+        return;
+      }
+
+      this.transitionTimer = setTimeout(() => {
+        this.screen.set('questions');
+        this.isTransitioning.set(false);
+      }, 1450);
+    } catch {
       this.isTransitioning.set(false);
-    }, 1450);
+      this.analysisStatus.set('error');
+      this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
+      this.screen.set('analysis');
+    }
   }
 
   openClosing(): void {
@@ -186,9 +232,14 @@ export class QuestionnaireComponent {
   finish(): void {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
-    this.transitionTimer = setTimeout(() => {
+    this.analysisStatus.set('saving');
+    this.existingReviewNotice.set(false);
+    this.analysisContent.set(null);
+    this.analysisMessage.set('');
+    this.transitionTimer = setTimeout(async () => {
       const completedAt = new Date().toISOString();
-      const answers: DailyAnswer[] = this.questions().map(question => {
+      const questions = this.questions();
+      const answers: DailyAnswer[] = questions.map(question => {
         const draft = this.answers()[question.id];
         return {
           questionId: question.id,
@@ -206,15 +257,53 @@ export class QuestionnaireComponent {
         createdAt: completedAt,
         completedAt
       };
+      this.screen.set('analysis');
       try {
         localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
         localStorage.removeItem('luma:questionnaire-draft');
       } catch {
-        // The completed state remains available in memory if browser storage is unavailable.
+        // The server remains the source of truth for completed reviews.
       }
-      this.screen.set('analysis');
-      this.isTransitioning.set(false);
+
+      try {
+        const saved = await this.reviewApi.completeReview(
+          this.getTodayKey(),
+          answers.map((answer, index) => ({
+            ...answer,
+            questionType: questions[index].type,
+            section: questions[index].section
+          }))
+        );
+        await this.waitForAnalysis(saved.analysisId);
+      } catch {
+        this.analysisStatus.set('error');
+        this.analysisMessage.set('No se ha podido guardar la revisión o iniciar el análisis. Comprueba tu conexión e inténtalo de nuevo.');
+      } finally {
+        this.isTransitioning.set(false);
+      }
     }, 1450);
+  }
+
+  private async waitForAnalysis(analysisId: string): Promise<void> {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const analysis = await this.reviewApi.getAnalysis(analysisId);
+      this.analysisStatus.set(analysis.status);
+      if (analysis.status === 'completed') {
+        this.analysisContent.set(analysis.content);
+        return;
+      }
+      if (analysis.status === 'insufficient_data') {
+        this.analysisMessage.set('Hoy has dejado pocas respuestas para elaborar una reflexión con fundamento. La revisión sí se ha guardado.');
+        return;
+      }
+      if (analysis.status === 'error') {
+        this.analysisMessage.set('La revisión se ha guardado, pero no se ha podido generar el análisis.');
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    this.analysisStatus.set('pending');
+    this.analysisMessage.set('La revisión está guardada. El análisis sigue preparándose; vuelve a esta pantalla dentro de un momento.');
   }
 
   startAnotherReview(): void {
@@ -224,7 +313,11 @@ export class QuestionnaireComponent {
     this.currentIndex.set(0);
     this.includeComplementary.set(false);
     this.editingFromReview.set(false);
-    this.screen.set('welcome');
+    this.existingReviewNotice.set(false);
+    this.analysisStatus.set('idle');
+    this.analysisContent.set(null);
+    this.analysisMessage.set('');
+    void this.router.navigateByUrl('/');
   }
 
   displayValue(question: QuestionDefinition): string {
