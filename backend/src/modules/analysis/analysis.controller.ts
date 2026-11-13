@@ -40,7 +40,7 @@ export async function handleAnalysisRequest(
 	if (url.pathname === "/api/reviews/summary") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		const date = url.searchParams.get("date");
-		if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
 		}
 		const from = new Date(date + "T12:00:00.000Z");
