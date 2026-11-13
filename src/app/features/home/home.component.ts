@@ -1,15 +1,15 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
+import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
 type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink],
+  imports: [NavigationComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
@@ -24,11 +24,7 @@ export class HomeComponent {
   readonly state = signal<HomeState>('loading');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
-  readonly showHistory = signal(false);
-  readonly showProfile = signal(false);
-  readonly averageDay = computed(() => this.average('dayRating'));
-  readonly averageEnergy = computed(() => this.average('energy'));
-  readonly averageRest = computed(() => this.average('rest'));
+  readonly weeklyNarrative = computed(() => this.buildWeeklyNarrative());
   readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
@@ -59,41 +55,51 @@ export class HomeComponent {
     }
   }
 
-  average(key: 'dayRating' | 'energy' | 'rest'): string {
-    const values = (this.summary()?.reviews ?? []).map(review => review[key]).filter((value): value is number => value !== null);
-    if (!values.length) return '—';
-    return (values.reduce((total, value) => total + value, 0) / values.length).toFixed(1).replace('.', ',');
-  }
-
-  dateOffset(offset: number): string {
-    const date = new Date(); date.setDate(date.getDate() - offset); return this.localDateKey(date);
-  }
-
-  weekdayLetter(offset: number): string {
-    const date = new Date(); date.setDate(date.getDate() - offset);
+  weekdayLetter(index: number): string {
+    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00');
+    date.setDate(date.getDate() + index);
     return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' }).format(date);
   }
 
-  toggleHistory(): void { this.showHistory.update(value => !value); this.showProfile.set(false); }
-  toggleProfile(): void { this.showProfile.update(value => !value); this.showHistory.set(false); }
-  closePanels(): void { this.showHistory.set(false); this.showProfile.set(false); }
-  scrollToSummary(): void {
-    document.getElementById('weekly-summary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  dateAtWeekIndex(index: number): string {
+    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00');
+    date.setDate(date.getDate() + index);
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 10);
+  }
+
+  hasReviewAt(index: number): boolean {
+    return (this.summary()?.reviews ?? []).some(review => review.date === this.dateAtWeekIndex(index));
+  }
+
+  private buildWeeklyNarrative(): string {
+    const reviews = this.summary()?.reviews ?? [];
+    if (!reviews.length) return 'Todavía no hay días registrados esta semana. Cuando completes alguna revisión, podremos contarte cómo va evolucionando.';
+    const count = reviews.length;
+    const opening = count === 1
+      ? 'Por ahora llevas un día registrado esta semana.'
+      : `Por ahora llevas ${count} días registrados esta semana.`;
+    const average = (key: 'dayRating' | 'energy' | 'rest') => {
+      const values = reviews.map(item => item[key]).filter((value): value is number => value !== null);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    };
+    const day = average('dayRating');
+    const energy = average('energy');
+    const rest = average('rest');
+    const observations: string[] = [];
+    if (day !== null) observations.push(day >= 7.5 ? 'la valoración de tus días está siendo positiva' : day >= 5 ? 'la valoración de tus días se mantiene en un punto intermedio' : 'la valoración de estos días está siendo más baja');
+    if (energy !== null) observations.push(energy >= 7 ? 'has tenido buena energía' : energy >= 5 ? 'tu energía se ha mantenido moderada' : 'tu energía ha estado algo baja');
+    if (rest !== null) observations.push(rest >= 7 ? 'y el descanso también parece estar acompañando' : rest >= 5 ? 'y el descanso ha sido algo irregular' : 'y el descanso merece algo de atención');
+    if (!observations.length) return opening + ' Aún no hay suficientes respuestas de escala para describir cómo está siendo la semana.';
+    const joined = observations.length === 1 ? observations[0] : observations.length === 2 ? observations.join(' y ') : observations.slice(0, -1).join(', ') + ' ' + observations[observations.length - 1];
+    return opening + ' ' + joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
   }
 
   startReview(): void {
     void this.router.navigateByUrl('/review');
   }
 
-  openAnalysis(): void {
-    // The review screen resolves the existing daily review and opens its analysis.
-    void this.router.navigateByUrl('/review');
-  }
-
-  async logout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/login');
-  }
+  openAnalysis(): void { void this.router.navigateByUrl('/history'); }
 
   private todayKey(): string {
     return this.localDateKey(new Date());
