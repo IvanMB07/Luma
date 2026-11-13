@@ -1,5 +1,3 @@
-import type { D1Database } from "@cloudflare/workers-types";
-
 /**
  * Checks that the Worker can execute a lightweight query against D1.
  * No application data is read or modified.
