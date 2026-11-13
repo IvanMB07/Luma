@@ -89,8 +89,8 @@ describe("Health endpoint", () => {
 		expect(response.headers.get("Allow")).toBe("GET");
 	});
 
-	it("returns 404 for unknown routes", async () => {
-		const request = new IncomingRequest("http://example.com/unknown");
+	it("returns 404 for unknown API routes", async () => {
+		const request = new IncomingRequest("http://example.com/api/unknown");
 		const response = await worker.fetch(request, env, createExecutionContext());
 
 		expect(response.status).toBe(404);

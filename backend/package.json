@@ -9,6 +9,9 @@
     "test": "vitest",
     "cf-typegen": "wrangler types"
   },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0"
+  },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.4.3",
     "@types/node": "^26.6.6",

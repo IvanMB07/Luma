@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Luma — Tu diario personal",
+  "short_name": "Luma",
+  "description": "Un momento al día para recordar, reflexionar y reconocer lo que has vivido.",
+  "lang": "es-ES",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#100f0e",
+  "theme_color": "#100f0e",
+  "categories": [
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "/icons/luma.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
