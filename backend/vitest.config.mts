@@ -5,9 +5,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	plugins: [
 		cloudflareTest(async () => {
-			const migrations = await readD1Migrations(path.join(__dirname, "migrations"));
+			const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
 			return {
-				wrangler: { configPath: "./wrangler.jsonc" },
+				wrangler: { configPath: "./wrangler.test.jsonc" },
 				miniflare: {
 					bindings: { TEST_MIGRATIONS: migrations },
 				},

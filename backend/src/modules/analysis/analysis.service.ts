@@ -87,7 +87,14 @@ function parseModelResponse(result: unknown): AnalysisContent {
 	for (const field of fields) {
 		if (typeof value[field] !== "string") throw new Error("Missing analysis field: " + field);
 	}
-	return Object.fromEntries(fields.map((field) => [field, (value[field] as string).trim()])) as AnalysisContent;
+	return {
+		headline: (value.headline as string).trim(),
+		overview: (value.overview as string).trim(),
+		best_moment: (value.best_moment as string).trim(),
+		reflection: (value.reflection as string).trim(),
+		improvement: (value.improvement as string).trim(),
+		intention: (value.intention as string).trim(),
+	};
 }
 
 export async function createCompletedReview(
