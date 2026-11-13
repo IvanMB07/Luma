@@ -4,7 +4,7 @@ import { DailyAnswer } from '../../core/models/answer.model';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
 
-type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'completed';
+type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
 
 interface AnswerDraft {
   value: string | number | null;
@@ -52,6 +52,10 @@ export class QuestionnaireComponent {
 
   start(): void {
     this.screen.set('questions');
+  }
+
+  openClosing(): void {
+    this.screen.set('closing');
   }
 
   toggleComplementary(value: boolean): void {
@@ -153,7 +157,7 @@ export class QuestionnaireComponent {
     } catch {
       // The completed state remains available in memory if browser storage is unavailable.
     }
-    this.screen.set('completed');
+    this.screen.set('analysis');
   }
 
   startAnotherReview(): void {
