@@ -819,6 +819,48 @@
   width: 100%;
 }
 
+.analysis-screen {
+  justify-content: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.analysis-screen::-webkit-scrollbar { display: none; }
+
+.analysis-section {
+  width: 100%;
+  max-width: 340px;
+  margin: 13px 0 0;
+  padding: 15px 16px;
+  border: 1px solid var(--luma-border);
+  border-radius: 15px;
+  background: var(--luma-surface);
+  text-align: left;
+}
+
+.analysis-section h2 {
+  margin: 0;
+  color: var(--luma-accent);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .04em;
+}
+
+.analysis-section p {
+  max-width: none !important;
+  margin: 7px 0 0 !important;
+  color: var(--luma-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.analysis-loading {
+  margin: 4px 0 28px;
+  color: var(--luma-accent);
+  font-size: 12px;
+}
+
 @media (min-width:600px) {
   :host {
     align-items: center;
