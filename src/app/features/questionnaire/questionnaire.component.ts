@@ -20,6 +20,10 @@ interface AnswerDraft {
 })
 export class QuestionnaireComponent {
   readonly Math = Math;
+  readonly greeting = (() => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
+  })();
   readonly todayLabel = new Intl.DateTimeFormat('es-ES', {
     day: 'numeric',
     month: 'long',
