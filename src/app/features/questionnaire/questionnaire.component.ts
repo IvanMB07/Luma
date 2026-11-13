@@ -31,6 +31,8 @@ export class QuestionnaireComponent {
   }).format(new Date());
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
+  readonly questionTransition = signal(true);
+  private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
   readonly includeComplementary = signal(false);
   readonly questions = computed(() => [
@@ -109,7 +111,7 @@ export class QuestionnaireComponent {
   next(): void {
     this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
-      this.currentIndex.update(index => index + 1);
+      this.animateQuestionChange(() => this.currentIndex.update(index => index + 1));
       this.saveDraft();
     } else {
       this.screen.set('review');
@@ -119,10 +121,17 @@ export class QuestionnaireComponent {
 
   previous(): void {
     if (this.currentIndex() > 0) {
-      this.currentIndex.update(index => index - 1);
+      this.animateQuestionChange(() => this.currentIndex.update(index => index - 1));
     } else {
       this.screen.set('welcome');
     }
+  }
+
+  private animateQuestionChange(change: () => void): void {
+    if (this.questionTransitionTimer) clearTimeout(this.questionTransitionTimer);
+    this.questionTransition.set(false);
+    change();
+    this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 24);
   }
 
   skip(): void {
@@ -131,7 +140,9 @@ export class QuestionnaireComponent {
 
   editAnswer(index: number): void {
     this.currentIndex.set(index);
+    this.questionTransition.set(false);
     this.screen.set('questions');
+    this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 24);
   }
 
   goToClosing(): void {

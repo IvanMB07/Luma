@@ -19,11 +19,8 @@
   }
 
   @if (screen() === 'questions' && currentQuestion(); as question) {
-    <section class="question-screen screen-transition" aria-live="polite">
+    <section class="question-screen screen-transition" [class.question-entering]="questionTransition()" aria-live="polite">
       <header class="question-minimal-header">
-        <button class="question-back" type="button" aria-label="Volver a la pregunta anterior" (click)="previous()">
-          <span aria-hidden="true">‹</span>
-        </button>
         <time class="question-date">{{ todayLabel }}</time>
       </header>
       <div class="question-content">
@@ -73,7 +70,6 @@
                 [attr.aria-pressed]="answerValue(question.id) === option.value"
               >
                 <span>{{ option.label }}</span>
-                <span class="choice-check" aria-hidden="true">✓</span>
               </button>
             }
           </div>
@@ -107,6 +103,9 @@
       </div>
 
       <footer class="question-actions">
+        <button class="back-button" type="button" (click)="previous()">
+          {{ currentIndex() === 0 ? 'Inicio' : 'Volver' }}
+        </button>
         <button class="primary-button next-button" type="button" (click)="next()">
           {{ currentIndex() === questions().length - 1 ? 'Revisar' : 'Siguiente' }}
           <span aria-hidden="true">→</span>
