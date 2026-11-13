@@ -44,7 +44,8 @@ export class ProfileComponent implements OnInit {
     if ('Notification' in window) this.permission.set(Notification.permission);
     try {
       const settings = await this.notifications.getSettings();
-      this.settings.set({ ...settings, time: settings.time ?? '21:30' });
+      const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || settings.timezone;
+      this.settings.set({ ...settings, time: settings.time ?? '21:30', timezone: localTimezone });
     } catch {
       this.error.set('No se han podido cargar las preferencias de notificaciones.');
     } finally {
@@ -58,7 +59,7 @@ export class ProfileComponent implements OnInit {
   }
 
   async saveTime(): Promise<void> {
-    await this.persistSettings({ ...this.settings(), enabled: false });
+    await this.persistSettings({ ...this.settings() });
   }
 
   async enableNotifications(): Promise<void> {

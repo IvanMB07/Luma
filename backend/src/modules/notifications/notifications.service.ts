@@ -62,9 +62,6 @@ export async function updateNotificationSettings(
     "UPDATE user_settings SET notifications_enabled = ?, notification_time = ?, timezone = ?, updated_at = ? WHERE user_id = ?"
   ).bind(enabled ? 1 : 0, time, timezone, now, userId).run();
 
-  if (!enabled) {
-    await database.prepare("DELETE FROM notification_deliveries WHERE user_id = ?").bind(userId).run();
-  }
   return { enabled, time, timezone };
 }
 
