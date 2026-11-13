@@ -72,8 +72,11 @@ export class ProfileComponent implements OnInit {
       this.error.set('Este navegador no ofrece las funciones necesarias para recibir notificaciones push.');
       return;
     }
-    if (!this.installed()) {
-      this.error.set('En iPhone, añade primero Luma a la pantalla de inicio desde Safari y abre la aplicación instalada.');
+    const userAgent = navigator.userAgent;
+    const isIOS = /iPad|iPhone|iPod/.test(userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS && !this.installed()) {
+      this.error.set('En iPhone o iPad, añade primero Luma a la pantalla de inicio desde Safari y abre la aplicación instalada.');
       return;
     }
 
