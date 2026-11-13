@@ -200,3 +200,44 @@ describe("Authentication", () => {
 		await expect(unknown.json()).resolves.toEqual(await incorrect.json());
 	});
 });
+
+
+describe("Weekly AI home summary", () => {
+	beforeEach(async () => {
+		await resetUsers();
+	});
+
+	it("persists the first weekly summary and reuses it when the data has not changed", async () => {
+		const registration = await postJson("/api/auth/register", {
+			username: "weekly",
+			password: "correct horse battery staple",
+		});
+		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const request = new IncomingRequest("http://example.com/api/reviews/summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		const firstContext = createExecutionContext();
+		const first = await worker.fetch(request, env, firstContext);
+		await waitOnExecutionContext(firstContext);
+		expect(first.status).toBe(200);
+		const firstBody = await first.json() as {
+			weeklySummary: { status: string; content: string | null; generatedAt: string | null; isCurrent: boolean };
+		};
+		expect(firstBody.weeklySummary).toMatchObject({
+			status: "completed",
+			content: expect.any(String),
+			isCurrent: true,
+		});
+
+		const second = await SELF.fetch("https://example.com/api/reviews/summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		expect(second.status).toBe(200);
+		const secondBody = await second.json() as {
+			weeklySummary: { status: string; content: string | null; generatedAt: string | null; isCurrent: boolean };
+		};
+		expect(secondBody.weeklySummary.content).toBe(firstBody.weeklySummary.content);
+		expect(secondBody.weeklySummary.generatedAt).toBe(firstBody.weeklySummary.generatedAt);
+		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
+	});
+});
