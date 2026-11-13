@@ -24,7 +24,7 @@ export interface AnalysisResponse {
 interface CompleteReviewResponse {
   reviewId: string;
   analysisId: string;
-  status: 'pending';
+  status: 'pending' | 'existing';
 }
 
 @Injectable({ providedIn: 'root' })

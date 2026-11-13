@@ -42,12 +42,18 @@ export async function handleAnalysisRequest(
 		const result = await createCompletedReview(database, session.user.id, body.date, body.answers);
 		if ("error" in result) return json({ error: result.error }, result.status, session.responseHeaders);
 
-		context.waitUntil(
-			generateDailyAnalysis(database, ai, session.user.id, result.analysisId, String(body.date)),
-		);
+		if (!result.existing) {
+			context.waitUntil(
+				generateDailyAnalysis(database, ai, session.user.id, result.analysisId, String(body.date)),
+			);
+		}
 		return json(
-			{ reviewId: result.reviewId, analysisId: result.analysisId, status: "pending" },
-			202,
+			{
+				reviewId: result.reviewId,
+				analysisId: result.analysisId,
+				status: result.existing ? "existing" : "pending",
+			},
+			result.existing ? 200 : 202,
 			session.responseHeaders,
 		);
 	}

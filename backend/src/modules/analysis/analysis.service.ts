@@ -102,7 +102,7 @@ export async function createCompletedReview(
 	userId: string,
 	date: unknown,
 	answersInput: unknown,
-): Promise<{ reviewId: string; analysisId: string } | { error: string; status: number }> {
+): Promise<{ reviewId: string; analysisId: string; existing: boolean } | { error: string; status: number }> {
 	if (!isValidDate(date)) return { error: "La fecha de la revisión no es válida.", status: 400 };
 	if (!Array.isArray(answersInput) || answersInput.length < 1 || answersInput.length > 30) {
 		return { error: "La revisión debe contener entre 1 y 30 respuestas.", status: 400 };
@@ -115,10 +115,22 @@ export async function createCompletedReview(
 	}
 
 	const existing = await database
-		.prepare("SELECT id FROM daily_reviews WHERE user_id = ? AND review_date = ?")
+		.prepare(
+			`SELECT daily_reviews.id AS review_id, daily_analyses.id AS analysis_id
+			 FROM daily_reviews
+			 INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+			 WHERE daily_reviews.user_id = ? AND daily_reviews.review_date = ?
+			 LIMIT 1`,
+		)
 		.bind(userId, date)
-		.first<{ id: string }>();
-	if (existing) return { error: "Ya existe una revisión para este día.", status: 409 };
+		.first<{ review_id: string; analysis_id: string }>();
+	if (existing) {
+		return {
+			reviewId: existing.review_id,
+			analysisId: existing.analysis_id,
+			existing: true,
+		};
+	}
 
 	const now = new Date().toISOString();
 	const reviewId = crypto.randomUUID();
@@ -179,7 +191,7 @@ export async function createCompletedReview(
 	];
 
 	await database.batch(statements);
-	return { reviewId, analysisId };
+	return { reviewId, analysisId, existing: false };
 }
 
 export async function generateDailyAnalysis(
