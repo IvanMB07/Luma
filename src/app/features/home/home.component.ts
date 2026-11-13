@@ -1,5 +1,5 @@
 import { Component, computed, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -8,7 +8,7 @@ type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [NavigationComponent],
+  imports: [NavigationComponent, RouterLink],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
@@ -85,12 +85,12 @@ export class HomeComponent {
     const energy = average('energy');
     const rest = average('rest');
     const observations: string[] = [];
-    if (day !== null) observations.push(day >= 7.5 ? 'la valoración de tus días está siendo positiva' : day >= 5 ? 'la valoración de tus días se mantiene en un punto intermedio' : 'la valoración de estos días está siendo más baja');
-    if (energy !== null) observations.push(energy >= 7 ? 'has tenido buena energía' : energy >= 5 ? 'tu energía se ha mantenido moderada' : 'tu energía ha estado algo baja');
-    if (rest !== null) observations.push(rest >= 7 ? 'y el descanso también parece estar acompañando' : rest >= 5 ? 'y el descanso ha sido algo irregular' : 'y el descanso merece algo de atención');
-    if (!observations.length) return opening + ' Aún no hay suficientes respuestas de escala para describir cómo está siendo la semana.';
-    const joined = observations.length === 1 ? observations[0] : observations.length === 2 ? observations.join(' y ') : observations.slice(0, -1).join(', ') + ' ' + observations[observations.length - 1];
-    return opening + ' ' + joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
+    if (day !== null) observations.push(day >= 7.5 ? 'La valoración del día ha sido positiva.' : day >= 5 ? 'La valoración se ha mantenido en un punto intermedio.' : 'La valoración del día ha sido más baja.');
+    if (energy !== null) observations.push(energy >= 7 ? 'También has tenido buena energía.' : energy >= 5 ? 'Tu energía se ha mantenido moderada.' : 'Tu energía ha estado algo baja.');
+    if (rest !== null) observations.push(rest >= 7 ? 'Y el descanso ha sido satisfactorio.' : rest >= 5 ? 'El descanso ha sido algo irregular.' : 'El descanso merece algo de atención.');
+    if (!observations.length) return opening + ' Aún no hay suficientes respuestas para describir cómo está siendo la semana.';
+    return opening + ' ' + observations.join(' ');
+
   }
 
   startReview(): void {
