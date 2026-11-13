@@ -1,110 +1,21 @@
 <main class="app-viewport">
-  @if (screen() === 'welcome') {
-    <button class="orb-scene welcome-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="start()"
-      aria-label="Comenzar la revisión diaria">
-      <span class="scene-date">{{ todayLabel }}</span>
-      <span class="orb-art" aria-hidden="true">
-        <span class="orb-shadow"></span>
-        <span class="orb-core"></span>
-      </span>
-      <span class="scene-message">¿Listo para darte un<br class="desktop-break"> momento para ti?</span>
-      <span class="scene-hint">Toca para comenzar</span>
-    </button>
-  }
+@if (screen() === 'welcome') {<button class="orb-scene welcome-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="start()" aria-label="Comenzar la revisión diaria"><span class="scene-date">{{ todayLabel }}</span><span class="orb-art" aria-hidden="true"><span class="orb-shadow"></span><span class="orb-core"></span></span><span class="scene-message">¿Listo para darte un<br class="desktop-break"> momento para ti?</span><span class="scene-hint">Toca para comenzar</span></button>}
+@if (screen() === 'questions' && currentQuestion(); as question) {
+<section class="question-screen screen-transition" aria-live="polite">
 
-  @if (screen() === 'questions' && currentQuestion(); as question) {
-    <section class="question-screen screen-transition" aria-live="polite">
-      <header class="question-topbar">
-        <button class="icon-button" type="button" aria-label="Volver" (click)="previous()">‹</button>
-        <a class="brand" href="/" aria-label="Luma, inicio"><span class="brand-mark">l</span><span>luma</span></a>
-        <span class="header-date">{{ todayLabel }}</span>
-      </header>
-      <div class="question-progress">
-        <button class="icon-button progress-back" type="button" aria-label="Pregunta anterior" (click)="previous()">‹</button>
-        <div class="progress-track" role="progressbar" [attr.aria-valuenow]="currentIndex() + 1" [attr.aria-valuemin]="1" [attr.aria-valuemax]="questions().length">
-          <span [style.width.%]="progress()"></span>
-        </div>
-        <span class="progress-count">{{ currentIndex() + 1 }} de {{ questions().length }}</span>
-      </div>
-
-      <div class="question-content">
-        <p class="question-kicker">{{ question.section === 'daily' ? 'TU DÍA' : question.section === 'reflection' ? 'REFLEXIÓN' : 'UN POCO MÁS' }}</p>
-        <h1>{{ question.text }}</h1>
-        @if (question.type === 'scale' && question.scale; as scale) {
-          <div class="scale-response">
-            <div class="scale-current"><strong>{{ answerValue(question.id) ?? '—' }}</strong><span>{{ answerValue(question.id) === null ? 'Tu valoración' : 'Tu valoración' }}</span></div>
-            <div class="scale-options" [class.scale-five]="scale.max - scale.min === 4">
-              @for (tick of ticks(scale); track tick) {
-                <button type="button" class="scale-option" [class.selected]="answerValue(question.id) === tick" (click)="setValue(question, tick)" [attr.aria-label]="'Valorar con ' + tick" [attr.aria-pressed]="answerValue(question.id) === tick">{{ tick }}</button>
-              }
-            </div>
-            <div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
-          </div>
-        }
-        @if (question.type === 'choice' || question.type === 'yes-no') {
-          <div class="choice-list">
-            @for (option of (optionsFor(question).length ? optionsFor(question) : [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
-              <button type="button" class="choice-option" [class.selected]="answerValue(question.id) === option.value" (click)="setValue(question, option.value)" [attr.aria-pressed]="answerValue(question.id) === option.value">
-                <span>{{ option.label }}</span><span class="choice-check" aria-hidden="true">✓</span>
-              </button>
-            }
-          </div>
-        }
-        @if (question.type === 'text') {
-          <div class="text-response">
-            <textarea [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)" rows="5" placeholder="Escribe algo..." [attr.aria-label]="question.text"></textarea>
-            <span class="text-counter">{{ answerDetail(question.id).length }} caracteres</span>
-          </div>
-        }
-        @if (isFollowUpVisible(question) && question.followUp; as followUp) {
-          <div class="follow-up">
-            <label [for]="'detail-' + question.id">{{ followUp.label }}</label>
-            <textarea [id]="'detail-' + question.id" rows="3" [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)" [placeholder]="followUp.placeholder ?? 'Escribe algo...'"></textarea>
-          </div>
-        }
-      </div>
-      <footer class="question-actions">
-        <button class="skip-button" type="button" (click)="skip()">Omitir</button>
-        <button class="primary-button next-button" type="button" (click)="next()">{{ currentIndex() === questions().length - 1 ? 'Revisar' : 'Siguiente' }} <span aria-hidden="true">→</span></button>
-      </footer>
-    </section>
-  }
-
-  @if (screen() === 'review') {
-    <section class="review-screen screen-transition">
-      <p class="section-kicker">ANTES DE TERMINAR</p><h1>Tu día, en tus palabras.</h1>
-      <p class="review-intro">Puedes revisar y cambiar cualquier respuesta antes de finalizar.</p>
-      <div class="review-list">
-        @for (question of questions(); track question.id; let i = $index) {
-          <button type="button" class="review-item" (click)="editAnswer(i)">
-            <span class="review-index">{{ (i + 1).toString().padStart(2, '0') }}</span>
-            <span class="review-copy"><strong>{{ question.text }}</strong><small>{{ displayValue(question) }}</small></span><span class="review-arrow">›</span>
-          </button>
-        }
-      </div>
-      <div class="review-actions">
-        <button class="skip-button" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">Volver</button>
-        <button class="primary-button next-button" type="button" (click)="openClosing()">Continuar <span>→</span></button>
-      </div>
-    </section>
-  }
-
-  @if (screen() === 'closing') {
-    <button class="orb-scene closing-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="finish()" aria-label="Guardar revisión y continuar al análisis">
-      <span class="scene-date">{{ todayLabel }}</span>
-      <span class="orb-art" aria-hidden="true"><span class="orb-shadow"></span><span class="orb-core"></span></span>
-      <span class="scene-message">Gracias por regalarte<br class="desktop-break"> este momento.</span>
-      <span class="scene-hint">Toca para continuar</span>
-    </button>
-  }
-
-  @if (screen() === 'analysis') {
-    <section class="analysis-screen screen-transition">
-      <span class="analysis-mark" aria-hidden="true">✓</span>
-      <p class="analysis-kicker">TU DÍA QUEDA GUARDADO</p>
-      <h1>Un momento para mirar atrás.</h1>
-      <p>Tu revisión se ha guardado. El análisis personal estará disponible aquí cuando incorporemos esa función.</p>
-      <button class="primary-button next-button" type="button" (click)="startAnotherReview()">Volver al inicio <span>→</span></button>
-    </section>
-  }
+<div class="question-content"><h1>{{ question.text }}</h1>
+@if (question.type === 'scale' && question.scale; as scale) {
+<div class="scale-response"><div class="scale-options" [class.scale-five]="scale.max - scale.min === 4">
+@for (tick of ticks(scale); track tick) {<button type="button" class="scale-option" [class.selected]="answerValue(question.id) === tick" (click)="setValue(question, tick)" [attr.aria-label]="'Valorar con ' + tick" [attr.aria-pressed]="answerValue(question.id) === tick">{{ tick }}</button>}
+</div><div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
+@if (question.id === 'day-rating' || question.id === 'energy' || question.id === 'rest' || question.id === 'social-time') {<textarea class="scale-note" [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)" rows="2" maxlength="240" placeholder="Añade una explicación (opcional)" [attr.aria-label]="'Explicación opcional: ' + question.text"></textarea>}</div>}
+@if (question.type === 'choice' || question.type === 'yes-no') {
+<div class="choice-list" [class.emotion-grid]="question.id === 'main-emotion'" [class.activity-grid]="question.id === 'physical-activity'">
+@for (option of (optionsFor(question).length ? optionsFor(question) : [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {<button type="button" class="choice-option" [class.selected]="answerValue(question.id) === option.value" (click)="setValue(question, option.value)" [attr.aria-pressed]="answerValue(question.id) === option.value"><span>{{ option.label }}</span><span class="choice-check" aria-hidden="true">✓</span></button>}</div>}
+@if (question.type === 'text') {<div class="text-response"><textarea [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)" rows="5" [placeholder]="question.id === 'tomorrow' || question.id === 'additional-notes' ? 'Si te apetece, escribe aquí...' : 'Escribe algo...'" [attr.aria-label]="question.text"></textarea></div>}
+@if (isFollowUpVisible(question) && question.followUp; as followUp) {<div class="follow-up"><textarea [id]="'detail-' + question.id" rows="3" [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)" [placeholder]="followUp.placeholder ?? 'Escribe algo...'" [attr.aria-label]="followUp.label"></textarea></div>}
+</div><footer class="question-actions"><button class="primary-button next-button" type="button" (click)="next()">{{ currentIndex() === questions().length - 1 ? 'Revisar' : 'Siguiente' }} <span aria-hidden="true">→</span></button></footer></section>}
+@if (screen() === 'review') {<section class="review-screen screen-transition"><p class="section-kicker">ANTES DE TERMINAR</p><h1>Tu día, en tus palabras.</h1><p class="review-intro">Puedes revisar y cambiar cualquier respuesta antes de finalizar.</p><div class="review-list">@for (question of questions(); track question.id; let i = $index) {<button type="button" class="review-item" (click)="editAnswer(i)"><span class="review-index">{{ (i + 1).toString().padStart(2, '0') }}</span><span class="review-copy"><strong>{{ question.text }}</strong><small>{{ displayValue(question) }}</small></span><span class="review-arrow">›</span></button>}</div><div class="review-actions"><button class="skip-button" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">Volver</button><button class="primary-button next-button" type="button" (click)="openClosing()">Continuar <span>→</span></button></div></section>}
+@if (screen() === 'closing') {<button class="orb-scene closing-scene screen-transition" [class.is-entering]="isTransitioning()" [disabled]="isTransitioning()" type="button" (click)="finish()" aria-label="Guardar revisión y continuar al análisis"><span class="scene-date">{{ todayLabel }}</span><span class="orb-art" aria-hidden="true"><span class="orb-shadow"></span><span class="orb-core"></span></span><span class="scene-message">Gracias por regalarte<br class="desktop-break"> este momento.</span><span class="scene-hint">Toca para continuar</span></button>}
+@if (screen() === 'analysis') {<section class="analysis-screen screen-transition"><span class="analysis-mark" aria-hidden="true">✓</span><p class="analysis-kicker">TU DÍA QUEDA GUARDADO</p><h1>Un momento para mirar atrás.</h1><p>Tu revisión se ha guardado. El análisis personal estará disponible aquí cuando incorporemos esa función.</p><button class="primary-button next-button" type="button" (click)="startAnotherReview()">Volver al inicio <span>→</span></button></section>}
 </main>
