@@ -217,13 +217,19 @@ describe("Weekly AI home summary", () => {
 			headers: { Cookie: cookie },
 		});
 		const firstContext = createExecutionContext();
-		const first = await worker.fetch(request, env, firstContext);
+		const initial = await worker.fetch(request, env, firstContext);
 		await waitOnExecutionContext(firstContext);
+		expect(initial.status).toBe(200);
+
+		// The initial response is returned before waitUntil finishes. Read the persisted result afterwards.
+		const first = await SELF.fetch("https://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
 		expect(first.status).toBe(200);
 		const firstBody = await first.json() as {
-			weeklySummary: { status: string; content: string | null; generatedAt: string | null; isCurrent: boolean };
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
 		};
-		expect(firstBody.weeklySummary).toMatchObject({
+		expect(firstBody).toMatchObject({
 			status: "completed",
 			content: expect.any(String),
 			isCurrent: true,
@@ -234,10 +240,10 @@ describe("Weekly AI home summary", () => {
 		});
 		expect(second.status).toBe(200);
 		const secondBody = await second.json() as {
-			weeklySummary: { status: string; content: string | null; generatedAt: string | null; isCurrent: boolean };
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
 		};
-		expect(secondBody.weeklySummary.content).toBe(firstBody.weeklySummary.content);
-		expect(secondBody.weeklySummary.generatedAt).toBe(firstBody.weeklySummary.generatedAt);
+		expect(secondBody.content).toBe(firstBody.content);
+		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
 		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
 	});
 });
