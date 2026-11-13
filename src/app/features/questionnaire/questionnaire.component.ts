@@ -157,7 +157,7 @@ export class QuestionnaireComponent {
       this.questionTransitionTimer = setTimeout(() => {
         this.questionTransition.set(true);
       }, 50);
-    }, 520);
+    }, 420);
   }
 
   skip(): void {
