@@ -403,14 +403,19 @@
   min-height: 0;
   padding: 0 0 18px;
 }
+.question-screen .question-minimal-header,
 .question-screen .question-content,
 .question-screen .question-actions {
   opacity: 1;
 }
+.question-screen:not(.question-entering) .question-minimal-header,
 .question-screen:not(.question-entering) .question-content,
 .question-screen:not(.question-entering) .question-actions {
   opacity: 0;
   transition: opacity 520ms ease-in-out;
+}
+.question-screen.question-entering .question-minimal-header {
+  animation: question-fade-in 1050ms ease-in-out both;
 }
 .question-screen.question-entering .question-content {
   animation: question-fade-in 1050ms ease-in-out both;
