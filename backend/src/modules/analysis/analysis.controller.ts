@@ -5,6 +5,7 @@ import {
 	getAnalysis,
 	getReviewForDate,
 	getReviewSummary,
+	getReviewHistory,
 	type WorkersAiBinding,
 } from "./analysis.service";
 
@@ -43,11 +44,27 @@ export async function handleAnalysisRequest(
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
 		}
-		const from = new Date(date + "T12:00:00.000Z");
-		from.setUTCDate(from.getUTCDate() - 6);
-		const fromDate = from.toISOString().slice(0, 10);
-		const reviews = await getReviewSummary(database, session.user.id, fromDate, date);
-		return json({ from: fromDate, to: date, reviews }, 200, session.responseHeaders);
+		const monday = new Date(date + "T12:00:00.000Z");
+		const day = monday.getUTCDay();
+		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
+		const fromDate = monday.toISOString().slice(0, 10);
+		const sunday = new Date(monday);
+		sunday.setUTCDate(sunday.getUTCDate() + 6);
+		const toDate = sunday.toISOString().slice(0, 10);
+		const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
+		return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews/history") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const entries = await getReviewHistory(database, session.user.id);
+		return json(entries.map((entry) => {
+			let content: unknown = null;
+			if (typeof entry.content === "string") {
+				try { content = JSON.parse(entry.content); } catch { content = null; }
+			}
+			return { ...entry, content, headline: content && typeof content === "object" && "headline" in content ? (content as { headline: string }).headline : null };
+		}), 200, session.responseHeaders);
 	}
 
 	if (url.pathname === "/api/reviews/today") {
