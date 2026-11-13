@@ -58,19 +58,41 @@ export class QuestionnaireComponent {
   readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
   readonly analysisContent = signal<AnalysisContent | null>(null);
   readonly analysisMessage = signal('');
+  readonly existingReviewNotice = signal(false);
 
   constructor(private readonly reviewApi: DailyReviewApiService) {
     this.restoreCustomEmotions();
     this.restoreDraft();
   }
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
-    this.transitionTimer = setTimeout(() => {
-      this.screen.set('questions');
+    this.analysisMessage.set('');
+    this.existingReviewNotice.set(false);
+
+    try {
+      const existing = await this.reviewApi.getTodayReview(this.getTodayKey());
+      if (existing) {
+        this.analysisStatus.set('pending');
+        this.analysisContent.set(null);
+        this.existingReviewNotice.set(true);
+        this.analysisMessage.set('Ya has completado la revisión de hoy. Solo puedes guardar una revisión al día; aquí puedes consultar el análisis de la que ya hiciste.');
+        this.screen.set('analysis');
+        await this.waitForAnalysis(existing.analysisId);
+        this.isTransitioning.set(false);
+        return;
+      }
+
+      this.transitionTimer = setTimeout(() => {
+        this.screen.set('questions');
+        this.isTransitioning.set(false);
+      }, 1450);
+    } catch {
       this.isTransitioning.set(false);
-    }, 1450);
+      this.analysisStatus.set('error');
+      this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
+    }
   }
 
   openClosing(): void {
@@ -191,6 +213,7 @@ export class QuestionnaireComponent {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
     this.analysisStatus.set('saving');
+    this.existingReviewNotice.set(false);
     this.analysisContent.set(null);
     this.analysisMessage.set('');
     this.transitionTimer = setTimeout(async () => {
@@ -270,6 +293,10 @@ export class QuestionnaireComponent {
     this.currentIndex.set(0);
     this.includeComplementary.set(false);
     this.editingFromReview.set(false);
+    this.existingReviewNotice.set(false);
+    this.analysisStatus.set('idle');
+    this.analysisContent.set(null);
+    this.analysisMessage.set('');
     this.screen.set('welcome');
   }
 

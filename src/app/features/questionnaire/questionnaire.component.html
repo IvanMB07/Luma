@@ -175,7 +175,10 @@
           <span class="analysis-mark" aria-hidden="true">✓</span>
           <p class="analysis-kicker">TU DÍA QUEDA GUARDADO</p>
         </div>
-        @if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
+        @if (existingReviewNotice()) {
+          <h1>Hoy ya has hecho tu revisión.</h1>
+          <p class="analysis-intro">{{ analysisMessage() }}</p>
+        } @else if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
           <h1>Estamos mirando tu día.</h1>
           <p class="analysis-intro">Tu revisión está guardada. Estamos preparando una reflexión a partir de tus respuestas y de los últimos días.</p>
         } @else if (analysisStatus() === 'completed' && analysisContent(); as analysis) {

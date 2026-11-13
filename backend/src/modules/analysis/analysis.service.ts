@@ -349,3 +349,21 @@ export async function getAnalysis(
 		.bind(analysisId, userId)
 		.first<Record<string, unknown>>();
 }
+
+
+export async function getReviewForDate(
+	database: D1Database,
+	userId: string,
+	date: string,
+): Promise<{ reviewId: string; analysisId: string } | null> {
+	return database
+		.prepare(
+			`SELECT daily_reviews.id AS reviewId, daily_analyses.id AS analysisId
+			 FROM daily_reviews
+			 INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+			 WHERE daily_reviews.user_id = ? AND daily_reviews.review_date = ?
+			 LIMIT 1`,
+		)
+		.bind(userId, date)
+		.first<{ reviewId: string; analysisId: string }>();
+}
