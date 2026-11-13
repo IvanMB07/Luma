@@ -1,127 +1,184 @@
-<main class="journal-shell">
-  <div class="brand" aria-label="Luma">
-    <span class="brand-mark">l</span>
-    <span>Luma</span>
-  </div>
+<main class="luma-app">
+  <header class="topbar">
+    <a class="wordmark" href="/" aria-label="Luma, inicio">
+      <span class="wordmark-symbol" aria-hidden="true">l</span>
+      <span>luma</span>
+    </a>
+    <div class="topbar-context">
+      <span class="context-dot" aria-hidden="true"></span>
+      <span>DIARIO PERSONAL</span>
+    </div>
+    <span class="topbar-date">{{ todayLabel }}</span>
+  </header>
 
   @if (screen() === 'welcome') {
-    <section class="welcome view" aria-labelledby="welcome-title">
-      <div class="ambient-orb" aria-hidden="true"><span></span></div>
-      <p class="eyebrow">UN MOMENTO PARA TI</p>
-      <h1 id="welcome-title">¿Listo para recordar tu día?</h1>
-      <p class="intro">Dedica unos minutos a poner en palabras lo que has vivido. No hay respuestas correctas ni tienes que contestarlo todo.</p>
-      <label class="optional-toggle">
-        <input type="checkbox" [checked]="includeComplementary()" (change)="toggleComplementary($any($event.target).checked)">
-        <span class="toggle-copy"><strong>Incluir preguntas adicionales</strong><small>Algunas preguntas más para profundizar, si te apetece.</small></span>
-      </label>
-      <button class="primary-button" type="button" (click)="start()">Comenzar revisión <span aria-hidden="true">→</span></button>
-      <p class="time-note">Aproximadamente 5–7 minutos</p>
-    </section>
-  }
-
-  @if (screen() === 'questions' && currentQuestion(); as question) {
-    <section class="question-view view" aria-live="polite">
-      <div class="progress-meta">
-        <span>{{ question.section === 'daily' ? 'TU DÍA' : question.section === 'complementary' ? 'UN POCO MÁS' : 'PARA REFLEXIONAR' }}</span>
-        <span>{{ currentIndex() + 1 }} / {{ questions().length }}</span>
+    <section class="welcome-screen screen-enter" aria-labelledby="welcome-title">
+      <div class="welcome-band">
+        <div class="welcome-band-inner">
+          <p class="eyebrow eyebrow-light">TU ESPACIO · TU RITMO</p>
+          <h1 id="welcome-title">Haz sitio para<br><span>lo que importa.</span></h1>
+          <p class="welcome-copy">Un momento para volver a tu día, reconocer lo que has vivido y guardar aquello que merece quedarse.</p>
+          <div class="welcome-meta">
+            <span class="meta-rule"></span>
+            <span>UNA REVISIÓN DE 5–7 MINUTOS</span>
+          </div>
+        </div>
+        <div class="welcome-art" aria-hidden="true">
+          <div class="art-ring ring-one"></div>
+          <div class="art-ring ring-two"></div>
+          <div class="art-core"></div>
+          <span class="art-caption">01 / REFLEXIONAR</span>
+        </div>
       </div>
-      <div class="progress-track"><span [style.width.%]="progress()"></span></div>
-      <div class="question-content">
-        <p class="eyebrow">UNA PREGUNTA A LA VEZ</p>
-        <h1>{{ question.text }}</h1>
 
-        @if (question.type === 'scale' && question.scale; as scale) {
-          <div class="scale-answer">
-            <div class="scale-value">{{ answerValue(question.id) ?? '—' }}</div>
-            <input type="range" [min]="scale.min" [max]="scale.max" [step]="1"
-              [value]="answerValue(question.id) ?? scale.min"
-              (input)="setValue(question, +$any($event.target).value)"
-              [attr.aria-label]="question.text">
-            <div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
-            <div class="scale-ticks">
-              @for (tick of ticks(scale); track tick) {
-                <button type="button" [class.selected]="answerValue(question.id) === tick"
-                  (click)="setValue(question, tick)" [attr.aria-label]="'Valor ' + tick">
-                  {{ tick }}
-                </button>
-              }
-            </div>
-          </div>
-        }
-
-        @if (question.type === 'choice' || question.type === 'yes-no') {
-          <div class="choice-list">
-            @for (option of (optionsFor(question).length ? optionsFor(question) : [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
-              <button type="button" class="choice-option" [class.active]="answerValue(question.id) === option.value"
-                (click)="setValue(question, option.value)">
-                <span>{{ option.label }}</span><span class="choice-check" aria-hidden="true">✓</span>
-              </button>
-            }
-          </div>
-        }
-
-        @if (question.type === 'text') {
-          <textarea [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)"
-            rows="5" placeholder="Escribe lo que te venga a la cabeza..." [attr.aria-label]="question.text"></textarea>
-        }
-
-        @if (isFollowUpVisible(question) && question.followUp; as followUp) {
-          <div class="follow-up">
-            <label [for]="'detail-' + question.id">{{ followUp.label }}</label>
-            <textarea [id]="'detail-' + question.id" rows="3" [value]="answerDetail(question.id)"
-              (input)="setDetail(question, $any($event.target).value)"
-              [placeholder]="followUp.placeholder ?? 'Escribe aquí...'"></textarea>
-          </div>
-        }
-      </div>
-      <div class="question-actions">
-        <button class="text-button" type="button" (click)="previous()">← {{ currentIndex() === 0 ? 'Volver' : 'Anterior' }}</button>
-        <div class="right-actions">
-          <button class="text-button skip-button" type="button" (click)="skip()">Saltar</button>
-          <button class="primary-button compact" type="button" (click)="next()">{{ currentIndex() === questions().length - 1 ? 'Revisar respuestas' : 'Continuar' }} <span aria-hidden="true">→</span></button>
+      <div class="welcome-bottom">
+        <div class="welcome-note">
+          <span class="note-index">01</span>
+          <div><strong>Sin prisa. Sin respuestas perfectas.</strong><p>Contesta lo que te apetezca. Siempre puedes saltar una pregunta.</p></div>
+        </div>
+        <div class="welcome-action">
+          <label class="extra-toggle">
+            <input type="checkbox" [checked]="includeComplementary()" (change)="toggleComplementary($any($event.target).checked)">
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+            <span><strong>Profundizar un poco más</strong><small>Incluir preguntas opcionales</small></span>
+          </label>
+          <button class="button button-primary" type="button" (click)="start()">Comenzar revisión <span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
   }
 
-  @if (screen() === 'review') {
-    <section class="review-view view">
-      <p class="eyebrow">ANTES DE TERMINAR</p>
-      <h1>Un repaso de tu día</h1>
-      <p class="intro">Puedes volver a cualquier pregunta y cambiar tu respuesta. Las que hayas dejado en blanco seguirán así.</p>
-      <div class="review-list">
-        @for (question of questions(); track question.id; let i = $index) {
-          <button type="button" class="review-item" (click)="editAnswer(i)">
-            <span class="review-question">{{ question.text }}</span>
-            <span class="review-answer">{{ displayValue(question) }}</span>
-            <span class="edit-label">Editar</span>
-          </button>
-        }
+  @if (screen() === 'questions' && currentQuestion(); as question) {
+    <section class="question-screen screen-enter" aria-live="polite">
+      <aside class="question-rail">
+        <div class="rail-top">
+          <span class="rail-kicker">REVISIÓN DIARIA</span>
+          <span class="rail-count">{{ (currentIndex() + 1).toString().padStart(2, '0') }}<i> / {{ questions().length.toString().padStart(2, '0') }}</i></span>
+        </div>
+        <div class="rail-progress" role="progressbar" [attr.aria-valuenow]="currentIndex() + 1" [attr.aria-valuemin]="1" [attr.aria-valuemax]="questions().length" [attr.aria-label]="'Pregunta ' + (currentIndex() + 1) + ' de ' + questions().length">
+          <span [style.height.%]="progress()"></span>
+        </div>
+        <div class="rail-bottom">
+          <span class="rail-step">{{ question.section === 'daily' ? '01' : question.section === 'reflection' ? '02' : '03' }}</span>
+          <span>{{ question.section === 'daily' ? 'TU DÍA' : question.section === 'reflection' ? 'REFLEXIÓN' : 'EXTRA' }}</span>
+        </div>
+      </aside>
+
+      <div class="question-main">
+        <div class="question-topline">
+          <span class="eyebrow">UN MOMENTO PARA TI</span>
+          <span class="progress-copy">{{ Math.round(progress()) }}% COMPLETADO</span>
+        </div>
+        <div class="question-body">
+          <p class="question-number">PREGUNTA {{ (currentIndex() + 1).toString().padStart(2, '0') }}</p>
+          <h1>{{ question.text }}</h1>
+          <p class="question-hint">No hace falta darle muchas vueltas. Quédate con lo primero que sientas.</p>
+
+          @if (question.type === 'scale' && question.scale; as scale) {
+            <div class="scale-panel">
+              <div class="scale-current"><strong>{{ answerValue(question.id) ?? '—' }}</strong><span>{{ answerValue(question.id) === null ? 'Selecciona un valor' : 'Tu valoración' }}</span></div>
+              <div class="scale-control">
+                <input type="range" [min]="scale.min" [max]="scale.max" [step]="1"
+                  [value]="answerValue(question.id) ?? scale.min"
+                  (input)="setValue(question, +$any($event.target).value)"
+                  [attr.aria-label]="question.text">
+                <div class="scale-numbers">
+                  @for (tick of ticks(scale); track tick) {
+                    <button type="button" [class.selected]="answerValue(question.id) === tick"
+                      (click)="setValue(question, tick)" [attr.aria-label]="'Seleccionar ' + tick">
+                      {{ tick }}
+                    </button>
+                  }
+                </div>
+                <div class="scale-labels"><span>{{ scale.minLabel }}</span><span>{{ scale.maxLabel }}</span></div>
+              </div>
+            </div>
+          }
+
+          @if (question.type === 'choice' || question.type === 'yes-no') {
+            <div class="choice-grid" [class.emotion-grid]="question.id === 'main-emotion'">
+              @for (option of (optionsFor(question).length ? optionsFor(question) : [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
+                <button type="button" class="choice-option" [class.active]="answerValue(question.id) === option.value"
+                  (click)="setValue(question, option.value)">
+                  <span>{{ option.label }}</span>
+                  <span class="choice-indicator" aria-hidden="true"></span>
+                </button>
+              }
+            </div>
+          }
+
+          @if (question.type === 'text') {
+            <div class="writing-field">
+              <textarea [value]="answerDetail(question.id)" (input)="setDetail(question, $any($event.target).value)"
+                rows="4" placeholder="Escribe aquí lo que quieras recordar..." [attr.aria-label]="question.text"></textarea>
+              <span class="field-caption">Solo lo que quieras dejar por escrito.</span>
+            </div>
+          }
+
+          @if (isFollowUpVisible(question) && question.followUp; as followUp) {
+            <div class="follow-up">
+              <label [for]="'detail-' + question.id">{{ followUp.label }}</label>
+              <textarea [id]="'detail-' + question.id" rows="3" [value]="answerDetail(question.id)"
+                (input)="setDetail(question, $any($event.target).value)"
+                [placeholder]="followUp.placeholder ?? 'Cuéntame un poco más...'"></textarea>
+            </div>
+          }
+        </div>
+
+        <footer class="question-footer">
+          <button class="button button-quiet" type="button" (click)="previous()"><span aria-hidden="true">←</span> {{ currentIndex() === 0 ? 'Volver' : 'Anterior' }}</button>
+          <div class="footer-actions">
+            <button class="button button-skip" type="button" (click)="skip()">Saltar pregunta</button>
+            <button class="button button-primary" type="button" (click)="next()">{{ currentIndex() === questions().length - 1 ? 'Revisar respuestas' : 'Continuar' }} <span aria-hidden="true">→</span></button>
+          </div>
+        </footer>
       </div>
-      <div class="question-actions">
-        <button class="text-button" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">← Volver</button>
-        <button class="primary-button compact" type="button" (click)="goToClosing()">Continuar <span aria-hidden="true">→</span></button>
+    </section>
+  }
+
+  @if (screen() === 'review') {
+    <section class="review-screen screen-enter">
+      <div class="review-heading">
+        <p class="eyebrow">CASI ESTÁ</p>
+        <h1>Tu día, en tus palabras.</h1>
+        <p>Este es tu recorrido. Puedes volver a cualquier respuesta y cambiarla antes de cerrar el día.</p>
+      </div>
+      <div class="review-content">
+        <div class="review-summary"><span>{{ completedCount() }} RESPUESTAS CON CONTENIDO</span><span>{{ questions().length }} PREGUNTAS</span></div>
+        <div class="review-list">
+          @for (question of questions(); track question.id; let i = $index) {
+            <button type="button" class="review-item" (click)="editAnswer(i)">
+              <span class="review-index">{{ (i + 1).toString().padStart(2, '0') }}</span>
+              <span class="review-copy"><strong>{{ question.text }}</strong><small>{{ displayValue(question) }}</small></span>
+              <span class="review-edit">Editar <span aria-hidden="true">↗</span></span>
+            </button>
+          }
+        </div>
+        <div class="review-actions">
+          <button class="button button-quiet" type="button" (click)="currentIndex.set(questions().length - 1); screen.set('questions')">← Volver a preguntas</button>
+          <button class="button button-primary" type="button" (click)="goToClosing()">Continuar <span aria-hidden="true">→</span></button>
+        </div>
       </div>
     </section>
   }
 
   @if (screen() === 'closing') {
-    <section class="closing view">
-      <div class="ambient-orb closing-orb" aria-hidden="true"><span></span></div>
-      <p class="eyebrow">POR HOY, ES SUFICIENTE</p>
-      <h1>Gracias por dedicarte este momento.</h1>
-      <p class="intro">Cada día tiene algo que merece ser recordado.</p>
-      <button class="primary-button" type="button" (click)="finish()">Finalizar mi día <span aria-hidden="true">→</span></button>
+    <section class="closing-screen screen-enter">
+      <div class="closing-art" aria-hidden="true"><span></span></div>
+      <p class="eyebrow">PUEDES DEJARLO AQUÍ</p>
+      <h1>Gracias por hacer<br>un hueco para ti.</h1>
+      <p class="closing-copy">Lo que has vivido hoy también merece un lugar.</p>
+      <button class="button button-primary" type="button" (click)="finish()">Finalizar mi día <span aria-hidden="true">↗</span></button>
     </section>
   }
 
   @if (screen() === 'completed') {
-    <section class="closing view">
-      <div class="completed-mark" aria-hidden="true">✓</div>
+    <section class="closing-screen screen-enter">
+      <div class="success-symbol" aria-hidden="true">✓</div>
       <p class="eyebrow">REVISIÓN GUARDADA</p>
-      <h1>Tu día queda aquí.</h1>
-      <p class="intro">Tus respuestas se han guardado en este dispositivo. Más adelante conectaremos el almacenamiento de tu cuenta y el análisis diario.</p>
-      <button class="primary-button" type="button" (click)="startAnotherReview()">Volver al inicio</button>
+      <h1>Tu día queda<br>contigo.</h1>
+      <p class="closing-copy">Tus respuestas se han guardado en este dispositivo. Más adelante conectaremos tu diario con tu cuenta y el análisis diario.</p>
+      <button class="button button-primary" type="button" (click)="startAnotherReview()">Volver al inicio <span aria-hidden="true">↗</span></button>
     </section>
   }
 </main>
