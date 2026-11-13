@@ -51,7 +51,7 @@
 
         @if (question.type === 'choice' || question.type === 'yes-no') {
           <div class="choice-list">
-            @for (option of (question.options ?? [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
+            @for (option of (optionsFor(question).length ? optionsFor(question) : [{value:'si',label:'Sí'},{value:'no',label:'No'}]); track option.value) {
               <button type="button" class="choice-option" [class.active]="answerValue(question.id) === option.value"
                 (click)="setValue(question, option.value)">
                 <span>{{ option.label }}</span><span class="choice-check" aria-hidden="true">✓</span>
