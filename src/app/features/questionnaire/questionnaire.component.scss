@@ -1190,3 +1190,113 @@
 @media (prefers-reduced-motion: reduce) {
   .orb-scene .orb-art { transition: none !important; }
 }
+
+
+/* Refinement: remove the visible screen panel, improve contrast and animate the orb. */
+.question-screen,
+.review-screen {
+  background: transparent !important;
+  isolation: auto;
+}
+.question-screen::before,
+.review-screen::before {
+  content: none;
+}
+.app-viewport {
+  background:
+    radial-gradient(ellipse at 50% 2%, rgba(92, 42, 20, .16), transparent 48%),
+    radial-gradient(ellipse at 100% 72%, rgba(102, 42, 12, .10), transparent 38%),
+    #0b0908;
+}
+.question-screen .question-content {
+  padding-top: clamp(38px, 6.5svh, 58px);
+}
+.question-screen .question-content h1 {
+  color: #fff8f1;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .58);
+}
+.question-screen .scale-labels,
+.question-screen .review-intro,
+.review-intro {
+  color: #d0bcae;
+}
+.question-screen .scale-value {
+  color: #f1e4d9;
+  border-color: rgba(222, 160, 117, .38);
+  background: linear-gradient(145deg, #302219, #211812);
+}
+.question-screen .luma-textarea {
+  color: #fff8f2;
+  border-color: rgba(218, 150, 99, .42);
+  background: rgba(37, 27, 21, .78);
+}
+.question-screen .luma-textarea::placeholder {
+  color: #c5ad9a;
+}
+.question-screen .choice-option {
+  color: #f2e6dc;
+  border-color: rgba(218, 150, 99, .34);
+  background: rgba(37, 27, 21, .72);
+}
+.review-screen h1,
+.review-copy strong {
+  color: #fff8f1;
+}
+.review-status {
+  border-color: rgba(218, 150, 99, .32);
+  background: rgba(38, 27, 20, .68);
+}
+.review-status-line strong,
+.review-copy small {
+  color: #d7c5b7;
+}
+.review-item {
+  border-bottom-color: rgba(218, 170, 137, .2);
+}
+.review-item-edit {
+  color: #ffb36e;
+}
+.review-item-status {
+  border-color: rgba(218, 170, 137, .5);
+  color: #cbb6a5;
+}
+.scene-message {
+  max-width: 330px;
+  padding: 10px 14px 13px;
+  border-radius: 18px;
+  color: #fffaf5;
+  background: radial-gradient(ellipse, rgba(20, 9, 4, .74), rgba(20, 9, 4, .32) 68%, transparent 100%);
+  text-shadow:
+    0 2px 3px rgba(0, 0, 0, .98),
+    0 4px 18px rgba(0, 0, 0, .95),
+    0 0 28px rgba(0, 0, 0, .75);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.orb-scene .orb-art {
+  animation: luma-orb-float 12s ease-in-out infinite;
+  will-change: transform, filter;
+  filter: drop-shadow(0 0 30px rgba(255, 103, 27, .24));
+}
+@keyframes luma-orb-float {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1) rotate(-1deg);
+    filter: drop-shadow(0 0 25px rgba(255, 103, 27, .18)) brightness(.98);
+  }
+  50% {
+    transform: translate(-50%, calc(-50% - 10px)) scale(1.035) rotate(1deg);
+    filter: drop-shadow(0 0 42px rgba(255, 126, 43, .32)) brightness(1.08);
+  }
+}
+.orb-scene.is-entering .orb-art {
+  animation: none;
+  transform: translate(-50%, -50%) scale(3.6);
+}
+.orb-scene:active .orb-art,
+.closing-scene:active .orb-art {
+  animation-play-state: paused;
+  transform: translate(-50%, -50%) scale(1.035);
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-scene .orb-art { animation: none !important; }
+}
