@@ -13,6 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class LoginComponent {
   readonly submitting = signal(false);
   readonly error = signal('');
+  readonly passwordVisible = signal(false);
   readonly form: FormGroup;
 
   constructor(
@@ -24,6 +25,10 @@ export class LoginComponent {
       username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(32), Validators.pattern(/^[a-zA-Z0-9._-]+$/)]],
       password: ['', [Validators.required, Validators.maxLength(128)]]
     });
+  }
+
+  togglePasswordVisibility(): void {
+    this.passwordVisible.update(visible => !visible);
   }
 
   async submit(): Promise<void> {
