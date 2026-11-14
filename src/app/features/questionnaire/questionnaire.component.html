@@ -2,16 +2,13 @@
   @if (screen() === 'welcome') {
     <button
       class="orb-scene welcome-scene screen-transition"
-      [class.is-entering]="isTransitioning()"
+      [class.is-entering]="isWelcomeAnimating()"
       [disabled]="isTransitioning()"
       type="button"
       (click)="start()"
       aria-label="Comenzar la revisión diaria"
     >
-      <span class="orb-art" aria-hidden="true">
-        <span class="orb-shadow"></span>
-        <span class="orb-core"></span>
-      </span>
+      <img class="orb-art" src="/assets/brand/luma-orb.webp" alt="" aria-hidden="true">
       <span class="scene-message">¿Listo para darte un<br class="desktop-break"> momento para ti?</span>
       <span class="scene-hint">Toca para comenzar</span>
     </button>
@@ -19,9 +16,6 @@
 
   @if (screen() === 'questions' && currentQuestion(); as question) {
     <section class="question-screen screen-transition" [class.question-entering]="questionTransition()" aria-live="polite">
-      <header class="question-minimal-header">
-        <time class="question-date">{{ todayLabel }}</time>
-      </header>
       <div class="question-content">
         <h1>{{ question.text }}</h1>
 
@@ -158,11 +152,7 @@
       (click)="finish()"
       aria-label="Guardar revisión y continuar al análisis"
     >
-      <span class="scene-date">{{ todayLabel }}</span>
-      <span class="orb-art" aria-hidden="true">
-        <span class="orb-shadow"></span>
-        <span class="orb-core"></span>
-      </span>
+      <img class="orb-art" src="/assets/brand/luma-orb.webp" alt="" aria-hidden="true">
       <span class="scene-message">Gracias por regalarte<br class="desktop-break"> este momento.</span>
       <span class="scene-hint">Toca para continuar</span>
     </button>
@@ -170,11 +160,10 @@
 
   @if (screen() === 'analysis') {
     <section class="analysis-screen screen-transition">
+      <button class="analysis-back" type="button" (click)="startAnotherReview()" aria-label="Volver al inicio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
       <header class="analysis-header">
-        <div class="analysis-status-line">
-          <span class="analysis-mark" aria-hidden="true">✓</span>
-          <p class="analysis-kicker">{{ existingReviewNotice() ? 'REVISIÓN DE HOY' : analysisStatus() === 'error' && analysisMessage() ? 'NO SE HA PODIDO COMPROBAR' : 'TU DÍA QUEDA GUARDADO' }}</p>
-        </div>
         @if (existingReviewNotice()) {
           <h1>Hoy ya has hecho tu revisión.</h1>
           <p class="analysis-intro">{{ analysisMessage() }}</p>
@@ -193,40 +182,28 @@
         <span class="analysis-loading" role="status">Preparando tu análisis…</span>
       } @else if (analysisStatus() === 'completed' && analysisContent(); as analysis) {
         <div class="analysis-reading">
-          @if (analysis.overview) {
-            <article class="analysis-section">
-              <h2>Una mirada general</h2>
-              <p>{{ analysis.overview }}</p>
-            </article>
-          }
-          @if (analysis.best_moment) {
-            <article class="analysis-section">
-              <h2>Lo mejor de hoy</h2>
-              <p>{{ analysis.best_moment }}</p>
-            </article>
-          }
-          @if (analysis.reflection) {
-            <article class="analysis-section">
-              <h2>Una reflexión</h2>
-              <p>{{ analysis.reflection }}</p>
-            </article>
-          }
-          @if (analysis.improvement) {
-            <article class="analysis-section">
-              <h2>Algo que puedes mejorar</h2>
-              <p>{{ analysis.improvement }}</p>
-            </article>
-          }
-          @if (analysis.intention) {
-            <article class="analysis-section">
-              <h2>Para mañana</h2>
-              <p>{{ analysis.intention }}</p>
-            </article>
-          }
+          <article class="analysis-section">
+            <h2>UNA MIRADA GENERAL</h2>
+            <p>{{ analysis.overview || 'No hay contenido disponible para este apartado.' }}</p>
+          </article>
+          <article class="analysis-section">
+            <h2>LO MEJOR DE HOY</h2>
+            <p>{{ analysis.best_moment || 'No hay contenido disponible para este apartado.' }}</p>
+          </article>
+          <article class="analysis-section">
+            <h2>UNA REFLEXIÓN</h2>
+            <p>{{ analysis.reflection || 'No hay contenido disponible para este apartado.' }}</p>
+          </article>
+          <article class="analysis-section">
+            <h2>ALGO QUE PUEDES MEJORAR</h2>
+            <p>{{ analysis.improvement || 'No hay contenido disponible para este apartado.' }}</p>
+          </article>
+          <article class="analysis-section">
+            <h2>PARA MAÑANA</h2>
+            <p>{{ analysis.intention || 'No hay contenido disponible para este apartado.' }}</p>
+          </article>
         </div>
       }
-
-      <button class="primary-button next-button analysis-home-button" type="button" (click)="startAnotherReview()">Volver al inicio <span>→</span></button>
     </section>
   }
 </main>

@@ -21,7 +21,7 @@
 	},
 	"triggers": {
 		"crons": [
-			"*/5 * * * *"
+			"* * * * *"
 		]
 	},
 	"d1_databases": [

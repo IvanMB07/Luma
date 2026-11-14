@@ -13,6 +13,8 @@ import { AuthService } from '../../core/auth/auth.service';
 export class RegisterComponent {
   readonly submitting = signal(false);
   readonly error = signal('');
+  readonly passwordVisible = signal(false);
+  readonly confirmPasswordVisible = signal(false);
   readonly form: FormGroup;
 
   constructor(
@@ -25,6 +27,14 @@ export class RegisterComponent {
       password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
       confirmPassword: ['', [Validators.required]]
     });
+  }
+
+  togglePasswordVisibility(): void {
+    this.passwordVisible.update(visible => !visible);
+  }
+
+  toggleConfirmPasswordVisibility(): void {
+    this.confirmPasswordVisible.update(visible => !visible);
   }
 
   async submit(): Promise<void> {

@@ -1,6 +1,9 @@
 <main class="page-shell">
-  <header class="page-header"><p class="eyebrow">TU ESPACIO PERSONAL</p><h1>Perfil</h1><p class="intro">Tu cuenta y tus preferencias de Luma.</p></header>
-  <section class="profile-card"><span class="profile-indicator"></span><div><span class="muted">Sesión iniciada como</span><strong>{{ auth.user()?.username }}</strong></div></section>
+  <header class="page-header">
+    <p class="eyebrow">TU ESPACIO PERSONAL</p>
+    <h1>{{ auth.user()?.username }}</h1>
+    <p class="intro">Tu cuenta y tus preferencias de Luma.</p>
+  </header>
 
   <section class="settings-card">
     <p class="eyebrow">RECORDATORIO DIARIO</p>
