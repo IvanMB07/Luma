@@ -1188,6 +1188,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .orb-scene .orb-art { transition: none !important; }
+
+  /* The welcome-to-question transition is an intentional, user-requested
+     camera-like zoom. Keep it available even when reduced motion is enabled. */
+  .welcome-scene.is-entering .orb-art {
+    transition: transform 1450ms cubic-bezier(.62, 0, .82, .38) !important;
+  }
 }
 
 
