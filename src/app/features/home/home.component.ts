@@ -73,16 +73,15 @@ export class HomeComponent {
   }
 
   weekdayLetter(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00');
-    date.setDate(date.getDate() + index);
-    return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow' }).format(date);
+    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + index);
+    return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow', timeZone: 'UTC' }).format(date);
   }
 
   dateAtWeekIndex(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00');
-    date.setDate(date.getDate() + index);
-    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return localDate.toISOString().slice(0, 10);
+    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + index);
+    return date.toISOString().slice(0, 10);
   }
 
   hasReviewAt(index: number): boolean {
@@ -113,11 +112,13 @@ export class HomeComponent {
   }
 
   private todayKey(): string {
-    return this.localDateKey(new Date());
-  }
-
-  private localDateKey(date: Date): string {
-    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return localDate.toISOString().slice(0, 10);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: this.appTimeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values['year']}-${values['month']}-${values['day']}`;
   }
 }
