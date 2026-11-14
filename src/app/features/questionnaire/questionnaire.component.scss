@@ -327,8 +327,9 @@
    * The zoom uses the independent CSS scale property.
    */
   animation-play-state: paused !important;
-  scale: 4.2;
-  transition: scale 1450ms cubic-bezier(.62, 0, .82, .38);
+  transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) scale(4.2);
+  transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
 }
 
 .orb-scene.is-entering .orb-core {
@@ -1193,8 +1194,9 @@
 
   .welcome-scene.is-entering .orb-art {
     animation-play-state: paused !important;
-    scale: 4.2;
-    transition: scale 1450ms cubic-bezier(.62, 0, .82, .38) !important;
+    transform-origin: 50% 50%;
+    transform: translate(-50%, -50%) scale(4.2);
+    transition: transform 1450ms cubic-bezier(.62, 0, .82, .38) !important;
   }
 }
 
