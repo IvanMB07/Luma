@@ -14,13 +14,22 @@ type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
   styleUrl: './home.component.scss'
 })
 export class HomeComponent {
+  private readonly appTimeZone = 'Europe/Madrid';
+  private readonly now = new Date();
   readonly greeting = (() => {
-    const hour = new Date().getHours();
+    const hour = Number(new Intl.DateTimeFormat('es-ES', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: this.appTimeZone
+    }).format(this.now));
     return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
   })();
   readonly dateLabel = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long', day: 'numeric', month: 'long'
-  }).format(new Date());
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: this.appTimeZone
+  }).format(this.now);
   readonly state = signal<HomeState>('loading');
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
