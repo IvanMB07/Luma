@@ -369,21 +369,11 @@
   transition: transform 480ms cubic-bezier(.2, .7, .2, 1);
 }
 
-.welcome-scene .orb-art {
+.welcome-scene .orb-art,
+.closing-scene .orb-art {
   width: min(105vw, 660px);
   left: 54%;
   top: 47%;
-}
-
-.closing-scene .orb-art {
-  width: min(105vw, 660px);
-  left: 46%;
-  top: 53%;
-  transform: translate(-50%, -50%) rotate(180deg);
-}
-
-.closing-scene .orb-core {
-  animation-duration: 9s;
 }
 
 .closing-scene .scene-message {
@@ -391,7 +381,7 @@
 }
 
 .closing-scene:active .orb-art {
-  transform: translate(-50%, -50%) rotate(180deg) scale(1.08);
+  transform: translate(-50%, -50%) scale(1.08);
   transition: transform 480ms cubic-bezier(.2, .7, .2, 1);
 }
 
