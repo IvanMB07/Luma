@@ -119,6 +119,72 @@ function getLocalParts(date: Date, timezone: string): { date: string; time: stri
   return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` };
 }
 
+
+export async function sendTestNotification(
+  database: D1Database,
+  env: NotificationEnv,
+  userId: string,
+): Promise<{ sent: number; failed: number } | { error: string; status: number }> {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
+    return { error: "Las notificaciones no están configuradas en el servidor.", status: 503 };
+  }
+
+  const subscriptions = await database.prepare(
+    "SELECT id, endpoint, p256dh, auth, expiration_time FROM push_subscriptions WHERE user_id = ?"
+  ).bind(userId).all<StoredSubscription>();
+
+  const storedSubscriptions = subscriptions.results ?? [];
+  if (storedSubscriptions.length === 0) {
+    return { error: "No hay ningún dispositivo suscrito a las notificaciones.", status: 409 };
+  }
+
+  const vapid: VapidKeys = {
+    subject: env.VAPID_SUBJECT,
+    publicKey: env.VAPID_PUBLIC_KEY,
+    privateKey: env.VAPID_PRIVATE_KEY,
+  };
+
+  let sent = 0;
+  let failed = 0;
+
+  for (const stored of storedSubscriptions) {
+    const subscription: PushSubscription = {
+      endpoint: stored.endpoint,
+      expirationTime: stored.expiration_time,
+      keys: { p256dh: stored.p256dh, auth: stored.auth },
+    };
+
+    try {
+      const payload = await buildPushPayload({
+        data: JSON.stringify({
+          title: "Notificación de prueba",
+          body: "Las notificaciones de Luma están funcionando correctamente.",
+          url: "/",
+        }),
+        options: { ttl: 60, urgency: "normal" },
+      }, subscription, vapid);
+
+      const response = await fetch(stored.endpoint, payload);
+      if (response.status === 404 || response.status === 410) {
+        await database.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(stored.id).run();
+        failed++;
+      } else if (response.ok) {
+        sent++;
+      } else {
+        failed++;
+      }
+    } catch {
+      failed++;
+    }
+  }
+
+  if (sent === 0) {
+    return { error: "No se pudo entregar la notificación a ningún dispositivo.", status: 502 };
+  }
+
+  return { sent, failed };
+}
+
 export async function sendDueReminders(database: D1Database, env: NotificationEnv): Promise<void> {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return;
   const now = new Date();
