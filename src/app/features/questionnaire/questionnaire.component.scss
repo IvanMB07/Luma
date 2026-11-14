@@ -749,9 +749,8 @@
   margin-top: auto; padding: 16px 0 4px;
   background: linear-gradient(180deg, rgba(15,14,13,0), var(--luma-bg) 28%);
 }
-/* Daily analysis: a calm editorial reading surface, isolated from questionnaire styling. */
+/* Daily analysis: warm, quiet editorial reading surface. */
 .analysis-screen {
-  --analysis-reading-width: 100%;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -763,66 +762,59 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: calc(env(safe-area-inset-top) + 72px) 0 max(28px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top) + 20px) 0 max(28px, env(safe-area-inset-bottom));
   text-align: left;
 }
-
 .analysis-screen::-webkit-scrollbar { display: none; }
+
+.analysis-back {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  margin: 0 0 17px -7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--luma-accent);
+  cursor: pointer;
+}
+.analysis-back:active { background: rgba(255, 150, 63, .09); }
+.analysis-back svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .analysis-header {
   width: 100%;
-  margin: 0 0 27px;
+  margin: 0 0 23px;
 }
-
-.analysis-status-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 17px;
-}
-
-.analysis-mark {
-  width: 25px;
-  height: 25px;
-  flex: 0 0 25px;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  border: 1px solid rgba(107, 214, 160, .45);
-  border-radius: 50%;
-  color: var(--luma-success);
-  font-size: 12px;
-  line-height: 1;
-}
-
-.analysis-kicker {
-  margin: 0;
-  color: var(--luma-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .12em;
-}
-
 .analysis-screen h1 {
   max-width: 100%;
   margin: 0;
   color: var(--luma-text);
   font-family: var(--luma-display-font);
-  font-size: clamp(37px, 10vw, 47px);
-  font-weight: 600;
-  line-height: .99;
-  letter-spacing: -.035em;
+  font-size: clamp(36px, 9.5vw, 44px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -.025em;
   text-align: left;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-
 .analysis-intro {
   max-width: 100% !important;
-  margin: 13px 0 0 !important;
+  margin: 12px 0 0 !important;
   color: var(--luma-text-secondary);
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .analysis-reading {
@@ -830,40 +822,36 @@
   display: flex;
   flex-direction: column;
 }
-
 .analysis-section {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 19px 0 20px;
+  padding: 17px 0 18px;
   border: 0;
-  border-top: 1px solid rgba(184, 175, 167, .16);
+  border-top: 1px solid rgba(190, 145, 112, .2);
   border-radius: 0;
   background: transparent;
   text-align: left;
 }
-
 .analysis-section:last-child {
-  border-bottom: 1px solid rgba(184, 175, 167, .16);
+  border-bottom: 1px solid rgba(190, 145, 112, .2);
 }
-
 .analysis-section h2 {
   margin: 0 0 8px;
   color: var(--luma-accent);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .045em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .065em;
+  line-height: 1.4;
 }
-
 .analysis-section p {
   max-width: none !important;
   margin: 0 !important;
   color: var(--luma-text-secondary);
-  font-size: 15px;
-  line-height: 1.68;
-  letter-spacing: -.008em;
+  font-size: 14px;
+  line-height: 1.62;
+  letter-spacing: 0;
 }
-
 .analysis-loading {
   align-self: flex-start;
   margin: 0 0 24px;
@@ -871,12 +859,12 @@
   font-size: 12px;
 }
 
-.analysis-home-button {
-  width: 100%;
-  flex: 0 0 auto;
-  margin-top: 28px;
+@media (max-width: 380px) {
+  .analysis-screen { padding-inline: 0; }
+  .analysis-screen h1 { font-size: clamp(34px, 9vw, 39px); }
+  .analysis-section { padding-block: 15px 16px; }
+  .analysis-section p { font-size: 13px; line-height: 1.58; }
 }
-
 @media (min-width:600px) {
   :host {
     align-items: center;
