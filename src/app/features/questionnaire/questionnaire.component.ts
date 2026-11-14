@@ -106,7 +106,7 @@ export class QuestionnaireComponent {
       this.transitionTimer = setTimeout(() => {
         this.screen.set('questions');
         this.isTransitioning.set(false);
-      }, 1450);
+      }, 680);
     } catch {
       this.isTransitioning.set(false);
       this.analysisStatus.set('error');
