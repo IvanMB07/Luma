@@ -1285,31 +1285,6 @@
     filter: drop-shadow(0 0 42px rgba(255, 126, 43, .32)) brightness(1.08);
   }
 }
-.welcome-scene.is-entering .orb-art {
-  animation: none;
-  opacity: .28;
-  filter: blur(3px) brightness(1.25) drop-shadow(0 0 42px rgba(255, 125, 43, .42));
-  transform: translate(-50%, -50%) scale(1.55);
-  transition:
-    transform 680ms cubic-bezier(.62, 0, .82, .38),
-    opacity 560ms ease,
-    filter 680ms ease;
-}
-
-.welcome-scene.is-entering .scene-message {
-  opacity: 0;
-  transform: translate(-50%, -50%) translateY(-10px);
-}
-
-.welcome-scene.is-entering .scene-hint {
-  opacity: 0;
-}
-
-.welcome-scene.is-entering::before,
-.welcome-scene.is-entering::after {
-  opacity: .35;
-  transition: opacity 680ms ease;
-}
 .orb-scene:active .orb-art,
 .closing-scene:active .orb-art {
   animation-play-state: paused;
