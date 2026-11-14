@@ -322,10 +322,13 @@
 }
 
 .welcome-scene.is-entering .orb-art {
-  /* Pause the idle float so it cannot override the full-screen approach. */
-  animation: none !important;
-  transform: translate(-50%, -50%) scale(4.2);
-  transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
+  /*
+   * Freeze the floating movement without cancelling its current position.
+   * The zoom uses the independent CSS scale property.
+   */
+  animation-play-state: paused !important;
+  scale: 4.2;
+  transition: scale 1450ms cubic-bezier(.62, 0, .82, .38);
 }
 
 .orb-scene.is-entering .orb-core {
@@ -938,9 +941,6 @@
     transition-duration: .01ms !important;
   }
 
-  .orb-scene.is-entering .orb-art {
-    transform: translate(-50%, -50%) scale(1.15);
-  }
 }
 
 /* Luma questionnaire visual pass — original orb artwork and warm atmosphere. */
@@ -1187,12 +1187,14 @@
   .question-screen .question-actions { padding-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb-scene .orb-art { transition: none !important; }
+  .orb-scene .orb-art {
+    transition: none !important;
+  }
 
-  /* The welcome-to-question transition is an intentional, user-requested
-     camera-like zoom. Keep it available even when reduced motion is enabled. */
   .welcome-scene.is-entering .orb-art {
-    transition: transform 1450ms cubic-bezier(.62, 0, .82, .38) !important;
+    animation-play-state: paused !important;
+    scale: 4.2;
+    transition: scale 1450ms cubic-bezier(.62, 0, .82, .38) !important;
   }
 }
 
@@ -1279,17 +1281,20 @@
   backdrop-filter: blur(2px);
 }
 .orb-scene .orb-art {
+  scale: 1;
   animation: luma-orb-float 12s ease-in-out infinite;
-  will-change: transform, filter;
+  will-change: translate, rotate, scale, filter;
   filter: drop-shadow(0 0 30px rgba(255, 103, 27, .24));
 }
 @keyframes luma-orb-float {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(1) rotate(-1deg);
+    translate: 0 0;
+    rotate: -1deg;
     filter: drop-shadow(0 0 25px rgba(255, 103, 27, .18)) brightness(.98);
   }
   50% {
-    transform: translate(-50%, calc(-50% - 10px)) scale(1.035) rotate(1deg);
+    translate: 0 -10px;
+    rotate: 1deg;
     filter: drop-shadow(0 0 42px rgba(255, 126, 43, .32)) brightness(1.08);
   }
 }
