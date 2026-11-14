@@ -1001,10 +1001,7 @@
   color: rgba(238, 194, 157, .68);
   letter-spacing: .13em;
 }
-.orb-scene.is-entering .orb-art {
-  transform: translate(-50%, -50%) scale(3.6);
-  transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
-}
+
 .orb-scene:active .orb-art,
 .closing-scene:active .orb-art {
   transform: translate(-50%, -50%) scale(1.035);
