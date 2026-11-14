@@ -33,6 +33,7 @@ export class QuestionnaireComponent {
   }).format(new Date());
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
+  readonly isWelcomeAnimating = signal(false);
   readonly questionTransition = signal(true);
   private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
@@ -84,6 +85,21 @@ export class QuestionnaireComponent {
     }
   }
 
+  private async ensureOrbReady(): Promise<void> {
+    const image = new Image();
+    image.src = '/assets/brand/luma-orb.webp';
+
+    if (typeof image.decode !== 'function') {
+      return;
+    }
+
+    try {
+      await image.decode();
+    } catch {
+      // If decoding fails, continue with the image already rendered by the browser.
+    }
+  }
+
   async start(): Promise<void> {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
@@ -103,11 +119,17 @@ export class QuestionnaireComponent {
         return;
       }
 
+      // Wait until the orb image is ready before starting the visual zoom.
+      await this.ensureOrbReady();
+
+      this.isWelcomeAnimating.set(true);
       this.transitionTimer = setTimeout(() => {
         this.screen.set('questions');
+        this.isWelcomeAnimating.set(false);
         this.isTransitioning.set(false);
       }, 1450);
     } catch {
+      this.isWelcomeAnimating.set(false);
       this.isTransitioning.set(false);
       this.analysisStatus.set('error');
       this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');

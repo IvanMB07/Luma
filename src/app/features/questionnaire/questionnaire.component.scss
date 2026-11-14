@@ -310,18 +310,24 @@
   pointer-events: none;
 }
 
-.orb-scene.is-entering .scene-message {
+.welcome-scene.is-entering .scene-message {
   opacity: 0;
   transform: scale(.88);
   filter: blur(8px);
 }
 
-.orb-scene.is-entering .scene-hint,
-.orb-scene.is-entering .scene-date {
+.welcome-scene.is-entering .scene-hint,
+.welcome-scene.is-entering .scene-date {
   opacity: 0;
 }
 
-.orb-scene.is-entering .orb-art {
+.welcome-scene.is-entering .orb-art {
+  /*
+   * Freeze the floating movement without cancelling its current position.
+   * The zoom uses the independent CSS scale property.
+   */
+  animation-play-state: paused !important;
+  transform-origin: 50% 50%;
   transform: translate(-50%, -50%) scale(4.2);
   transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
 }
@@ -936,9 +942,6 @@
     transition-duration: .01ms !important;
   }
 
-  .orb-scene.is-entering .orb-art {
-    transform: translate(-50%, -50%) scale(1.15);
-  }
 }
 
 /* Luma questionnaire visual pass — original orb artwork and warm atmosphere. */
@@ -1001,10 +1004,7 @@
   color: rgba(238, 194, 157, .68);
   letter-spacing: .13em;
 }
-.orb-scene.is-entering .orb-art {
-  transform: translate(-50%, -50%) scale(3.6);
-  transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
-}
+
 .orb-scene:active .orb-art,
 .closing-scene:active .orb-art {
   transform: translate(-50%, -50%) scale(1.035);
@@ -1188,7 +1188,16 @@
   .question-screen .question-actions { padding-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb-scene .orb-art { transition: none !important; }
+  .orb-scene .orb-art {
+    transition: none !important;
+  }
+
+  .welcome-scene.is-entering .orb-art {
+    animation-play-state: paused !important;
+    transform-origin: 50% 50%;
+    transform: translate(-50%, -50%) scale(4.2);
+    transition: transform 1450ms cubic-bezier(.62, 0, .82, .38) !important;
+  }
 }
 
 
@@ -1274,23 +1283,22 @@
   backdrop-filter: blur(2px);
 }
 .orb-scene .orb-art {
+  scale: 1;
   animation: luma-orb-float 12s ease-in-out infinite;
-  will-change: transform, filter;
+  will-change: translate, rotate, scale, filter;
   filter: drop-shadow(0 0 30px rgba(255, 103, 27, .24));
 }
 @keyframes luma-orb-float {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(1) rotate(-1deg);
+    translate: 0 0;
+    rotate: -1deg;
     filter: drop-shadow(0 0 25px rgba(255, 103, 27, .18)) brightness(.98);
   }
   50% {
-    transform: translate(-50%, calc(-50% - 10px)) scale(1.035) rotate(1deg);
+    translate: 0 -10px;
+    rotate: 1deg;
     filter: drop-shadow(0 0 42px rgba(255, 126, 43, .32)) brightness(1.08);
   }
-}
-.orb-scene.is-entering .orb-art {
-  animation: none;
-  transform: translate(-50%, -50%) scale(3.6);
 }
 .orb-scene:active .orb-art,
 .closing-scene:active .orb-art {
