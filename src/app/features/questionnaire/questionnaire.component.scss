@@ -310,18 +310,20 @@
   pointer-events: none;
 }
 
-.orb-scene.is-entering .scene-message {
+.welcome-scene.is-entering .scene-message {
   opacity: 0;
   transform: scale(.88);
   filter: blur(8px);
 }
 
-.orb-scene.is-entering .scene-hint,
-.orb-scene.is-entering .scene-date {
+.welcome-scene.is-entering .scene-hint,
+.welcome-scene.is-entering .scene-date {
   opacity: 0;
 }
 
-.orb-scene.is-entering .orb-art {
+.welcome-scene.is-entering .orb-art {
+  /* Pause the idle float so it cannot override the full-screen approach. */
+  animation: none !important;
   transform: translate(-50%, -50%) scale(4.2);
   transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
 }
