@@ -2,7 +2,7 @@
   @if (screen() === 'welcome') {
     <button
       class="orb-scene welcome-scene screen-transition"
-      [class.is-entering]="isTransitioning()"
+      [class.is-entering]="isWelcomeAnimating()"
       [disabled]="isTransitioning()"
       type="button"
       (click)="start()"
