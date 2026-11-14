@@ -202,6 +202,40 @@ describe("Authentication", () => {
 });
 
 
+
+describe("Manual push notification test", () => {
+  beforeEach(async () => {
+    await resetUsers();
+  });
+
+  it("requires an authenticated session", async () => {
+    const response = await SELF.fetch("https://example.com/api/notifications/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: "No hay una sesión activa." });
+  });
+
+  it("only accepts POST requests for an authenticated user", async () => {
+    const registration = await postJson("/api/auth/register", {
+      username: "pushuser",
+      password: "correct horse battery staple",
+    });
+    const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+
+    const response = await SELF.fetch("https://example.com/api/notifications/test", {
+      method: "GET",
+      headers: { Cookie: cookie },
+    });
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
+  });
+});
+
 describe("Weekly AI home summary", () => {
 	beforeEach(async () => {
 		await resetUsers();
