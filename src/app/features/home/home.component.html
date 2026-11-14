@@ -4,21 +4,22 @@
       <p class="eyebrow">{{ greeting }}@if (username()) {, {{ username() }}}</p>
       <p class="home-date">{{ dateLabel }}</p>
     </div>
-    <div class="brand-mark" aria-label="Luma">
-      <span>luma.</span>
-      <svg class="brand-wave" viewBox="0 0 120 32" aria-hidden="true">
+    <div class="brand-light" aria-hidden="true">
+      <svg class="brand-light-wave" viewBox="0 0 190 72">
         <defs>
-          <linearGradient id="luma-wave-gradient" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#a94c1e" stop-opacity=".12"/>
-            <stop offset=".48" stop-color="#ff8a38"/>
-            <stop offset="1" stop-color="#ffc080" stop-opacity=".9"/>
+          <linearGradient id="home-light-gradient" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#9b421c" stop-opacity="0"/>
+            <stop offset=".28" stop-color="#e66a2b" stop-opacity=".72"/>
+            <stop offset=".68" stop-color="#ff9a4c"/>
+            <stop offset="1" stop-color="#ffd09a"/>
           </linearGradient>
-          <filter id="luma-wave-glow" x="-30%" y="-100%" width="160%" height="300%">
-            <feGaussianBlur stdDeviation="2.1"/>
+          <filter id="home-light-blur" x="-30%" y="-100%" width="160%" height="300%">
+            <feGaussianBlur stdDeviation="5"/>
           </filter>
         </defs>
-        <path class="wave-glow" d="M2 25 C27 4 43 9 62 17 S93 30 118 5" />
-        <path class="wave-line" d="M2 25 C27 4 43 9 62 17 S93 30 118 5" />
+        <path class="light-halo" d="M3 59 C39 29 65 29 94 43 S147 62 187 8"/>
+        <path class="light-core" d="M3 59 C39 29 65 29 94 43 S147 62 187 8"/>
+        <path class="light-highlight" d="M68 34 C94 39 119 59 145 48 S174 23 187 8"/>
       </svg>
     </div>
   </header>
