@@ -312,8 +312,13 @@
 
 .welcome-scene.is-entering .scene-message {
   opacity: 0;
-  transform: scale(.88);
-  filter: blur(8px);
+  /* Keep the copy anchored to its centered position while it exits. */
+  transform: translate(-50%, -50%) scale(.94);
+  filter: blur(5px);
+  transition:
+    opacity 420ms ease,
+    transform 520ms cubic-bezier(.2, .7, .2, 1),
+    filter 420ms ease;
 }
 
 .welcome-scene.is-entering .scene-hint,
@@ -322,14 +327,14 @@
 }
 
 .welcome-scene.is-entering .orb-art {
-  /*
-   * Freeze the floating movement without cancelling its current position.
-   * The zoom uses the independent CSS scale property.
-   */
+  /* Freeze the idle movement and keep the zoom anchored to the viewport center. */
   animation-play-state: paused !important;
   transform-origin: 50% 50%;
   transform: translate(-50%, -50%) scale(4.2);
-  transition: transform 1450ms cubic-bezier(.62, 0, .82, .38);
+  opacity: 0;
+  transition:
+    transform 1450ms cubic-bezier(.62, 0, .82, .38),
+    opacity 420ms ease 1030ms;
 }
 
 .orb-scene.is-entering .orb-core {
