@@ -4,24 +4,6 @@
       <p class="eyebrow">{{ greeting }}@if (username()) {, {{ username() }}}</p>
       <p class="home-date">{{ dateLabel }}</p>
     </div>
-    <div class="brand-light" aria-hidden="true">
-      <svg class="brand-light-wave" viewBox="0 0 190 72">
-        <defs>
-          <linearGradient id="home-light-gradient" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#9b421c" stop-opacity="0"/>
-            <stop offset=".28" stop-color="#e66a2b" stop-opacity=".72"/>
-            <stop offset=".68" stop-color="#ff9a4c"/>
-            <stop offset="1" stop-color="#ffd09a"/>
-          </linearGradient>
-          <filter id="home-light-blur" x="-30%" y="-100%" width="160%" height="300%">
-            <feGaussianBlur stdDeviation="5"/>
-          </filter>
-        </defs>
-        <path class="light-halo" d="M3 59 C39 29 65 29 94 43 S147 62 187 8"/>
-        <path class="light-core" d="M3 59 C39 29 65 29 94 43 S147 62 187 8"/>
-        <path class="light-highlight" d="M68 34 C94 39 119 59 145 48 S174 23 187 8"/>
-      </svg>
-    </div>
   </header>
 
   <section class="welcome-copy home-arrive">
