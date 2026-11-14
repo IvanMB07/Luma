@@ -85,6 +85,21 @@ export class QuestionnaireComponent {
     }
   }
 
+  private async ensureOrbReady(): Promise<void> {
+    const image = new Image();
+    image.src = '/assets/brand/luma-orb.webp';
+
+    if (typeof image.decode !== 'function') {
+      return;
+    }
+
+    try {
+      await image.decode();
+    } catch {
+      // If decoding fails, continue with the image already rendered by the browser.
+    }
+  }
+
   async start(): Promise<void> {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
@@ -104,7 +119,9 @@ export class QuestionnaireComponent {
         return;
       }
 
-      // Start the visual zoom only after the API lookup has completed.
+      // Wait until the orb image is ready before starting the visual zoom.
+      await this.ensureOrbReady();
+
       this.isWelcomeAnimating.set(true);
       this.transitionTimer = setTimeout(() => {
         this.screen.set('questions');
