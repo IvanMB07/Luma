@@ -35,9 +35,9 @@
 }
 .home-greeting { min-width: 0; }
 .eyebrow {
-  margin: 0 0 7px;
+  margin: 0 0 8px;
   color: var(--luma-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -45,50 +45,48 @@
 .home-date {
   margin: 0;
   color: var(--luma-text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-transform: capitalize;
 }
 .brand-mark {
   position: relative;
-  flex: 0 0 86px;
-  min-height: 48px;
-  margin: -4px 0 0;
+  flex: 0 0 94px;
+  height: 57px;
+  margin: -5px 0 0;
   color: #f5e8dc;
   font-family: var(--luma-display-font);
-  font-size: 29px;
+  font-size: 32px;
   font-weight: 600;
-  letter-spacing: -.07em;
+  letter-spacing: -.075em;
+  line-height: 1;
   text-align: right;
 }
-.brand-mark i {
+.brand-wave {
   position: absolute;
-  top: 26px;
+  top: 24px;
   right: -5px;
-  width: 100px;
-  height: 25px;
-  border-top: 1px solid rgba(255, 137, 65, .9);
-  border-radius: 50%;
-  transform: rotate(-12deg);
-  filter: drop-shadow(0 0 5px rgba(255, 116, 35, .9));
+  width: 112px;
+  height: 32px;
+  overflow: visible;
 }
-.brand-mark i::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  right: 4px;
-  width: 40%;
-  height: 10px;
-  border-top: 1px solid rgba(255, 173, 111, .9);
-  border-radius: 50%;
-  filter: blur(1px);
+.brand-wave path {
+  fill: none;
+  stroke: url(#luma-wave-gradient);
+  stroke-linecap: round;
 }
+.brand-wave .wave-glow {
+  stroke-width: 4;
+  filter: url(#luma-wave-glow);
+  opacity: .8;
+}
+.brand-wave .wave-line { stroke-width: 1.15; }
 
-.welcome-copy { margin: clamp(23px, 4svh, 34px) 0 23px; }
+.welcome-copy { margin: clamp(25px, 4.2svh, 37px) 0 25px; }
 .welcome-copy h1 {
   max-width: 440px;
   margin: 0;
   font-family: var(--luma-display-font);
-  font-size: clamp(36px, 9.5vw, 48px);
+  font-size: clamp(40px, 10.2vw, 49px);
   font-weight: 500;
   letter-spacing: -.035em;
   line-height: .98;
@@ -97,20 +95,21 @@
 .welcome-copy h1 em { color: var(--luma-accent); font-style: normal; }
 .home-subtitle {
   max-width: 420px;
-  margin: 13px 0 0;
+  margin: 15px 0 0;
   color: var(--luma-text-secondary);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .daily-card {
   position: relative;
   flex: 0 0 auto;
   overflow: hidden;
-  padding: 19px 18px 18px;
+  padding: 21px 19px 20px;
   border: 1px solid rgba(190, 123, 76, .24);
-  border-radius: 17px;
+  border-radius: 19px;
   background:
+    radial-gradient(ellipse 125px 88px at 88% 0%, rgba(190, 112, 57, .32), transparent 76%),
     radial-gradient(ellipse at 100% 100%, rgba(107, 44, 17, .25), transparent 58%),
     linear-gradient(145deg, rgba(42, 30, 23, .96), rgba(27, 21, 18, .98));
   box-shadow: 0 12px 30px rgba(0, 0, 0, .17);
@@ -120,104 +119,104 @@
   margin: 0;
   color: var(--luma-text);
   font-family: var(--luma-display-font);
-  font-size: clamp(25px, 6.4vw, 30px);
+  font-size: clamp(27px, 7vw, 32px);
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: -.02em;
 }
 .card-label {
-  margin: 0 0 11px;
+  margin: 0 0 12px;
   color: var(--luma-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .13em;
 }
 .card-description {
   position: relative;
-  margin: 10px 0 15px;
+  margin: 11px 0 17px;
   color: var(--luma-text-secondary);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.6;
 }
 .analysis-preview {
   position: relative;
-  margin: 16px 0 12px;
-  padding-top: 11px;
+  margin: 17px 0 13px;
+  padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, .14);
 }
 .preview-label {
   color: #d9c8b9;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: .12em;
 }
 .analysis-preview p {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   color: #ead9ca;
   font-family: var(--luma-display-font);
-  font-size: 19px;
+  font-size: 22px;
   line-height: 1.2;
 }
 .primary-action {
   position: relative;
   display: inline-flex;
-  min-height: 38px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
   border-radius: 999px;
   background: var(--luma-button-gradient);
   color: var(--luma-button-text);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 180ms ease, filter 180ms ease;
 }
 .primary-action:hover { transform: translateY(-1px); filter: brightness(1.05); }
-.primary-action span { font-size: 16px; line-height: 1; }
+.primary-action span { font-size: 17px; line-height: 1; }
 
 .weekly-summary {
   flex: 0 0 auto;
-  margin-top: 12px;
-  padding: 16px 18px 15px;
+  margin-top: 14px;
+  padding: 18px 19px 17px;
   border: 1px solid rgba(190, 123, 76, .18);
-  border-radius: 16px;
+  border-radius: 18px;
   background: linear-gradient(145deg, rgba(35, 27, 22, .96), rgba(26, 22, 19, .94));
   scroll-margin-top: 20px;
 }
-.section-heading { margin: 0 0 7px; }
+.section-heading { margin: 0 0 10px; }
 .section-heading h2 {
   margin: 0;
   font-family: var(--luma-display-font);
-  font-size: 23px;
+  font-size: 26px;
   font-weight: 500;
   line-height: 1.1;
 }
 .summary-empty, .weekly-narrative {
   margin: 0;
   color: var(--luma-text-secondary);
-  font-size: 11px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.62;
 }
 .week-dots {
   display: flex;
   justify-content: space-between;
-  margin-top: 16px;
+  margin-top: 18px;
   padding: 0 3px;
 }
 .week-day {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: 7px;
   color: var(--luma-text-muted);
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
 }
 .day-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #40362f;
 }
@@ -229,11 +228,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 13px;
-  padding-top: 10px;
+  margin-top: 15px;
+  padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, .08);
   color: var(--luma-accent);
-  font-size: 11px;
+  font-size: 13px;
   text-decoration: none;
 }
 .home-arrive { animation: home-enter 560ms ease both; }
@@ -257,12 +256,14 @@
 }
 @media (max-width: 380px) {
   .home-shell { padding-inline: 20px; }
-  .welcome-copy h1 { font-size: clamp(34px, 9.2vw, 40px); }
-  .daily-card { padding: 17px 16px; }
+  .welcome-copy h1 { font-size: clamp(37px, 10vw, 43px); }
+  .daily-card { padding: 19px 17px; }
+  .home-subtitle { font-size: 13px; }
+  .card-description, .weekly-narrative, .summary-empty { font-size: 12px; }
 }
 @media (max-height: 720px) {
   .welcome-copy { margin-top: 19px; margin-bottom: 17px; }
-  .welcome-copy h1 { font-size: clamp(33px, 8.5vw, 42px); }
+  .welcome-copy h1 { font-size: clamp(35px, 9vw, 44px); }
   .weekly-summary { margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
