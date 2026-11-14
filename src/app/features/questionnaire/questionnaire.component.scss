@@ -1340,3 +1340,36 @@
     width: min(76vw, 500px);
   }
 }
+
+
+/* Align welcome and closing copy to the orb's actual visual center. */
+.welcome-scene .scene-message,
+.closing-scene .scene-message {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(100% - 48px, 340px);
+  max-width: 340px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  text-wrap: balance;
+}
+.welcome-scene .scene-message {
+  font-size: clamp(31px, 7.7vw, 39px);
+  line-height: 1.2;
+}
+.closing-scene .scene-message {
+  font-size: clamp(31px, 7.7vw, 39px);
+  line-height: 1.2;
+}
+.welcome-scene:active .scene-message,
+.closing-scene:active .scene-message {
+  transform: translate(-50%, -50%);
+}
