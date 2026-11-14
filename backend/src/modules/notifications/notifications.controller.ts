@@ -3,6 +3,7 @@ import {
   getNotificationSettings,
   removePushSubscription,
   savePushSubscription,
+  sendTestNotification,
   updateNotificationSettings,
   type NotificationEnv,
 } from "./notifications.service";
@@ -29,6 +30,21 @@ export async function handleNotificationRequest(
   const url = new URL(request.url);
   const session = await getSessionUser(database, request, url);
   if (!session) return json({ error: "No hay una sesión activa." }, 401);
+
+  if (url.pathname === "/api/notifications/test") {
+    if (request.method !== "POST") {
+      return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+    }
+    const result = await sendTestNotification(database, env, session.user.id);
+    if ("error" in result) {
+      return json({ error: result.error }, result.status, session.responseHeaders);
+    }
+    return json({
+      message: "Notificación de prueba enviada.",
+      sent: result.sent,
+      failed: result.failed,
+    }, 200, session.responseHeaders);
+  }
 
   if (url.pathname === "/api/notifications/settings") {
     if (request.method === "GET") {
