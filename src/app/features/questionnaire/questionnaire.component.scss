@@ -1300,3 +1300,43 @@
 @media (prefers-reduced-motion: reduce) {
   .orb-scene .orb-art { animation: none !important; }
 }
+
+
+/* Welcome screen: match the original centered composition without a text panel. */
+.welcome-scene {
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+.welcome-scene .orb-art {
+  width: min(91vw, 470px);
+  left: 50%;
+  top: 47%;
+}
+.welcome-scene .scene-message {
+  width: min(100%, 340px);
+  max-width: 340px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: translateY(-1px);
+  color: #fff8f1;
+  font-size: clamp(31px, 7.7vw, 39px);
+  line-height: 1.2;
+  text-shadow:
+    0 2px 5px rgba(16, 6, 2, .95),
+    0 3px 18px rgba(16, 6, 2, .88);
+}
+.welcome-scene .scene-hint {
+  bottom: max(38px, calc(env(safe-area-inset-bottom) + 34px));
+  color: rgba(239, 192, 151, .72);
+}
+@media (min-width: 600px) {
+  .welcome-scene .orb-art {
+    width: min(76vw, 500px);
+  }
+}
