@@ -48,38 +48,43 @@
   font-size: 12px;
   text-transform: capitalize;
 }
-.brand-mark {
+.brand-light {
   position: relative;
-  flex: 0 0 94px;
-  height: 57px;
-  margin: -5px 0 0;
-  color: #f5e8dc;
-  font-family: var(--luma-display-font);
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -.075em;
-  line-height: 1;
-  text-align: right;
+  flex: 0 0 150px;
+  height: 68px;
+  margin: -7px -23px 0 0;
+  pointer-events: none;
 }
-.brand-wave {
+.brand-light-wave {
   position: absolute;
-  top: 24px;
-  right: -5px;
-  width: 112px;
-  height: 32px;
+  top: 0;
+  right: 0;
+  width: 178px;
+  height: 68px;
   overflow: visible;
 }
-.brand-wave path {
+.brand-light-wave path {
   fill: none;
-  stroke: url(#luma-wave-gradient);
+  stroke: url(#home-light-gradient);
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.brand-wave .wave-glow {
-  stroke-width: 4;
-  filter: url(#luma-wave-glow);
+.brand-light-wave .light-halo {
+  stroke-width: 12;
+  filter: url(#home-light-blur);
+  opacity: .9;
+}
+.brand-light-wave .light-core {
+  stroke-width: 2.1;
+  opacity: .96;
+  filter: drop-shadow(0 0 5px rgba(255, 133, 53, .95));
+}
+.brand-light-wave .light-highlight {
+  stroke: rgba(255, 207, 157, .85);
+  stroke-width: .9;
+  filter: drop-shadow(0 0 4px rgba(255, 159, 89, .95));
   opacity: .8;
 }
-.brand-wave .wave-line { stroke-width: 1.15; }
 
 .welcome-copy { margin: clamp(25px, 4.2svh, 37px) 0 25px; }
 .welcome-copy h1 {
