@@ -8,10 +8,7 @@
       (click)="start()"
       aria-label="Comenzar la revisión diaria"
     >
-      <span class="orb-art" aria-hidden="true">
-        <span class="orb-shadow"></span>
-        <span class="orb-core"></span>
-      </span>
+      <img class="orb-art" src="/assets/brand/luma-orb.webp" alt="" aria-hidden="true">
       <span class="scene-message">¿Listo para darte un<br class="desktop-break"> momento para ti?</span>
       <span class="scene-hint">Toca para comenzar</span>
     </button>
@@ -19,9 +16,6 @@
 
   @if (screen() === 'questions' && currentQuestion(); as question) {
     <section class="question-screen screen-transition" [class.question-entering]="questionTransition()" aria-live="polite">
-      <header class="question-minimal-header">
-        <time class="question-date">{{ todayLabel }}</time>
-      </header>
       <div class="question-content">
         <h1>{{ question.text }}</h1>
 
@@ -158,11 +152,7 @@
       (click)="finish()"
       aria-label="Guardar revisión y continuar al análisis"
     >
-      <span class="scene-date">{{ todayLabel }}</span>
-      <span class="orb-art" aria-hidden="true">
-        <span class="orb-shadow"></span>
-        <span class="orb-core"></span>
-      </span>
+      <img class="orb-art" src="/assets/brand/luma-orb.webp" alt="" aria-hidden="true">
       <span class="scene-message">Gracias por regalarte<br class="desktop-break"> este momento.</span>
       <span class="scene-hint">Toca para continuar</span>
     </button>
