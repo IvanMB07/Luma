@@ -33,6 +33,7 @@ export class QuestionnaireComponent {
   }).format(new Date());
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
+  readonly isWelcomeAnimating = signal(false);
   readonly questionTransition = signal(true);
   private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
@@ -103,11 +104,14 @@ export class QuestionnaireComponent {
         return;
       }
 
+      this.isWelcomeAnimating.set(true);
       this.transitionTimer = setTimeout(() => {
         this.screen.set('questions');
+        this.isWelcomeAnimating.set(false);
         this.isTransitioning.set(false);
       }, 680);
     } catch {
+      this.isWelcomeAnimating.set(false);
       this.isTransitioning.set(false);
       this.analysisStatus.set('error');
       this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
