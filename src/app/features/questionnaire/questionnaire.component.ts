@@ -26,11 +26,14 @@ export class QuestionnaireComponent {
     const hour = new Date().getHours();
     return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
   })();
-  readonly todayLabel = new Intl.DateTimeFormat('es-ES', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(new Date());
+  get todayLabel(): string {
+    return new Intl.DateTimeFormat('es-ES', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Europe/Madrid'
+    }).format(new Date(`${this.getTodayKey()}T12:00:00+01:00`));
+  }
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
   readonly isWelcomeAnimating = signal(false);
@@ -416,8 +419,19 @@ export class QuestionnaireComponent {
   }
 
   private getTodayKey(): string {
+    // A nightly review belongs to the previous calendar day until 06:00 in Madrid.
     const now = new Date();
-    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    return localDate.toISOString().slice(0, 10);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(now);
+    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
+    const year = Number(part('year'));
+    const month = Number(part('month'));
+    const day = Number(part('day'));
+    const hour = Number(part('hour'));
+    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
+    return reviewDate.toISOString().slice(0, 10);
   }
 }

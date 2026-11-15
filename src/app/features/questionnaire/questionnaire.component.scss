@@ -1386,3 +1386,39 @@
 .closing-scene:active .scene-message {
   transform: translate(-50%, -50%);
 }
+
+
+/* Closing transition: mirror the welcome zoom before opening the analysis. */
+.closing-scene.is-entering .scene-message {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.94);
+  filter: blur(5px);
+  transition:
+    opacity 420ms ease,
+    transform 520ms cubic-bezier(.2, .7, .2, 1),
+    filter 420ms ease;
+}
+
+.closing-scene.is-entering .scene-hint {
+  opacity: 0;
+  animation: none;
+}
+
+.closing-scene.is-entering .orb-art {
+  animation-play-state: paused !important;
+  transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) scale(4.2);
+  opacity: 0;
+  transition:
+    transform 1450ms cubic-bezier(.62, 0, .82, .38),
+    opacity 420ms ease 1030ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closing-scene.is-entering .orb-art {
+    animation-play-state: paused !important;
+    transform-origin: 50% 50%;
+    transform: translate(-50%, -50%) scale(4.2);
+    transition: transform 1450ms cubic-bezier(.62, 0, .82, .38) !important;
+  }
+}
