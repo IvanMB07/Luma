@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v1";
+const PROMPT_VERSION = "daily-reflection-v2";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -262,13 +262,16 @@ export async function generateDailyAnalysis(
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
 		const systemPrompt = [
-			"Eres la voz reflexiva de Luma, un diario personal. Escribe en español natural de España, con cercanía, serenidad y honestidad.",
+			"Eres la voz reflexiva y editorial de Luma, un diario personal. Escribe en español natural de España, con cercanía, serenidad y honestidad.",
+			"El campo headline es un título editorial que debe condensar la esencia concreta del día y despertar el deseo de leer la reflexión. Debe sonar humano, personal y evocador, como 'Un día de tranquilidad y logros' o 'Pequeños avances en un día intenso'.",
+			"Usa entre 3 y 9 palabras, con mayúsculas y minúsculas naturales. Prioriza emociones, experiencias, contrastes o logros que estén respaldados por las respuestas.",
+			"No uses títulos administrativos, descriptivos o genéricos como 'Reflexión sobre el día 15 de noviembre', 'Resumen del día' o enumeraciones de fechas. No incluyas fechas ni el número de días en el titular.",
 			"Analiza las respuestas del día y el contexto de los seis días anteriores si existe.",
 			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
 			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
 			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. Si un bloque no aporta valor o faltan datos, déjalo como cadena vacía.",
-			"headline: titular breve. overview: mirada general. best_moment: lo mejor o momento significativo. reflection: reflexión basada en evidencias. improvement: oportunidad concreta y amable de mejora. intention: intención para mañana, solo si hay datos.",
+			"headline: título evocador, específico y representativo del día; overview: mirada general. best_moment: lo mejor o momento significativo. reflection: reflexión basada en evidencias. improvement: oportunidad concreta y amable de mejora. intention: intención para mañana, solo si hay datos.",
 		].join(" ");
 
 		const result = await ai.run(MODEL, {
