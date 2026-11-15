@@ -28,8 +28,8 @@ export class HomeComponent {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    timeZone: this.appTimeZone
-  }).format(this.now);
+    timeZone: 'UTC'
+  }).format(new Date(`${this.todayKey()}T12:00:00Z`));
   readonly state = signal<HomeState>('loading');
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
@@ -112,13 +112,22 @@ export class HomeComponent {
   }
 
   private todayKey(): string {
-    const parts = new Intl.DateTimeFormat('en-CA', {
+    // Keep the home screen aligned with the questionnaire: before 06:00 in Madrid,
+    // the active review date is the previous calendar day.
+    const parts = new Intl.DateTimeFormat('en-GB', {
       timeZone: this.appTimeZone,
       year: 'numeric',
       month: '2-digit',
-      day: '2-digit'
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23'
     }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    return `${values['year']}-${values['month']}-${values['day']}`;
+    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
+    const year = Number(part('year'));
+    const month = Number(part('month'));
+    const day = Number(part('day'));
+    const hour = Number(part('hour'));
+    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
+    return reviewDate.toISOString().slice(0, 10);
   }
 }
