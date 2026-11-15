@@ -118,17 +118,67 @@ describe("Authentication", () => {
 		});
 	});
 
-	it("does not allow a second account to register", async () => {
-		await postJson("/api/auth/register", {
+	it("allows up to five independent accounts and rejects the sixth", async () => {
+		for (let index = 1; index <= 5; index++) {
+			const response = await postJson("/api/auth/register", {
+				username: `user${index}`,
+				password: "correct horse battery staple",
+			});
+			expect(response.status).toBe(200);
+			expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
+		}
+
+		const sixth = await postJson("/api/auth/register", {
+			username: "user6",
+			password: "correct horse battery staple",
+		});
+		expect(sixth.status).toBe(409);
+		await expect(sixth.json()).resolves.toMatchObject({
+			error: "Luma ha alcanzado el límite de 5 cuentas. No se pueden crear más usuarios.",
+		});
+		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>()).toMatchObject({ total: 5 });
+	});
+
+	it("keeps authenticated review history isolated between accounts", async () => {
+		const first = await postJson("/api/auth/register", {
 			username: "ivan",
 			password: "correct horse battery staple",
 		});
-		const response = await postJson("/api/auth/register", {
-			username: "another",
+		const second = await postJson("/api/auth/register", {
+			username: "partner",
 			password: "another secure password",
 		});
+		const firstCookie = first.headers.get("Set-Cookie")!.split(";")[0];
+		const secondCookie = second.headers.get("Set-Cookie")!.split(";")[0];
+		const firstUser = (await first.json() as { user: { id: string } }).user;
+		const secondUser = (await second.json() as { user: { id: string } }).user;
+		const reviewId = crypto.randomUUID();
+		const analysisId = crypto.randomUUID();
+		const now = new Date().toISOString();
 
-		expect(response.status).toBe(409);
+		await env.luma_db.batch([
+			env.luma_db.prepare(
+				"INSERT INTO daily_reviews (id, user_id, review_date, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, ?)",
+			).bind(reviewId, firstUser.id, "2026-11-15", now, now, now, now),
+			env.luma_db.prepare(
+				"INSERT INTO daily_analyses (id, user_id, review_id, status, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?)",
+			).bind(analysisId, firstUser.id, reviewId, now, now),
+		]);
+
+		const firstHistory = await SELF.fetch("https://example.com/api/reviews/history", {
+			headers: { Cookie: firstCookie },
+		});
+		const secondHistory = await SELF.fetch("https://example.com/api/reviews/history", {
+			headers: { Cookie: secondCookie },
+		});
+
+		expect(firstHistory.status).toBe(200);
+		expect(secondHistory.status).toBe(200);
+		expect(await firstHistory.json()).toMatchObject([{ reviewDate: "2026-11-15", analysisId }]);
+		await expect(secondHistory.json()).resolves.toEqual([]);
+		const users = await env.luma_db.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>();
+		expect(users?.total).toBe(2);
+		expect(secondUser.id).not.toBe(firstUser.id);
 	});
 
 	it("rejects weak passwords and invalid usernames", async () => {
