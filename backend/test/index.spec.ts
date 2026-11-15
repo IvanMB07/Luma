@@ -150,6 +150,20 @@ describe("Authentication", () => {
 		});
 		const firstCookie = first.headers.get("Set-Cookie")!.split(";")[0];
 		const secondCookie = second.headers.get("Set-Cookie")!.split(";")[0];
+		const firstUser = (await first.json() as { user: { id: string } }).user;
+		const secondUser = (await second.json() as { user: { id: string } }).user;
+		const reviewId = crypto.randomUUID();
+		const analysisId = crypto.randomUUID();
+		const now = new Date().toISOString();
+
+		await env.luma_db.batch([
+			env.luma_db.prepare(
+				"INSERT INTO daily_reviews (id, user_id, review_date, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, ?)",
+			).bind(reviewId, firstUser.id, "2026-11-15", now, now, now, now),
+			env.luma_db.prepare(
+				"INSERT INTO daily_analyses (id, user_id, review_id, status, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?)",
+			).bind(analysisId, firstUser.id, reviewId, now, now),
+		]);
 
 		const firstHistory = await SELF.fetch("https://example.com/api/reviews/history", {
 			headers: { Cookie: firstCookie },
@@ -160,8 +174,11 @@ describe("Authentication", () => {
 
 		expect(firstHistory.status).toBe(200);
 		expect(secondHistory.status).toBe(200);
-		await expect(firstHistory.json()).resolves.toEqual([]);
+		expect(await firstHistory.json()).toMatchObject([{ reviewDate: "2026-11-15", analysisId }]);
 		await expect(secondHistory.json()).resolves.toEqual([]);
+		const users = await env.luma_db.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>();
+		expect(users?.total).toBe(2);
+		expect(secondUser.id).not.toBe(firstUser.id);
 	});
 
 	it("rejects weak passwords and invalid usernames", async () => {
