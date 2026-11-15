@@ -2,6 +2,7 @@ const PASSWORD_ITERATIONS = 100_000;
 const PASSWORD_KEY_LENGTH = 256;
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const SESSION_COOKIE = "luma_session";
+const MAX_USERS = 5;
 
 type UserRow = {
 	id: string;
@@ -99,10 +100,8 @@ export async function registerUser(
 		return { ok: false, status: 400, error: "La contraseña debe tener entre 12 y 128 caracteres." };
 	}
 
-	const existingUser = await database.prepare("SELECT 1 AS present FROM users LIMIT 1").first();
-	if (existingUser) {
-		return { ok: false, status: 409, error: "Ya existe una cuenta en Luma. El registro inicial está cerrado." };
-	}
+	// The conditional INSERT below enforces the cap in the database statement itself,
+	// so simultaneous registration attempts cannot exceed the configured limit.
 
 	const userId = crypto.randomUUID();
 	const now = new Date().toISOString();
@@ -117,8 +116,8 @@ export async function registerUser(
 		database.prepare(
 			`INSERT INTO users (id, username, password_hash, password_salt, password_iterations, created_at, updated_at)
 			 SELECT ?, ?, ?, ?, ?, ?, ?
-			 WHERE NOT EXISTS (SELECT 1 FROM users)`,
-		).bind(userId, username, toBase64Url(passwordHash), toBase64Url(salt), PASSWORD_ITERATIONS, now, now),
+			 WHERE (SELECT COUNT(*) FROM users) < ?`,
+		).bind(userId, username, toBase64Url(passwordHash), toBase64Url(salt), PASSWORD_ITERATIONS, now, now, MAX_USERS),
 		database.prepare(
 			`INSERT INTO user_settings (user_id, created_at, updated_at)
 			 SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)`,
@@ -130,7 +129,7 @@ export async function registerUser(
 	]);
 
 	if ((results[0]?.meta.changes ?? 0) !== 1) {
-		return { ok: false, status: 409, error: "Ya existe una cuenta en Luma. El registro inicial está cerrado." };
+		return { ok: false, status: 409, error: "Luma ha alcanzado el límite de 5 cuentas. No se pueden crear más usuarios." };
 	}
 
 	return {
