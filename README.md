@@ -1,59 +1,126 @@
 # Luma
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.0.
+A personal journaling and self-reflection PWA designed to make daily reflection simple, consistent, and useful over time.
 
-## Development server
+Luma brings daily check-ins, personal history, progress statistics, AI-assisted summaries, and reminders together in a calm, focused interface.
 
-To start a local development server, run:
+![Luma](public/assets/brand/luma-orb-static.webp)
 
-```bash
-ng serve
+## Features
+
+- **Daily reflection:** a guided questionnaire for recording how your day went.
+- **Personal history:** revisit previous entries and reflect on your progress.
+- **Statistics:** explore trends across your recorded check-ins.
+- **AI-assisted summaries:** generate reflections from the information recorded in the app.
+- **Push reminders:** receive scheduled reminders and send a test notification to verify your subscription.
+- **Progressive Web App:** installable experience with app icons and a web app manifest.
+
+## Technology
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | Angular 21, TypeScript, SCSS |
+| Backend | Cloudflare Workers |
+| Database | Cloudflare D1 |
+| AI | Cloudflare Workers AI |
+| Push notifications | Web Push |
+| Testing | Vitest |
+| Deployment | Cloudflare Wrangler |
+
+## Project structure
+
+```text
+.
+├── backend/
+│   ├── migrations/       # D1 database migrations
+│   ├── src/               # Worker API and application modules
+│   ├── test/              # Backend tests
+│   └── wrangler.jsonc     # Cloudflare Worker configuration
+├── public/
+│   ├── assets/            # Brand and PWA assets
+│   ├── icons/
+│   ├── manifest.webmanifest
+│   └── sw.js
+└── src/
+    └── app/               # Angular application
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Requirements
 
-## Code scaffolding
+- Node.js compatible with the project toolchain (the project was validated with Node.js 24).
+- npm.
+- A Cloudflare account and configured Worker/D1 resources for backend deployment.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Getting started
 
-```bash
-ng generate component component-name
-```
+### 1. Install frontend dependencies
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+From the repository root:
 
 ```bash
-ng build
+npm ci
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+### 2. Start the Angular development server
 
 ```bash
-ng test
+npm start
 ```
 
-## Running end-to-end tests
+Open [http://localhost:4200](http://localhost:4200).
 
-For end-to-end (e2e) testing, run:
+### 3. Run the backend locally
+
+In a separate terminal:
 
 ```bash
-ng e2e
+cd backend
+npm ci
+npm run dev
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+The Worker uses the configuration in `backend/wrangler.jsonc`. Configure the required local environment variables and Cloudflare bindings for your development environment before exercising API features. Do not commit secrets or local `.dev.vars` files.
 
-## Additional Resources
+## Build and tests
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+### Frontend production build
+
+From the repository root:
+
+```bash
+npm run build
+```
+
+### Backend tests
+
+From the `backend/` directory:
+
+```bash
+npx vitest run
+```
+
+## Deployment
+
+The backend is deployed with Cloudflare Wrangler. The Worker configuration also serves the Angular build output through its assets binding and defines the scheduled reminder trigger.
+
+From the `backend/` directory, after configuring the Cloudflare account, D1 database, AI binding, and required secrets:
+
+```bash
+npm run deploy
+```
+
+Apply database migrations to the target D1 database using the appropriate Wrangler D1 migration command for the target environment before deploying schema-dependent changes.
+
+## Release
+
+The current stable release is **[v1.1.0](https://github.com/IvanMB07/Luma/releases/tag/v1.1.0)**.
+
+## Development workflow
+
+- `main` contains release-ready versions.
+- `develop` is the integration branch for ongoing work.
+- Feature and release branches are used to organize changes before integration.
+
+---
+
+Luma is a personal project focused on reflection, continuity, and learning from everyday experiences.
