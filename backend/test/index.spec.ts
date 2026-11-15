@@ -118,17 +118,50 @@ describe("Authentication", () => {
 		});
 	});
 
-	it("does not allow a second account to register", async () => {
-		await postJson("/api/auth/register", {
+	it("allows up to five independent accounts and rejects the sixth", async () => {
+		for (let index = 1; index <= 5; index++) {
+			const response = await postJson("/api/auth/register", {
+				username: `user${index}`,
+				password: "correct horse battery staple",
+			});
+			expect(response.status).toBe(200);
+			expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
+		}
+
+		const sixth = await postJson("/api/auth/register", {
+			username: "user6",
+			password: "correct horse battery staple",
+		});
+		expect(sixth.status).toBe(409);
+		await expect(sixth.json()).resolves.toMatchObject({
+			error: "Luma ha alcanzado el límite de 5 cuentas. No se pueden crear más usuarios.",
+		});
+		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>()).toMatchObject({ total: 5 });
+	});
+
+	it("keeps authenticated review history isolated between accounts", async () => {
+		const first = await postJson("/api/auth/register", {
 			username: "ivan",
 			password: "correct horse battery staple",
 		});
-		const response = await postJson("/api/auth/register", {
-			username: "another",
+		const second = await postJson("/api/auth/register", {
+			username: "partner",
 			password: "another secure password",
 		});
+		const firstCookie = first.headers.get("Set-Cookie")!.split(";")[0];
+		const secondCookie = second.headers.get("Set-Cookie")!.split(";")[0];
 
-		expect(response.status).toBe(409);
+		const firstHistory = await SELF.fetch("https://example.com/api/reviews/history", {
+			headers: { Cookie: firstCookie },
+		});
+		const secondHistory = await SELF.fetch("https://example.com/api/reviews/history", {
+			headers: { Cookie: secondCookie },
+		});
+
+		expect(firstHistory.status).toBe(200);
+		expect(secondHistory.status).toBe(200);
+		await expect(firstHistory.json()).resolves.toEqual([]);
+		await expect(secondHistory.json()).resolves.toEqual([]);
 	});
 
 	it("rejects weak passwords and invalid usernames", async () => {
