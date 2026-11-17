@@ -39,7 +39,13 @@ class FakeStatement {
 
   async all<T>() {
     if (this.sql.includes("FROM daily_reviews") && this.sql.includes("INNER JOIN answers")) {
-      return { results: this.state.contextRows as T[] };
+      const [, fromDate, targetDate, targetReviewId, cutoffDate] = this.values as string[];
+      const results = this.state.contextRows.filter((row) =>
+        row.review_date >= fromDate &&
+        row.review_date <= targetDate &&
+        (row.review_id === targetReviewId || row.review_date < cutoffDate),
+      );
+      return { results: results as T[] };
     }
     return { results: [] as T[] };
   }
