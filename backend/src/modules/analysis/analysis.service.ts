@@ -33,6 +33,32 @@ interface ContextAnswer {
 	detail: string | null;
 }
 
+export function buildDailyAnalysisContext(
+	rows: ContextAnswer[],
+	targetReviewId: string,
+	targetDate: string,
+) {
+	const serializeAnswer = (row: ContextAnswer) => ({
+		question: row.wording,
+		answer: JSON.parse(row.value_json) as unknown,
+		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
+	});
+	const targetDay = rows.filter((row) => row.review_id === targetReviewId);
+	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
+	for (const row of rows) {
+		if (row.review_id === targetReviewId) continue;
+		const dayAnswers = previousDays.get(row.review_date) ?? [];
+		dayAnswers.push(serializeAnswer(row));
+		previousDays.set(row.review_date, dayAnswers);
+	}
+	return {
+		target_date: targetDate,
+		target_review_id: targetReviewId,
+		target_day: targetDay.map(serializeAnswer),
+		previous_days: [...previousDays.entries()].map(([date, answers]) => ({ date, answers })),
+	};
+}
+
 function isValidDate(value: unknown): value is string {
 	if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
 	const date = new Date(value + "T00:00:00.000Z");
@@ -267,24 +293,7 @@ export async function generateDailyAnalysis(
 			return;
 		}
 
-		const serializeAnswer = (row: ContextAnswer) => ({
-			question: row.wording,
-			answer: JSON.parse(row.value_json),
-			...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
-		});
-		const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
-		for (const row of contextRows) {
-			if (row.review_id === targetReview.review_id) continue;
-			const dayAnswers = previousDays.get(row.review_date) ?? [];
-			dayAnswers.push(serializeAnswer(row));
-			previousDays.set(row.review_date, dayAnswers);
-		}
-		const context = {
-			target_date: reviewDate,
-			target_review_id: targetReview.review_id,
-			target_day: currentAnswers.map(serializeAnswer),
-			previous_days: [...previousDays.entries()].map(([date, answers]) => ({ date, answers })),
-		};
+		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
 		const systemPrompt = [
