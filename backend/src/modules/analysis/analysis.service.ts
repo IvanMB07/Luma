@@ -269,9 +269,10 @@ export async function generateDailyAnalysis(
 				 WHERE daily_reviews.user_id = ?
 				   AND daily_reviews.status = 'completed'
 				   AND daily_reviews.review_date BETWEEN ? AND ?
+				   AND (daily_reviews.id = ? OR daily_reviews.review_date < ?)
 				 ORDER BY daily_reviews.review_date ASC, questions.position ASC`,
 			)
-			.bind(userId, fromDate, reviewDate)
+			.bind(userId, fromDate, reviewDate, targetReview.review_id, reviewDate)
 			.all<ContextAnswer>();
 
 		const contextRows = rows.results ?? [];
