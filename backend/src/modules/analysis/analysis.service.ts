@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v3";
+const PROMPT_VERSION = "daily-reflection-v4-rework";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -39,6 +39,7 @@ export function buildDailyAnalysisContext(
 	targetDate: string,
 ) {
 	const serializeAnswer = (row: ContextAnswer) => ({
+		question_key: row.question_key,
 		question: row.wording,
 		answer: JSON.parse(row.value_json) as unknown,
 		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
@@ -355,12 +356,18 @@ export async function generateDailyAnalysis(
 			"No interpretes target_date como la fecha actual ni sustituyas el día objetivo por el día en que se ejecuta la generación. La referencia temporal es la fecha de la revisión guardada.",
 			"Construye todos los campos del análisis exclusivamente a partir de target_day. Las respuestas de previous_days son solo contexto para detectar continuidad o contraste; no las presentes como hechos ocurridos en target_date.",
 			"Si una experiencia, emoción, logro o dificultad aparece únicamente en previous_days, no la atribuyas al día objetivo ni la incluyas en best_moment, overview o reflection como si hubiera ocurrido hoy.",
+			"Asigna cada respuesta por su question_key: memory corresponde a best_moment, improvement a improvement y tomorrow a intention. Usa también detail cuando answer sea null.",
+			"Para best_moment, selecciona el momento concreto que la persona quiere recordar y exprésalo con naturalidad, explicando brevemente su valor sin añadir detalles.",
+			"Para overview, sintetiza el tono general del día sin enumerar respuestas ni repetir el titular. Para reflection, aporta una observación prudente que conecte datos del día sin inventar causas.",
+			"Para improvement, menciona únicamente una dificultad o cambio que la persona haya expresado; si no hay respuesta útil, deja el campo vacío y no inventes consejos.",
+			"Para intention, reformula la intención de mañana como una frase fluida y natural, conservando exactamente su alcance. No añadas tareas, prioridades ni plazos.",
+			"Redacta y sintetiza; no copies literalmente las respuestas salvo que una expresión concreta sea importante para conservar su sentido.",
 			"Si target_day no aporta evidencia para un campo, déjalo vacío en lugar de completarlo con información de días anteriores.",
 			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
 			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
 			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. Si un bloque no aporta valor o faltan datos, déjalo como cadena vacía.",
-			"headline: título evocador, específico y representativo del día; overview: mirada general. best_moment: lo mejor o momento significativo. reflection: reflexión basada en evidencias. improvement: oportunidad concreta y amable de mejora. intention: intención para mañana, solo si hay datos.",
+			"headline: título evocador y específico; overview: mirada general; best_moment: momento significativo; reflection: observación reflexiva; improvement: aspecto mejorable expresado por la persona; intention: intención para mañana reformulada con naturalidad.");
 		].join(" ");
 
 		const result = await ai.run(MODEL, {
