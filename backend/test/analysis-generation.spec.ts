@@ -152,7 +152,7 @@ describe("generateDailyAnalysis", () => {
       response: JSON.stringify({
         headline: "Un día tranquilo y productivo",
         overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
-        best_moment: "Terminar una práctica.",
+        best_moment: "",
         reflection: "El día combina calma y avance.",
         improvement: "",
         intention: "",
