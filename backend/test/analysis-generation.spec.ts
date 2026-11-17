@@ -147,7 +147,10 @@ describe("generateDailyAnalysis", () => {
     const systemMessage = request.messages.find((message) => message.role === "system");
     expect(systemMessage?.content).toContain("memory corresponde a best_moment");
     expect(systemMessage?.content).toContain("intention");
-    expect(systemMessage?.content).toContain("no copies literalmente");
+    expect(systemMessage?.content).toContain("no copies mecánicamente");
+    expect(systemMessage?.content).toContain("no como un sistema que evalúa respuestas");
+    expect(systemMessage?.content).toContain("Lee target_day como un relato conjunto");
+    expect(systemMessage?.content).toContain("no confundas prudencia con frialdad");
 
     const contextText = userMessage!.content.split("\n").slice(1).join("\n");
     const context = JSON.parse(contextText) as {
@@ -182,7 +185,7 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v4-rework");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v5-warm");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
