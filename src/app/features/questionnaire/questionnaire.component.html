@@ -204,6 +204,19 @@
           </article>
         </div>
       }
+      @if (historicalAnalysisId()) {
+        <div class="analysis-regenerate">
+          <button
+            class="primary-button"
+            type="button"
+            [disabled]="isRegeneratingAnalysis() || analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating'"
+            (click)="regenerateHistoricalAnalysis()"
+          >
+            {{ isRegeneratingAnalysis() ? 'Regenerando…' : 'Regenerar análisis' }}
+          </button>
+          <p>Se conservarán tus respuestas. Solo se sustituirá el texto del análisis.</p>
+        </div>
+      }
     </section>
   }
 </main>

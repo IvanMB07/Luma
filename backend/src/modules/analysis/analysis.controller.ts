@@ -7,6 +7,7 @@ import {
 	getReviewSummary,
 	getReviewHistory,
 	requestWeeklySummary,
+	requestAnalysisRegeneration,
 	type WorkersAiBinding,
 } from "./analysis.service";
 
@@ -104,7 +105,7 @@ export async function handleAnalysisRequest(
 
 		if (!result.existing) {
 			context.waitUntil(
-				generateDailyAnalysis(database, ai, session.user.id, result.analysisId, String(body.date)),
+				generateDailyAnalysis(database, ai, session.user.id, result.analysisId),
 			);
 		}
 		return json(
@@ -116,6 +117,23 @@ export async function handleAnalysisRequest(
 			result.existing ? 200 : 202,
 			session.responseHeaders,
 		);
+	}
+
+	const regenerateMatch = url.pathname.match(/^\/api\/analyses\/([a-f0-9-]{36})\/regenerate$/i);
+	if (regenerateMatch) {
+		if (request.method !== "POST") {
+			return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+		}
+		const analysisId = regenerateMatch[1];
+		const result = await requestAnalysisRegeneration(database, session.user.id, analysisId);
+		if (result === "not_found") {
+			return json({ error: "No se ha encontrado el análisis." }, 404, session.responseHeaders);
+		}
+		if (result === "conflict") {
+			return json({ error: "El análisis no se puede regenerar en este momento o ya existe una generación en curso." }, 409, session.responseHeaders);
+		}
+		context.waitUntil(generateDailyAnalysis(database, ai, session.user.id, analysisId));
+		return json({ analysisId, status: "pending" }, 202, session.responseHeaders);
 	}
 
 	const match = url.pathname.match(/^\/api\/analyses\/([a-f0-9-]{36})$/i);
