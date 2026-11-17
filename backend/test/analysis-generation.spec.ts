@@ -149,15 +149,15 @@ describe("generateDailyAnalysis", () => {
     const context = JSON.parse(contextText) as {
       target_date: string;
       target_review_id: string;
-      target_day: Array<{ question: string; answer: unknown }>;
+      target_day: Array<{ question_key: string; question: string; answer: unknown }>;
       previous_days: Array<{ date: string; answers: Array<{ answer: unknown; detail?: string }> }>;
     };
 
     expect(context.target_date).toBe("2026-11-17");
     expect(context.target_review_id).toBe("review-target");
     expect(context.target_day).toEqual([
-      { question: "Estado emocional", answer: "tranquilo" },
-      { question: "Aprendizaje", answer: "Terminé una práctica" },
+      { question_key: "main-emotion", question: "Estado emocional", answer: "tranquilo" },
+      { question_key: "learning", question: "Aprendizaje", answer: "Terminé una práctica" },
     ]);
     expect(context.previous_days).toEqual([
       {
@@ -172,11 +172,12 @@ describe("generateDailyAnalysis", () => {
       },
     ]);
     expect(JSON.stringify(context.target_day)).not.toContain("agotado");
+    expect(context.target_day.map(answer => answer.question_key)).toEqual(["main-emotion", "learning"]);
     expect(JSON.stringify(context)).not.toContain("No debe aparecer");
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v3");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v4-rework");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
