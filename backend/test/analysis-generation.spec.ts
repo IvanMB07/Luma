@@ -144,6 +144,10 @@ describe("generateDailyAnalysis", () => {
     };
     const userMessage = request.messages.find((message) => message.role === "user");
     expect(userMessage).toBeDefined();
+    const systemMessage = request.messages.find((message) => message.role === "system");
+    expect(systemMessage?.content).toContain("memory corresponde a best_moment");
+    expect(systemMessage?.content).toContain("intention");
+    expect(systemMessage?.content).toContain("no copies literalmente");
 
     const contextText = userMessage!.content.split("\n").slice(1).join("\n");
     const context = JSON.parse(contextText) as {
