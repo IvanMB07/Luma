@@ -31,14 +31,14 @@ describe("buildDailyAnalysisContext", () => {
 		expect(context.target_date).toBe("2026-11-17");
 		expect(context.target_review_id).toBe("review-target");
 		expect(context.target_day).toEqual([
-			{ question: "Estado emocional", answer: "tranquilo" },
+			{ question_key: "estado-emocional", question: "Estado emocional", answer: "tranquilo" },
 		]);
 		expect(context.previous_days).toEqual([
 			{
 				date: "2026-11-16",
 				answers: [
-					{ question: "Estado emocional", answer: "cansado" },
-					{ question: "Logro", answer: "Terminé una tarea" },
+					{ question_key: "estado-emocional", question: "Estado emocional", answer: "cansado" },
+					{ question_key: "logro", question: "Logro", answer: "Terminé una tarea" },
 				],
 			},
 		]);
@@ -62,7 +62,7 @@ describe("buildDailyAnalysisContext", () => {
 	it("preserves text details while omitting empty details", () => {
 		const context = buildDailyAnalysisContext(
 			[
-				row("target-review", "2026-11-17", "Aprendizaje", null, "  He aprendido a descansar.  "),
+				row("target-review", "2026-11-17", "Aprendizaje", null, "  He aprendido a descansar.  ", "memory"),
 				row("target-review", "2026-11-17", "Energía", 4, "   "),
 			],
 			"target-review",
@@ -70,8 +70,8 @@ describe("buildDailyAnalysisContext", () => {
 		);
 
 		expect(context.target_day).toEqual([
-			{ question: "Aprendizaje", answer: null, detail: "He aprendido a descansar." },
-			{ question: "Energía", answer: 4 },
+			{ question_key: "memory", question: "Aprendizaje", answer: null, detail: "He aprendido a descansar." },
+			{ question_key: "energía", question: "Energía", answer: 4 },
 		]);
 	});
 });
