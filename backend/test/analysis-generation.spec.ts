@@ -147,7 +147,7 @@ describe("generateDailyAnalysis", () => {
     const systemMessage = request.messages.find((message) => message.role === "system");
     expect(systemMessage?.content).toContain("memory orienta best_moment");
     expect(systemMessage?.content).toContain("intention");
-    expect(systemMessage?.content).toContain("no copies mecánicamente");
+    expect(systemMessage?.content).toContain("No copies mecánicamente");
     expect(systemMessage?.content).toContain("no como un sistema que evalúa respuestas");
     expect(systemMessage?.content).toContain("Lee target_day como un relato conjunto");
     expect(systemMessage?.content).toContain("no confundas prudencia con frialdad");
