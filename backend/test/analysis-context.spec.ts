@@ -11,7 +11,7 @@ describe("buildDailyAnalysisContext", () => {
 	) => ({
 		review_id,
 		review_date,
-		question_key: wording.toLowerCase().replace(/\\s+/g, "-"),
+		question_key: wording.toLowerCase().replace(/\s+/g, "-"),
 		wording,
 		value_json: JSON.stringify(value),
 		detail,
