@@ -1,0 +1,190 @@
+import { describe, expect, it, vi } from "vitest";
+import { generateDailyAnalysis, type WorkersAiBinding } from "../src/modules/analysis/analysis.service";
+
+type TestRow = {
+  review_id: string;
+  review_date: string;
+  question_key: string;
+  wording: string;
+  value_json: string;
+  detail: string | null;
+};
+
+class FakeStatement {
+  private values: unknown[] = [];
+
+  constructor(
+    private readonly sql: string,
+    private readonly state: {
+      contextRows: TestRow[];
+      insertedVersionBindings: unknown[] | null;
+      targetReview: { review_id: string; review_date: string } | null;
+    },
+  ) {}
+
+  bind(...values: unknown[]) {
+    this.values = values;
+    return this;
+  }
+
+  async first<T>() {
+    if (this.sql.includes("FROM analysis_generations")) {
+      return { id: "generation-1" } as T;
+    }
+    if (this.sql.includes("FROM daily_analyses") && this.sql.includes("INNER JOIN daily_reviews")) {
+      return this.state.targetReview as T | null;
+    }
+    return null;
+  }
+
+  async all<T>() {
+    if (this.sql.includes("FROM daily_reviews") && this.sql.includes("INNER JOIN answers")) {
+      return { results: this.state.contextRows as T[] };
+    }
+    return { results: [] as T[] };
+  }
+
+  async run() {
+    if (this.sql.includes("INSERT INTO analysis_versions")) {
+      this.state.insertedVersionBindings = this.values;
+    }
+    return { meta: { changes: 1 } };
+  }
+}
+
+function createDatabaseFixture() {
+  const state = {
+    contextRows: [
+      {
+        review_id: "review-yesterday",
+        review_date: "2026-11-16",
+        question_key: "main-emotion",
+        wording: "Estado emocional",
+        value_json: JSON.stringify("agotado"),
+        detail: "Ayer fue un día complicado",
+      },
+      {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "main-emotion",
+        wording: "Estado emocional",
+        value_json: JSON.stringify("tranquilo"),
+        detail: null,
+      },
+      {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "learning",
+        wording: "Aprendizaje",
+        value_json: JSON.stringify("Terminé una práctica"),
+        detail: null,
+      },
+      {
+        review_id: "other-review-same-date",
+        review_date: "2026-11-17",
+        question_key: "goals",
+        wording: "Objetivo",
+        value_json: JSON.stringify("No debe aparecer"),
+        detail: null,
+      },
+      {
+        review_id: "review-future",
+        review_date: "2026-11-18",
+        question_key: "important-event",
+        wording: "Evento",
+        value_json: JSON.stringify("Tampoco debe aparecer"),
+        detail: null,
+      },
+    ] satisfies TestRow[],
+    insertedVersionBindings: null as unknown[] | null,
+    targetReview: { review_id: "review-target", review_date: "2026-11-17" } as
+      | { review_id: string; review_date: string }
+      | null,
+  };
+
+  const database = {
+    prepare(sql: string) {
+      return new FakeStatement(sql, state);
+    },
+    async batch(statements: FakeStatement[]) {
+      for (const statement of statements) await statement.run();
+      return [];
+    },
+  };
+
+  return { database: database as unknown as D1Database, state };
+}
+
+describe("generateDailyAnalysis", () => {
+  it("sends only the associated review as target_day and keeps earlier reviews separate", async () => {
+    const { database, state } = createDatabaseFixture();
+    const aiRun = vi.fn().mockResolvedValue({
+      response: JSON.stringify({
+        headline: "Un día tranquilo y productivo",
+        overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
+        best_moment: "Terminar una práctica.",
+        reflection: "El día combina calma y avance.",
+        improvement: "",
+        intention: "",
+      }),
+    });
+    const ai: WorkersAiBinding = { run: aiRun };
+
+    await generateDailyAnalysis(database, ai, "user-1", "analysis-1");
+
+    expect(aiRun).toHaveBeenCalledOnce();
+    const request = aiRun.mock.calls[0][1] as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const userMessage = request.messages.find((message) => message.role === "user");
+    expect(userMessage).toBeDefined();
+
+    const contextText = userMessage!.content.split("\n").slice(1).join("\n");
+    const context = JSON.parse(contextText) as {
+      target_date: string;
+      target_review_id: string;
+      target_day: Array<{ question: string; answer: unknown }>;
+      previous_days: Array<{ date: string; answers: Array<{ answer: unknown; detail?: string }> }>;
+    };
+
+    expect(context.target_date).toBe("2026-11-17");
+    expect(context.target_review_id).toBe("review-target");
+    expect(context.target_day).toEqual([
+      { question: "Estado emocional", answer: "tranquilo" },
+      { question: "Aprendizaje", answer: "Terminé una práctica" },
+    ]);
+    expect(context.previous_days).toEqual([
+      {
+        date: "2026-11-16",
+        answers: [
+          {
+            question: "Estado emocional",
+            answer: "agotado",
+            detail: "Ayer fue un día complicado",
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(context.target_day)).not.toContain("agotado");
+    expect(JSON.stringify(context)).not.toContain("No debe aparecer");
+    expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
+
+    expect(state.insertedVersionBindings).not.toBeNull();
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v3");
+    expect(state.insertedVersionBindings).toContain(JSON.stringify([
+      "review-yesterday",
+      "review-target",
+    ]));
+  });
+
+  it("does not call the model when the analysis has no associated review", async () => {
+    const { database, state } = createDatabaseFixture();
+    state.targetReview = null;
+    const aiRun = vi.fn();
+    const ai: WorkersAiBinding = { run: aiRun };
+
+    await generateDailyAnalysis(database, ai, "user-1", "analysis-1");
+
+    expect(aiRun).not.toHaveBeenCalled();
+  });
+});
