@@ -199,7 +199,6 @@ export async function generateDailyAnalysis(
 	ai: WorkersAiBinding,
 	userId: string,
 	analysisId: string,
-	reviewDate: string,
 ): Promise<void> {
 	const generation = await database
 		.prepare("SELECT id FROM analysis_generations WHERE analysis_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
@@ -216,6 +215,21 @@ export async function generateDailyAnalysis(
 	]);
 
 	try {
+		// La fecha objetivo se obtiene de la relación persistida analysis -> review.
+		// No confiamos en una fecha enviada por el cliente para construir el contexto.
+		const targetReview = await database
+			.prepare(
+				`SELECT daily_reviews.id AS review_id, daily_reviews.review_date
+				 FROM daily_analyses
+				 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+				 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+				 LIMIT 1`,
+			)
+			.bind(analysisId, userId)
+			.first<{ review_id: string; review_date: string }>();
+		if (!targetReview) throw new Error("Analysis has no matching review");
+
+		const reviewDate = targetReview.review_date;
 		const fromDate = dateMinusDays(reviewDate, 6);
 		const rows = await database
 			.prepare(
@@ -236,7 +250,7 @@ export async function generateDailyAnalysis(
 
 		const contextRows = rows.results ?? [];
 		const contextReviewIds = [...new Set(contextRows.map((row) => row.review_id))];
-		const currentAnswers = contextRows.filter((row) => row.review_date === reviewDate);
+		const currentAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
 		const meaningfulAnswers = currentAnswers.filter((row) => {
 			const value = JSON.parse(row.value_json) as unknown;
 			return (value !== null && value !== "") || Boolean(row.detail?.trim());
@@ -253,12 +267,24 @@ export async function generateDailyAnalysis(
 			return;
 		}
 
-		const context = contextRows.map((row) => ({
-			date: row.review_date,
+		const serializeAnswer = (row: ContextAnswer) => ({
 			question: row.wording,
 			answer: JSON.parse(row.value_json),
-			detail: row.detail || undefined,
-		}));
+			...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
+		});
+		const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
+		for (const row of contextRows) {
+			if (row.review_id === targetReview.review_id) continue;
+			const dayAnswers = previousDays.get(row.review_date) ?? [];
+			dayAnswers.push(serializeAnswer(row));
+			previousDays.set(row.review_date, dayAnswers);
+		}
+		const context = {
+			target_date: reviewDate,
+			target_review_id: targetReview.review_id,
+			target_day: currentAnswers.map(serializeAnswer),
+			previous_days: [...previousDays.entries()].map(([date, answers]) => ({ date, answers })),
+		};
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
 		const systemPrompt = [
@@ -266,7 +292,10 @@ export async function generateDailyAnalysis(
 			"El campo headline es un título editorial que debe condensar la esencia concreta del día y despertar el deseo de leer la reflexión. Debe sonar humano, personal y evocador, como 'Un día de tranquilidad y logros' o 'Pequeños avances en un día intenso'.",
 			"Usa entre 3 y 9 palabras, con mayúsculas y minúsculas naturales. Prioriza emociones, experiencias, contrastes o logros que estén respaldados por las respuestas.",
 			"No uses títulos administrativos, descriptivos o genéricos como 'Reflexión sobre el día 15 de noviembre', 'Resumen del día' o enumeraciones de fechas. No incluyas fechas ni el número de días en el titular.",
-			"Analiza las respuestas del día y el contexto de los seis días anteriores si existe.",
+			"El objeto JSON separa target_day de previous_days. target_date identifica el único día que debes analizar.",
+			"Construye todos los campos del análisis exclusivamente a partir de target_day. Las respuestas de previous_days son solo contexto para detectar continuidad o contraste; no las presentes como hechos ocurridos en target_date.",
+			"Si una experiencia, emoción, logro o dificultad aparece únicamente en previous_days, no la atribuyas al día objetivo ni la incluyas en best_moment, overview o reflection como si hubiera ocurrido hoy.",
+			"Si target_day no aporta evidencia para un campo, déjalo vacío en lugar de completarlo con información de días anteriores.",
 			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
 			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
@@ -277,7 +306,7 @@ export async function generateDailyAnalysis(
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
-				{ role: "user", content: "Respuestas y contexto cronológico (JSON):\n" + contextJson },
+				{ role: "user", content: "Analiza exclusivamente el día objetivo indicado en este contexto estructurado. Los días anteriores son solo referencia histórica y no deben mezclarse con el día objetivo.\n" + contextJson },
 			],
 			temperature: 0.35,
 			max_tokens: 700,
