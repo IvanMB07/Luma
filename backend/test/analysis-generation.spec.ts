@@ -164,6 +164,7 @@ describe("generateDailyAnalysis", () => {
         date: "2026-11-16",
         answers: [
           {
+            question_key: "main-emotion",
             question: "Estado emocional",
             answer: "agotado",
             detail: "Ayer fue un día complicado",
