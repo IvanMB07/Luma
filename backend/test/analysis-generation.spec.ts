@@ -150,12 +150,12 @@ describe("generateDailyAnalysis", () => {
     const { database, state } = createDatabaseFixture();
     const aiRun = vi.fn().mockResolvedValue({
       response: JSON.stringify({
-        headline: "Un día tranquilo y productivo",
-        overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
-        best_moment: "",
-        reflection: "El día combina calma y avance.",
+        headline: "Un día de pequeños avances",
+        overview: "Entre las clases y las tareas, has encontrado un momento de calma y has podido avanzar en asuntos importantes.",
+        best_moment: "Conseguir que la reunión de mantenimiento saliera bien fue uno de los momentos más satisfactorios del día.",
+        reflection: "El día reúne aprendizaje práctico y responsabilidad. También has compartido tiempo con otras personas, algo que ha dado espacio a lo cotidiano más allá de las obligaciones.",
         improvement: "",
-        intention: "",
+        intention: "Mañana quieres seguir avanzando con ESIBuy y dedicar tiempo al resto de trabajos."
       }),
     });
     const ai: WorkersAiBinding = { run: aiRun };
@@ -214,7 +214,7 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v4");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v5");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
@@ -224,8 +224,10 @@ describe("generateDailyAnalysis", () => {
       improvement: string;
       intention: string;
     };
-    expect(storedContent.best_moment).toContain("El rato cuando intentamos cambiar la luz");
-    expect(storedContent.intention).toBe("Avanzar con ESIBuy y más trabajos.");
+    expect(storedContent.best_moment).toContain("reunión de mantenimiento");
+    expect(storedContent.best_moment).not.toContain("El rato cuando intentamos cambiar la luz");
+    expect(storedContent.intention).toBe("Mañana quieres seguir avanzando con ESIBuy y dedicar tiempo al resto de trabajos.");
+    expect(storedContent.intention).not.toBe("Avanzar con ESIBuy y más trabajos.");
     expect(storedContent.improvement).toBe("");
   });
 
