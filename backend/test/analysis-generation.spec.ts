@@ -166,6 +166,10 @@ describe("generateDailyAnalysis", () => {
     const request = aiRun.mock.calls[0][1] as {
       messages: Array<{ role: string; content: string }>;
     };
+    const systemMessage = request.messages.find((message) => message.role === "system");
+    expect(systemMessage?.content).toContain("No copies literalmente la respuesta");
+    expect(systemMessage?.content).toContain("improvement solo debe contener una oportunidad de mejora");
+    expect(systemMessage?.content).toContain("intention debe convertir la respuesta");
     const userMessage = request.messages.find((message) => message.role === "user");
     expect(userMessage).toBeDefined();
 
@@ -229,6 +233,26 @@ describe("generateDailyAnalysis", () => {
     expect(storedContent.intention).toBe("Mañana quieres seguir avanzando con ESIBuy y dedicar tiempo al resto de trabajos.");
     expect(storedContent.intention).not.toBe("Avanzar con ESIBuy y más trabajos.");
     expect(storedContent.improvement).toBe("");
+  });
+
+  it("does not save raw fallback text when the model omits a section backed by an answer", async () => {
+    const { database, state } = createDatabaseFixture();
+    const ai: WorkersAiBinding = {
+      run: vi.fn().mockResolvedValue({
+        response: JSON.stringify({
+          headline: "Un día de avances",
+          overview: "Has tenido un día tranquilo.",
+          best_moment: "Cambiar la luz juntos fue un momento significativo.",
+          reflection: "Has aprendido algo práctico durante el día.",
+          improvement: "",
+          intention: "",
+        }),
+      }),
+    };
+
+    await generateDailyAnalysis(database, ai, "user-1", "analysis-1");
+
+    expect(state.insertedVersionBindings).toBeNull();
   });
 
   it("does not call the model when the analysis has no associated review", async () => {
