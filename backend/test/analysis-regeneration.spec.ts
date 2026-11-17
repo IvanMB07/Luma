@@ -81,10 +81,32 @@ async function requestRegeneration(cookie: string, analysisId: string, method = 
     },
   } as unknown as ExecutionContext;
 
+  let signalAiStarted!: () => void;
+  const aiStarted = new Promise<void>((resolve) => {
+    signalAiStarted = resolve;
+  });
+  let releaseAi!: () => void;
+  const aiGate = new Promise<void>((resolve) => {
+    releaseAi = resolve;
+  });
+
   const testEnv = {
     ...env,
     AI: {
-      run: async () => new Promise<unknown>(() => {}),
+      run: async () => {
+        signalAiStarted();
+        await aiGate;
+        return {
+          response: JSON.stringify({
+            headline: "Un día tranquilo y productivo",
+            overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
+            best_moment: "Terminar una práctica.",
+            reflection: "El día combina calma y avance.",
+            improvement: "",
+            intention: "",
+          }),
+        };
+      },
     },
   } as unknown as Env;
 
@@ -97,7 +119,7 @@ async function requestRegeneration(cookie: string, analysisId: string, method = 
     context,
   );
 
-  return { response, scheduled };
+  return { response, scheduled, aiStarted, releaseAi };
 }
 
 describe("POST /api/analyses/:id/regenerate", () => {
@@ -120,6 +142,7 @@ describe("POST /api/analyses/:id/regenerate", () => {
       status: "pending",
     });
     expect(first.scheduled).toHaveLength(1);
+    await first.aiStarted;
 
     const duplicate = await requestRegeneration(owner.cookie, analysisId);
     expect(duplicate.response.status).toBe(409);
@@ -130,13 +153,25 @@ describe("POST /api/analyses/:id/regenerate", () => {
       .all<{ requested_by: string; status: string }>();
     expect(generations.results).toHaveLength(1);
     expect(generations.results[0].requested_by).toBe("user");
-    expect(["pending", "running"]).toContain(generations.results[0].status);
+    expect(generations.results[0].status).toBe("running");
 
-    const versions = await env.luma_db
-      .prepare("SELECT version, prompt_version FROM analysis_versions WHERE analysis_id = ?")
+    const originalVersions = await env.luma_db
+      .prepare("SELECT version, prompt_version FROM analysis_versions WHERE analysis_id = ? ORDER BY version")
       .bind(analysisId)
       .all<{ version: number; prompt_version: string }>();
-    expect(versions.results).toEqual([{ version: 1, prompt_version: "daily-reflection-v2" }]);
+    expect(originalVersions.results).toEqual([{ version: 1, prompt_version: "daily-reflection-v2" }]);
+
+    first.releaseAi();
+    await first.scheduled[0];
+
+    const versions = await env.luma_db
+      .prepare("SELECT version, prompt_version FROM analysis_versions WHERE analysis_id = ? ORDER BY version")
+      .bind(analysisId)
+      .all<{ version: number; prompt_version: string }>();
+    expect(versions.results).toEqual([
+      { version: 1, prompt_version: "daily-reflection-v2" },
+      { version: 2, prompt_version: "daily-reflection-v3" },
+    ]);
   });
 
   it("requires an authenticated session and accepts only POST", async () => {
