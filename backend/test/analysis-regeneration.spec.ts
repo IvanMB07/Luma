@@ -23,6 +23,9 @@ async function seedCompletedAnalysis(userId: string): Promise<string> {
   const analysisId = crypto.randomUUID();
   const now = new Date().toISOString();
 
+  const questionIds = [crypto.randomUUID(), crypto.randomUUID()];
+  const questionVersionIds = questionIds.map((id) => id + ":v1");
+
   await env.luma_db.batch([
     env.luma_db.prepare(
       "INSERT INTO daily_reviews (id, user_id, review_date, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, ?)",
@@ -30,6 +33,21 @@ async function seedCompletedAnalysis(userId: string): Promise<string> {
     env.luma_db.prepare(
       "INSERT INTO daily_analyses (id, user_id, review_id, status, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?)",
     ).bind(analysisId, userId, reviewId, now, now),
+    ...questionIds.map((questionId, index) =>
+      env.luma_db.prepare(
+        "INSERT INTO questions (id, user_id, question_key, question_type, section, is_base, is_active, position, created_at, updated_at) VALUES (?, NULL, ?, 'text', 'daily', 1, 1, ?, ?, ?)",
+      ).bind(questionId, "test-question-" + questionId, index, now, now),
+    ),
+    ...questionIds.map((questionId, index) =>
+      env.luma_db.prepare(
+        "INSERT INTO question_versions (id, question_id, version, wording, config_json, created_at) VALUES (?, ?, 1, ?, NULL, ?)",
+      ).bind(questionVersionIds[index], questionId, index === 0 ? "Estado emocional" : "Aprendizaje", now),
+    ),
+    ...questionIds.map((questionId, index) =>
+      env.luma_db.prepare(
+        "INSERT INTO answers (id, review_id, question_id, question_version_id, value_json, detail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)",
+      ).bind(crypto.randomUUID(), reviewId, questionId, questionVersionIds[index], JSON.stringify(index === 0 ? "tranquilo" : "Terminé una práctica"), now, now),
+    ),
     env.luma_db.prepare(
       "INSERT INTO analysis_versions (id, analysis_id, version, content, provider, model, prompt_version, context_review_ids_json, context_hash, generated_at) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?)",
     ).bind(
