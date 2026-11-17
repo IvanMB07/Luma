@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v2";
+const PROMPT_VERSION = "daily-reflection-v5-warm";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -31,6 +31,33 @@ interface ContextAnswer {
 	wording: string;
 	value_json: string;
 	detail: string | null;
+}
+
+export function buildDailyAnalysisContext(
+	rows: ContextAnswer[],
+	targetReviewId: string,
+	targetDate: string,
+) {
+	const serializeAnswer = (row: ContextAnswer) => ({
+		question_key: row.question_key,
+		question: row.wording,
+		answer: JSON.parse(row.value_json) as unknown,
+		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
+	});
+	const targetDay = rows.filter((row) => row.review_id === targetReviewId);
+	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
+	for (const row of rows) {
+		if (row.review_id === targetReviewId || row.review_date >= targetDate) continue;
+		const dayAnswers = previousDays.get(row.review_date) ?? [];
+		dayAnswers.push(serializeAnswer(row));
+		previousDays.set(row.review_date, dayAnswers);
+	}
+	return {
+		target_date: targetDate,
+		target_review_id: targetReviewId,
+		target_day: targetDay.map(serializeAnswer),
+		previous_days: [...previousDays.entries()].map(([date, answers]) => ({ date, answers })),
+	};
 }
 
 function isValidDate(value: unknown): value is string {
@@ -194,12 +221,60 @@ export async function createCompletedReview(
 	return { reviewId, analysisId, existing: false };
 }
 
+export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
+
+/**
+ * Queues a new generation only for a completed review owned by the caller.
+ * The conditional INSERT makes concurrent regeneration requests mutually exclusive.
+ */
+export async function requestAnalysisRegeneration(
+	database: D1Database,
+	userId: string,
+	analysisId: string,
+): Promise<AnalysisRegenerationRequestResult> {
+	const analysis = await database
+		.prepare(
+			`SELECT daily_analyses.status
+			 FROM daily_analyses
+			 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+			   AND daily_reviews.status = 'completed'
+			 LIMIT 1`,
+		)
+		.bind(analysisId, userId)
+		.first<{ status: string }>();
+
+	if (!analysis) return "not_found";
+	if (analysis.status !== "completed" && analysis.status !== "error") return "conflict";
+
+	const generationId = crypto.randomUUID();
+	const createdAt = new Date().toISOString();
+	const result = await database
+		.prepare(
+			`INSERT INTO analysis_generations (id, analysis_id, requested_by, status, created_at)
+			 SELECT ?, daily_analyses.id, 'user', 'pending', ?
+			 FROM daily_analyses
+			 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+			   AND daily_analyses.status IN ('completed', 'error')
+			   AND daily_reviews.status = 'completed'
+			   AND NOT EXISTS (
+			     SELECT 1 FROM analysis_generations
+			     WHERE analysis_generations.analysis_id = daily_analyses.id
+			       AND analysis_generations.status IN ('pending', 'running')
+			   )`,
+		)
+		.bind(generationId, createdAt, analysisId, userId)
+		.run();
+
+	return result.meta.changes === 1 ? "queued" : "conflict";
+}
+
 export async function generateDailyAnalysis(
 	database: D1Database,
 	ai: WorkersAiBinding,
 	userId: string,
 	analysisId: string,
-	reviewDate: string,
 ): Promise<void> {
 	const generation = await database
 		.prepare("SELECT id FROM analysis_generations WHERE analysis_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
@@ -216,6 +291,21 @@ export async function generateDailyAnalysis(
 	]);
 
 	try {
+		// La fecha objetivo se obtiene de la relación persistida analysis -> review.
+		// No confiamos en una fecha enviada por el cliente para construir el contexto.
+		const targetReview = await database
+			.prepare(
+				`SELECT daily_reviews.id AS review_id, daily_reviews.review_date
+				 FROM daily_analyses
+				 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+				 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+				 LIMIT 1`,
+			)
+			.bind(analysisId, userId)
+			.first<{ review_id: string; review_date: string }>();
+		if (!targetReview) throw new Error("Analysis has no matching review");
+
+		const reviewDate = targetReview.review_date;
 		const fromDate = dateMinusDays(reviewDate, 6);
 		const rows = await database
 			.prepare(
@@ -229,14 +319,15 @@ export async function generateDailyAnalysis(
 				 WHERE daily_reviews.user_id = ?
 				   AND daily_reviews.status = 'completed'
 				   AND daily_reviews.review_date BETWEEN ? AND ?
+				   AND (daily_reviews.id = ? OR daily_reviews.review_date < ?)
 				 ORDER BY daily_reviews.review_date ASC, questions.position ASC`,
 			)
-			.bind(userId, fromDate, reviewDate)
+			.bind(userId, fromDate, reviewDate, targetReview.review_id, reviewDate)
 			.all<ContextAnswer>();
 
 		const contextRows = rows.results ?? [];
 		const contextReviewIds = [...new Set(contextRows.map((row) => row.review_id))];
-		const currentAnswers = contextRows.filter((row) => row.review_date === reviewDate);
+		const currentAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
 		const meaningfulAnswers = currentAnswers.filter((row) => {
 			const value = JSON.parse(row.value_json) as unknown;
 			return (value !== null && value !== "") || Boolean(row.detail?.trim());
@@ -253,34 +344,37 @@ export async function generateDailyAnalysis(
 			return;
 		}
 
-		const context = contextRows.map((row) => ({
-			date: row.review_date,
-			question: row.wording,
-			answer: JSON.parse(row.value_json),
-			detail: row.detail || undefined,
-		}));
+		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
 		const systemPrompt = [
-			"Eres la voz reflexiva y editorial de Luma, un diario personal. Escribe en español natural de España, con cercanía, serenidad y honestidad.",
-			"El campo headline es un título editorial que debe condensar la esencia concreta del día y despertar el deseo de leer la reflexión. Debe sonar humano, personal y evocador, como 'Un día de tranquilidad y logros' o 'Pequeños avances en un día intenso'.",
-			"Usa entre 3 y 9 palabras, con mayúsculas y minúsculas naturales. Prioriza emociones, experiencias, contrastes o logros que estén respaldados por las respuestas.",
-			"No uses títulos administrativos, descriptivos o genéricos como 'Reflexión sobre el día 15 de noviembre', 'Resumen del día' o enumeraciones de fechas. No incluyas fechas ni el número de días en el titular.",
-			"Analiza las respuestas del día y el contexto de los seis días anteriores si existe.",
-			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
-			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
-			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
-			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. Si un bloque no aporta valor o faltan datos, déjalo como cadena vacía.",
-			"headline: título evocador, específico y representativo del día; overview: mirada general. best_moment: lo mejor o momento significativo. reflection: reflexión basada en evidencias. improvement: oportunidad concreta y amable de mejora. intention: intención para mañana, solo si hay datos.",
+			"Eres la voz reflexiva y editorial de Luma, un diario personal. Escribes como alguien que acompaña con sensibilidad y atención, no como un sistema que evalúa respuestas. Tu voz es cálida, cercana, íntima, serena y honesta; en español natural de España.",
+			"El objetivo no es resumir un formulario, sino ayudar a la persona a volver a mirar su día, reconocer lo que ha vivido y encontrar sentido en los pequeños momentos. El texto debe sentirse escrito para una persona concreta, a partir de sus palabras, no como una plantilla intercambiable.",
+			"Escribe con humanidad y sensibilidad emocional, sin sentimentalismo, dramatismo, frases grandilocuentes ni optimismo automático. Puedes transmitir afecto y reconocimiento con sencillez. Evita la voz clínica, distante, burocrática, de coach o de terapeuta.",
+			"El campo headline es un título editorial de 3 a 9 palabras que condense la esencia emocional y concreta del día. Debe ser evocador, humano y personal; puede recoger un contraste, una emoción o un pequeño avance. No uses títulos administrativos, fechas ni fórmulas genéricas.",
+			"El objeto JSON separa target_day de previous_days. target_date es la fecha persistida de la revisión que se analiza; respétala y no la confundas con la fecha de generación.",
+			"Construye los hechos y el contenido del análisis exclusivamente a partir de target_day. previous_days sirve únicamente para comprender contexto temporal, continuidad o contraste cuando ayude a interpretar con prudencia; nunca atribuyas al día objetivo experiencias que solo aparecen en días anteriores.",
+			"Lee target_day como un relato conjunto. Puedes relacionar respuestas de distintas preguntas cuando la conexión esté claramente respaldada por lo que la persona ha contado. No te limites a buscar una respuesta aislada para cada apartado: una emoción, un logro, una experiencia y su valoración pueden iluminarse entre sí.",
+			"Asigna las respuestas por question_key: memory orienta best_moment, improvement orienta improvement y tomorrow orienta intention. Usa detail cuando answer sea null. Estas claves orientan la lectura, pero no impiden aprovechar otras respuestas relevantes del mismo día.",
+			"Para overview, ofrece una mirada global del día que recoja su tono, sus contrastes y aquello que parece haber tenido importancia. No enumeres respuestas ni repitas el titular.",
+			"Para best_moment, recupera aquello que la persona quiso recordar o el logro/momento significativo mejor respaldado por el conjunto de respuestas. Dale valor humano: explica brevemente por qué merece quedarse con la persona, sin inventar detalles ni convertir cualquier actividad en un gran acontecimiento.",
+			"Para reflection, escribe la parte más personal y valiosa: una observación que ayude a la persona a mirar lo vivido desde otra perspectiva. Puedes señalar contrastes, esfuerzos, pequeños avances o necesidades que se desprendan de sus respuestas. Formula interpretaciones con prudencia, sin presentar suposiciones como certezas.",
+			"Para improvement, menciona una dificultad, preocupación o cambio que la persona haya expresado y trátalo con comprensión, sin reproches ni consejos automáticos. Si no existe una dificultad expresada o una oportunidad clara respaldada por sus respuestas, deja el campo vacío.",
+			"Para intention, reformula lo que la persona quiere hacer mañana con naturalidad y cercanía. Conserva su intención y su alcance: no añadas tareas, prioridades, plazos ni exigencias.",
+			"No copies mecánicamente las respuestas ni las conviertas en una lista. Sintetiza con tus propias palabras, conservando expresiones personales cuando aporten emoción o significado.",
+			"No inventes acontecimientos, emociones, motivos, relaciones, causas ni progresos. No diagnostiques ni hagas afirmaciones clínicas. Puedes interpretar, pero distingue con claridad lo que la persona ha contado de lo que solo podría ser una lectura posible.",
+			"No fuerces que todos los apartados tengan contenido. Es mejor dejar vacío un campo que rellenarlo con generalidades; pero no confundas prudencia con frialdad: cuando las respuestas ofrecen señales suficientes, desarrolla una reflexión cálida y concreta en lugar de refugiarte en frases neutras.",
+			"Evita expresiones impersonales como 'el día ha sido productivo' si puedes expresar de forma más cercana qué ha significado para la persona. Evita también elogios vacíos, moralejas, consejos genéricos y fórmulas repetidas.",
+			"Redacta aproximadamente 150-210 palabras entre todos los campos, con espacio para desarrollar las ideas importantes sin repetirlas. Si hay poca información, sé más breve sin perder calidez.",
+			"headline: título evocador; overview: mirada global y emocional; best_moment: momento que merece recordarse; reflection: interpretación personal, cálida y prudente; improvement: dificultad u oportunidad expresada; intention: intención para mañana.",
 		].join(" ");
-
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
-				{ role: "user", content: "Respuestas y contexto cronológico (JSON):\n" + contextJson },
+				{ role: "user", content: "Analiza exclusivamente el día objetivo indicado en este contexto estructurado. Los días anteriores son solo referencia histórica y no deben mezclarse con el día objetivo.\n" + contextJson },
 			],
-			temperature: 0.35,
-			max_tokens: 700,
+			temperature: 0.55,
+			max_tokens: 850,
 			response_format: {
 				type: "json_schema",
 				json_schema: {

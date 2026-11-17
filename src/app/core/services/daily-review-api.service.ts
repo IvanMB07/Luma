@@ -107,4 +107,14 @@ export class DailyReviewApiService {
       this.http.get<AnalysisResponse>(`/api/analyses/${analysisId}`, { withCredentials: true })
     );
   }
+
+  regenerateAnalysis(analysisId: string): Promise<{ analysisId: string; status: 'pending' }> {
+    return firstValueFrom(
+      this.http.post<{ analysisId: string; status: 'pending' }>(
+        `/api/analyses/${analysisId}/regenerate`,
+        {},
+        { withCredentials: true }
+      )
+    );
+  }
 }

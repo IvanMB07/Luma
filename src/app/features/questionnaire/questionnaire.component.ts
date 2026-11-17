@@ -64,6 +64,9 @@ export class QuestionnaireComponent {
   readonly analysisContent = signal<AnalysisContent | null>(null);
   readonly analysisMessage = signal('');
   readonly existingReviewNotice = signal(false);
+  readonly historicalAnalysisId = signal<string | null>(null);
+  readonly isRegeneratingAnalysis = signal(false);
+  private activeReviewDate: string | null = null;
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     this.restoreCustomEmotions();
@@ -73,6 +76,7 @@ export class QuestionnaireComponent {
   }
 
   private async openHistoricalAnalysis(analysisId: string): Promise<void> {
+    this.historicalAnalysisId.set(analysisId);
     this.screen.set('analysis');
     this.analysisStatus.set('saving');
     this.analysisMessage.set('Cargando la reflexión que guardaste aquel día…');
@@ -85,6 +89,29 @@ export class QuestionnaireComponent {
     } catch {
       this.analysisStatus.set('error');
       this.analysisMessage.set('No hemos podido cargar esa reflexión. Comprueba tu conexión e inténtalo de nuevo.');
+    }
+  }
+
+  async regenerateHistoricalAnalysis(): Promise<void> {
+    const analysisId = this.historicalAnalysisId();
+    if (!analysisId || this.isRegeneratingAnalysis()) return;
+
+    this.isRegeneratingAnalysis.set(true);
+    this.analysisStatus.set('pending');
+    this.analysisContent.set(null);
+    this.analysisMessage.set('Estamos preparando una nueva reflexión a partir de las respuestas que guardaste.');
+    try {
+      await this.reviewApi.regenerateAnalysis(analysisId);
+      await this.waitForAnalysis(analysisId);
+    } catch (error) {
+      this.analysisStatus.set('error');
+      this.analysisMessage.set(
+        error instanceof Error
+          ? 'No se ha podido iniciar la regeneración. Inténtalo de nuevo dentro de un momento.'
+          : 'No se ha podido iniciar la regeneración. Comprueba tu conexión e inténtalo de nuevo.'
+      );
+    } finally {
+      this.isRegeneratingAnalysis.set(false);
     }
   }
 
@@ -110,7 +137,9 @@ export class QuestionnaireComponent {
     this.existingReviewNotice.set(false);
 
     try {
-      const existing = await this.reviewApi.getTodayReview(this.getTodayKey());
+      // Keep the review date stable for the whole questionnaire, even if it crosses 06:00.
+      this.activeReviewDate = this.getTodayKey();
+      const existing = await this.reviewApi.getTodayReview(this.activeReviewDate);
       if (existing) {
         this.analysisStatus.set('pending');
         this.analysisContent.set(null);
@@ -263,6 +292,7 @@ export class QuestionnaireComponent {
     this.analysisMessage.set('');
     this.transitionTimer = setTimeout(async () => {
       const completedAt = new Date().toISOString();
+      const reviewDate = this.activeReviewDate ?? this.getTodayKey();
       const questions = this.questions();
       const answers: DailyAnswer[] = questions.map(question => {
         const draft = this.answers()[question.id];
@@ -275,8 +305,8 @@ export class QuestionnaireComponent {
         };
       });
       const review = {
-        id: this.getTodayKey(),
-        date: this.getTodayKey(),
+        id: reviewDate,
+        date: reviewDate,
         status: 'completed',
         answers,
         createdAt: completedAt,
@@ -292,7 +322,7 @@ export class QuestionnaireComponent {
 
       try {
         const saved = await this.reviewApi.completeReview(
-          this.getTodayKey(),
+          reviewDate,
           answers.map((answer, index) => ({
             ...answer,
             questionType: questions[index].type,
@@ -339,6 +369,7 @@ export class QuestionnaireComponent {
     this.includeComplementary.set(false);
     this.editingFromReview.set(false);
     this.existingReviewNotice.set(false);
+    this.activeReviewDate = null;
     this.analysisStatus.set('idle');
     this.analysisContent.set(null);
     this.analysisMessage.set('');
@@ -368,7 +399,7 @@ export class QuestionnaireComponent {
   private saveDraft(): void {
     try {
       localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
-        date: this.getTodayKey(),
+        date: this.activeReviewDate ?? this.getTodayKey(),
         currentIndex: this.currentIndex(),
         includeComplementary: this.includeComplementary(),
         answers: this.answers()
@@ -410,6 +441,7 @@ export class QuestionnaireComponent {
         answers: Record<string, AnswerDraft>;
       };
       if (draft.date !== this.getTodayKey()) return;
+      this.activeReviewDate = draft.date;
       this.includeComplementary.set(draft.includeComplementary);
       this.answers.set(draft.answers ?? {});
       this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.questions().length - 1));
