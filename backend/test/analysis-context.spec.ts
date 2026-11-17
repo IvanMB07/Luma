@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { buildDailyAnalysisContext } from "../src/modules/analysis/analysis.service";
+
+describe("buildDailyAnalysisContext", () => {
+	const row = (
+		review_id: string,
+		review_date: string,
+		wording: string,
+		value: unknown,
+		detail: string | null = null,
+	) => ({
+		review_id,
+		review_date,
+		question_key: wording.toLowerCase().replace(/\\s+/g, "-"),
+		wording,
+		value_json: JSON.stringify(value),
+		detail,
+	});
+
+	it("separates the target review from historical reviews", () => {
+		const context = buildDailyAnalysisContext(
+			[
+				row("review-yesterday", "2026-11-16", "Estado emocional", "cansado"),
+				row("review-target", "2026-11-17", "Estado emocional", "tranquilo"),
+				row("review-yesterday", "2026-11-16", "Logro", "Terminé una tarea"),
+			],
+			"review-target",
+			"2026-11-17",
+		);
+
+		expect(context.target_date).toBe("2026-11-17");
+		expect(context.target_review_id).toBe("review-target");
+		expect(context.target_day).toEqual([
+			{ question: "Estado emocional", answer: "tranquilo" },
+		]);
+		expect(context.previous_days).toEqual([
+			{
+				date: "2026-11-16",
+				answers: [
+					{ question: "Estado emocional", answer: "cansado" },
+					{ question: "Logro", answer: "Terminé una tarea" },
+				],
+			},
+		]);
+	});
+
+	it("uses the persisted review ID rather than the date to identify the target", () => {
+		const context = buildDailyAnalysisContext(
+			[
+				row("target-review", "2026-11-17", "Respuesta principal", "objetivo"),
+				row("other-review", "2026-11-17", "Respuesta ajena", "histórica"),
+			],
+			"target-review",
+			"2026-11-17",
+		);
+
+		expect(context.target_day.map((answer) => answer.answer)).toEqual(["objetivo"]);
+		expect(context.previous_days).toEqual([
+			{
+				date: "2026-11-17",
+				answers: [{ question: "Respuesta ajena", answer: "histórica" }],
+			},
+		]);
+	});
+
+	it("preserves text details while omitting empty details", () => {
+		const context = buildDailyAnalysisContext(
+			[
+				row("target-review", "2026-11-17", "Aprendizaje", null, "  He aprendido a descansar.  "),
+				row("target-review", "2026-11-17", "Energía", 4, "   "),
+			],
+			"target-review",
+			"2026-11-17",
+		);
+
+		expect(context.target_day).toEqual([
+			{ question: "Aprendizaje", answer: null, detail: "He aprendido a descansar." },
+			{ question: "Energía", answer: 4 },
+		]);
+	});
+});
