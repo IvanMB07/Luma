@@ -48,19 +48,15 @@ describe("buildDailyAnalysisContext", () => {
 		const context = buildDailyAnalysisContext(
 			[
 				row("target-review", "2026-11-17", "Respuesta principal", "objetivo"),
-				row("other-review", "2026-11-17", "Respuesta ajena", "histórica"),
+				row("other-review", "2026-11-17", "Respuesta del mismo día", "no debe entrar"),
+				row("future-review", "2026-11-18", "Respuesta futura", "tampoco debe entrar"),
 			],
 			"target-review",
 			"2026-11-17",
 		);
 
 		expect(context.target_day.map((answer) => answer.answer)).toEqual(["objetivo"]);
-		expect(context.previous_days).toEqual([
-			{
-				date: "2026-11-17",
-				answers: [{ question: "Respuesta ajena", answer: "histórica" }],
-			},
-		]);
+		expect(context.previous_days).toEqual([]);
 	});
 
 	it("preserves text details while omitting empty details", () => {
