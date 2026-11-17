@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v3";
+const PROMPT_VERSION = "daily-reflection-v4";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -39,6 +39,7 @@ export function buildDailyAnalysisContext(
 	targetDate: string,
 ) {
 	const serializeAnswer = (row: ContextAnswer) => ({
+		question_key: row.question_key,
 		question: row.wording,
 		answer: JSON.parse(row.value_json) as unknown,
 		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
@@ -121,6 +122,29 @@ function parseModelResponse(result: unknown): AnalysisContent {
 		improvement: (value.improvement as string).trim(),
 		intention: (value.intention as string).trim(),
 	};
+}
+
+function fillAnswerBackedSections(
+	analysis: AnalysisContent,
+	targetDay: Array<{ question_key: string; answer: unknown; detail?: string }>,
+): AnalysisContent {
+	const mappings = [
+		["memory", "best_moment"],
+		["improvement", "improvement"],
+		["tomorrow", "intention"],
+	] as const;
+	const completed = { ...analysis };
+
+	for (const [questionKey, field] of mappings) {
+		if (completed[field].trim()) continue;
+		const answer = targetDay.find((item) => item.question_key === questionKey);
+		if (!answer) continue;
+		const evidence = answer.detail?.trim() ||
+			(typeof answer.answer === "string" || typeof answer.answer === "number" ? String(answer.answer).trim() : "");
+		if (evidence) completed[field] = evidence;
+	}
+
+	return completed;
 }
 
 export async function createCompletedReview(
@@ -355,7 +379,9 @@ export async function generateDailyAnalysis(
 			"No interpretes target_date como la fecha actual ni sustituyas el día objetivo por el día en que se ejecuta la generación. La referencia temporal es la fecha de la revisión guardada.",
 			"Construye todos los campos del análisis exclusivamente a partir de target_day. Las respuestas de previous_days son solo contexto para detectar continuidad o contraste; no las presentes como hechos ocurridos en target_date.",
 			"Si una experiencia, emoción, logro o dificultad aparece únicamente en previous_days, no la atribuyas al día objetivo ni la incluyas en best_moment, overview o reflection como si hubiera ocurrido hoy.",
-			"Si target_day no aporta evidencia para un campo, déjalo vacío en lugar de completarlo con información de días anteriores.",
+			"Asigna las respuestas por su question_key: memory alimenta best_moment; improvement alimenta improvement; tomorrow alimenta intention. Usa también detail cuando answer sea null.",
+			"Si target_day contiene una respuesta no vacía para una de esas claves, debes reflejarla en su campo correspondiente; no lo dejes vacío por considerar que el dato es poco elaborado. Puedes redactarla con naturalidad sin añadir hechos.",
+			"Deja vacío un campo solo cuando no exista una respuesta útil para ese apartado. No completes campos con información de previous_days.",
 			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
 			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
@@ -387,7 +413,7 @@ export async function generateDailyAnalysis(
 			},
 		});
 
-		const analysis = parseModelResponse(result);
+		const analysis = fillAnswerBackedSections(parseModelResponse(result), context.target_day);
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
 		await database.batch([

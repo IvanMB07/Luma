@@ -86,6 +86,30 @@ function createDatabaseFixture() {
         detail: null,
       },
       {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "memory",
+        wording: "¿Qué momento te gustaría recordar?",
+        value_json: JSON.stringify(null),
+        detail: "El rato cuando intentamos cambiar la luz, lo conseguimos pero también estaba fundida.",
+      },
+      {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "tomorrow",
+        wording: "¿Qué te gustaría hacer mañana?",
+        value_json: JSON.stringify(null),
+        detail: "Avanzar con ESIBuy y más trabajos.",
+      },
+      {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "improvement",
+        wording: "¿Qué podrías haber hecho mejor?",
+        value_json: JSON.stringify(null),
+        detail: null,
+      },
+      {
         review_id: "other-review-same-date",
         review_date: "2026-11-17",
         question_key: "goals",
@@ -149,21 +173,35 @@ describe("generateDailyAnalysis", () => {
     const context = JSON.parse(contextText) as {
       target_date: string;
       target_review_id: string;
-      target_day: Array<{ question: string; answer: unknown }>;
+      target_day: Array<{ question_key: string; question: string; answer: unknown; detail?: string }>;
       previous_days: Array<{ date: string; answers: Array<{ answer: unknown; detail?: string }> }>;
     };
 
     expect(context.target_date).toBe("2026-11-17");
     expect(context.target_review_id).toBe("review-target");
     expect(context.target_day).toEqual([
-      { question: "Estado emocional", answer: "tranquilo" },
-      { question: "Aprendizaje", answer: "Terminé una práctica" },
+      { question_key: "main-emotion", question: "Estado emocional", answer: "tranquilo" },
+      { question_key: "learning", question: "Aprendizaje", answer: "Terminé una práctica" },
+      {
+        question_key: "memory",
+        question: "¿Qué momento te gustaría recordar?",
+        answer: null,
+        detail: "El rato cuando intentamos cambiar la luz, lo conseguimos pero también estaba fundida.",
+      },
+      {
+        question_key: "tomorrow",
+        question: "¿Qué te gustaría hacer mañana?",
+        answer: null,
+        detail: "Avanzar con ESIBuy y más trabajos.",
+      },
+      { question_key: "improvement", question: "¿Qué podrías haber hecho mejor?", answer: null },
     ]);
     expect(context.previous_days).toEqual([
       {
         date: "2026-11-16",
         answers: [
           {
+            question_key: "main-emotion",
             question: "Estado emocional",
             answer: "agotado",
             detail: "Ayer fue un día complicado",
@@ -176,11 +214,19 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v3");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v4");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
     ]));
+    const storedContent = JSON.parse(state.insertedVersionBindings![3] as string) as {
+      best_moment: string;
+      improvement: string;
+      intention: string;
+    };
+    expect(storedContent.best_moment).toContain("El rato cuando intentamos cambiar la luz");
+    expect(storedContent.intention).toBe("Avanzar con ESIBuy y más trabajos.");
+    expect(storedContent.improvement).toBe("");
   });
 
   it("does not call the model when the analysis has no associated review", async () => {
