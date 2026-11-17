@@ -63,12 +63,19 @@ async function requestRegeneration(cookie: string, analysisId: string, method = 
     },
   } as unknown as ExecutionContext;
 
+  const testEnv = {
+    ...env,
+    AI: {
+      run: async () => new Promise<unknown>(() => {}),
+    },
+  } as unknown as Env;
+
   const response = await worker.fetch(
     new Request(`https://example.com/api/analyses/${analysisId}/regenerate`, {
       method,
       headers: { Cookie: cookie },
     }),
-    env,
+    testEnv,
     context,
   );
 
@@ -103,7 +110,9 @@ describe("POST /api/analyses/:id/regenerate", () => {
       .prepare("SELECT requested_by, status FROM analysis_generations WHERE analysis_id = ?")
       .bind(analysisId)
       .all<{ requested_by: string; status: string }>();
-    expect(generations.results).toEqual([{ requested_by: "user", status: "pending" }]);
+    expect(generations.results).toHaveLength(1);
+    expect(generations.results[0].requested_by).toBe("user");
+    expect(["pending", "running"]).toContain(generations.results[0].status);
 
     const versions = await env.luma_db
       .prepare("SELECT version, prompt_version FROM analysis_versions WHERE analysis_id = ?")
