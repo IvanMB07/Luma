@@ -170,7 +170,7 @@ describe("POST /api/analyses/:id/regenerate", () => {
       .all<{ version: number; prompt_version: string }>();
     expect(versions.results).toEqual([
       { version: 1, prompt_version: "daily-reflection-v2" },
-      { version: 2, prompt_version: "daily-reflection-v4" },
+      { version: 2, prompt_version: "daily-reflection-v5" },
     ]);
   });
 
