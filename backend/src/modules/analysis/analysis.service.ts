@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v4";
+const PROMPT_VERSION = "daily-reflection-v5";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -124,7 +124,7 @@ function parseModelResponse(result: unknown): AnalysisContent {
 	};
 }
 
-function fillAnswerBackedSections(
+function assertAnswerBackedSections(
 	analysis: AnalysisContent,
 	targetDay: Array<{ question_key: string; answer: unknown; detail?: string }>,
 ): AnalysisContent {
@@ -133,18 +133,19 @@ function fillAnswerBackedSections(
 		["improvement", "improvement"],
 		["tomorrow", "intention"],
 	] as const;
-	const completed = { ...analysis };
 
 	for (const [questionKey, field] of mappings) {
-		if (completed[field].trim()) continue;
 		const answer = targetDay.find((item) => item.question_key === questionKey);
 		if (!answer) continue;
-		const evidence = answer.detail?.trim() ||
-			(typeof answer.answer === "string" || typeof answer.answer === "number" ? String(answer.answer).trim() : "");
-		if (evidence) completed[field] = evidence;
+		const hasEvidence = Boolean(answer.detail?.trim()) ||
+			(answer.answer !== null && answer.answer !== undefined &&
+				!(typeof answer.answer === "string" && !answer.answer.trim()));
+		if (hasEvidence && !analysis[field].trim()) {
+			throw new Error("Missing answer-backed analysis field: " + field);
+		}
 	}
 
-	return completed;
+	return analysis;
 }
 
 export async function createCompletedReview(
@@ -380,13 +381,18 @@ export async function generateDailyAnalysis(
 			"Construye todos los campos del análisis exclusivamente a partir de target_day. Las respuestas de previous_days son solo contexto para detectar continuidad o contraste; no las presentes como hechos ocurridos en target_date.",
 			"Si una experiencia, emoción, logro o dificultad aparece únicamente en previous_days, no la atribuyas al día objetivo ni la incluyas en best_moment, overview o reflection como si hubiera ocurrido hoy.",
 			"Asigna las respuestas por su question_key: memory alimenta best_moment; improvement alimenta improvement; tomorrow alimenta intention. Usa también detail cuando answer sea null.",
-			"Si target_day contiene una respuesta no vacía para una de esas claves, debes reflejarla en su campo correspondiente; no lo dejes vacío por considerar que el dato es poco elaborado. Puedes redactarla con naturalidad sin añadir hechos.",
-			"Deja vacío un campo solo cuando no exista una respuesta útil para ese apartado. No completes campos con información de previous_days.",
+			"Cuando exista información en memory, improvement o tomorrow, redacta el campo correspondiente con tus propias palabras. No copies literalmente la respuesta, no la pegues como una nota y no te limites a cambiar mayúsculas o añadir un punto.",
+			"best_moment debe contar el momento concreto de forma natural y explicar brevemente qué lo hizo significativo, sin añadir detalles que no estén en las respuestas.",
+			"overview debe ofrecer una síntesis breve del tono del día, sin enumerar respuestas ni repetir el titular. reflection debe aportar una observación o conexión prudente entre experiencias del propio día, no volver a resumir overview.",
+			"improvement solo debe contener una oportunidad de mejora cuando la respuesta correspondiente aporte una dificultad, deseo de cambio o aspecto concreto que la persona quiera trabajar. Si la respuesta está vacía o no aporta esa información, devuelve una cadena vacía; no inventes consejos ni deduzcas defectos de una puntuación.",
+			"intention debe convertir la respuesta de tomorrow en una frase fluida y natural en español de España, conservando exactamente su alcance. Puedes formularla como una intención para mañana, pero no añadas prioridades, plazos ni tareas que la persona no haya mencionado.",
+			"Si falta información para un apartado, déjalo vacío. No uses previous_days para rellenarlo ni copies una respuesta en bruto como sustituto de la redacción.",
 			"No diagnostiques, no hagas afirmaciones clínicas, no inventes hechos ni atribuyas causas que las respuestas no demuestran.",
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
-			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
-			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. Si un bloque no aporta valor o faltan datos, déjalo como cadena vacía.",
-			"headline: título evocador, específico y representativo del día; overview: mirada general. best_moment: lo mejor o momento significativo. reflection: reflexión basada en evidencias. improvement: oportunidad concreta y amable de mejora. intention: intención para mañana, solo si hay datos.",
+			"Escribe con sensibilidad y precisión, como una reflexión personal breve: evita lenguaje de informe ('el día ha sido valorado'), fórmulas mecánicas ('el momento destacado fue'), elogios vacíos, moralizar y repetir literalmente las respuestas.",
+			"Usa español natural de España, revisa la concordancia y empieza las frases con mayúscula. Mantén una voz cercana, serena y adulta, sin cursilería.",
+			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. No alargues un bloque para alcanzar la extensión si los datos no lo permiten.",
+			"headline: título evocador y específico; overview: síntesis del día; best_moment: momento significativo redactado; reflection: interpretación prudente; improvement: oportunidad respaldada por la respuesta; intention: intención de mañana expresada naturalmente.",
 		].join(" ");
 
 		const result = await ai.run(MODEL, {
@@ -413,7 +419,7 @@ export async function generateDailyAnalysis(
 			},
 		});
 
-		const analysis = fillAnswerBackedSections(parseModelResponse(result), context.target_day);
+		const analysis = assertAnswerBackedSections(parseModelResponse(result), context.target_day);
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
 		await database.batch([
