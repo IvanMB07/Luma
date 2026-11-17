@@ -104,7 +104,7 @@ export async function handleAnalysisRequest(
 
 		if (!result.existing) {
 			context.waitUntil(
-				generateDailyAnalysis(database, ai, session.user.id, result.analysisId, String(body.date)),
+				generateDailyAnalysis(database, ai, session.user.id, result.analysisId),
 			);
 		}
 		return json(
