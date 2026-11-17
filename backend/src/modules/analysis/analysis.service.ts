@@ -46,7 +46,7 @@ export function buildDailyAnalysisContext(
 	const targetDay = rows.filter((row) => row.review_id === targetReviewId);
 	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
 	for (const row of rows) {
-		if (row.review_id === targetReviewId) continue;
+		if (row.review_id === targetReviewId || row.review_date >= targetDate) continue;
 		const dayAnswers = previousDays.get(row.review_date) ?? [];
 		dayAnswers.push(serializeAnswer(row));
 		previousDays.set(row.review_date, dayAnswers);
@@ -301,7 +301,8 @@ export async function generateDailyAnalysis(
 			"El campo headline es un título editorial que debe condensar la esencia concreta del día y despertar el deseo de leer la reflexión. Debe sonar humano, personal y evocador, como 'Un día de tranquilidad y logros' o 'Pequeños avances en un día intenso'.",
 			"Usa entre 3 y 9 palabras, con mayúsculas y minúsculas naturales. Prioriza emociones, experiencias, contrastes o logros que estén respaldados por las respuestas.",
 			"No uses títulos administrativos, descriptivos o genéricos como 'Reflexión sobre el día 15 de noviembre', 'Resumen del día' o enumeraciones de fechas. No incluyas fechas ni el número de días en el titular.",
-			"El objeto JSON separa target_day de previous_days. target_date identifica el único día que debes analizar.",
+			"El objeto JSON separa target_day de previous_days. target_date identifica el único día que debes analizar; respeta esa fecha literalmente.",
+			"No interpretes target_date como la fecha actual ni sustituyas el día objetivo por el día en que se ejecuta la generación. La referencia temporal es la fecha de la revisión guardada.",
 			"Construye todos los campos del análisis exclusivamente a partir de target_day. Las respuestas de previous_days son solo contexto para detectar continuidad o contraste; no las presentes como hechos ocurridos en target_date.",
 			"Si una experiencia, emoción, logro o dificultad aparece únicamente en previous_days, no la atribuyas al día objetivo ni la incluyas en best_moment, overview o reflection como si hubiera ocurrido hoy.",
 			"Si target_day no aporta evidencia para un campo, déjalo vacío en lugar de completarlo con información de días anteriores.",
