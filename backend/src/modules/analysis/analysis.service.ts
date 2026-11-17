@@ -220,6 +220,55 @@ export async function createCompletedReview(
 	return { reviewId, analysisId, existing: false };
 }
 
+export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
+
+/**
+ * Queues a new generation only for a completed review owned by the caller.
+ * The conditional INSERT makes concurrent regeneration requests mutually exclusive.
+ */
+export async function requestAnalysisRegeneration(
+	database: D1Database,
+	userId: string,
+	analysisId: string,
+): Promise<AnalysisRegenerationRequestResult> {
+	const analysis = await database
+		.prepare(
+			`SELECT daily_analyses.status
+			 FROM daily_analyses
+			 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+			   AND daily_reviews.status = 'completed'
+			 LIMIT 1`,
+		)
+		.bind(analysisId, userId)
+		.first<{ status: string }>();
+
+	if (!analysis) return "not_found";
+	if (analysis.status !== "completed" && analysis.status !== "error") return "conflict";
+
+	const generationId = crypto.randomUUID();
+	const createdAt = new Date().toISOString();
+	const result = await database
+		.prepare(
+			`INSERT INTO analysis_generations (id, analysis_id, requested_by, status, created_at)
+			 SELECT ?, daily_analyses.id, 'user', 'pending', ?
+			 FROM daily_analyses
+			 INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			 WHERE daily_analyses.id = ? AND daily_analyses.user_id = ?
+			   AND daily_analyses.status IN ('completed', 'error')
+			   AND daily_reviews.status = 'completed'
+			   AND NOT EXISTS (
+			     SELECT 1 FROM analysis_generations
+			     WHERE analysis_generations.analysis_id = daily_analyses.id
+			       AND analysis_generations.status IN ('pending', 'running')
+			   )`,
+		)
+		.bind(generationId, createdAt, analysisId, userId)
+		.run();
+
+	return result.meta.changes === 1 ? "queued" : "conflict";
+}
+
 export async function generateDailyAnalysis(
 	database: D1Database,
 	ai: WorkersAiBinding,
