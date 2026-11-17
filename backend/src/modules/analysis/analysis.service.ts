@@ -1,5 +1,5 @@
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v2";
+const PROMPT_VERSION = "daily-reflection-v3";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
