@@ -367,7 +367,7 @@ export async function generateDailyAnalysis(
 			"Distingue observaciones de hipótesis. No conviertas el diario en una lista de tareas ni uses tono de coach, terapeuta o chatbot.",
 			"Evita frases genéricas, elogios vacíos, moralizar o repetir literalmente todas las respuestas.",
 			"Devuelve un análisis breve de aproximadamente 120-180 palabras sumando todos los campos. Si un bloque no aporta valor o faltan datos, déjalo como cadena vacía.",
-			"headline: título evocador y específico; overview: mirada general; best_moment: momento significativo; reflection: observación reflexiva; improvement: aspecto mejorable expresado por la persona; intention: intención para mañana reformulada con naturalidad.");
+			"headline: título evocador y específico; overview: mirada general; best_moment: momento significativo; reflection: observación reflexiva; improvement: aspecto mejorable expresado por la persona; intention: intención para mañana reformulada con naturalidad.",
 		].join(" ");
 
 		const result = await ai.run(MODEL, {
