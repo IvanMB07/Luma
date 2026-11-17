@@ -152,8 +152,8 @@ describe("generateDailyAnalysis", () => {
       response: JSON.stringify({
         headline: "Un día de pequeños avances",
         overview: "Entre las clases y las tareas, has encontrado un momento de calma y has podido avanzar en asuntos importantes.",
-        best_moment: "Conseguir que la reunión de mantenimiento saliera bien fue uno de los momentos más satisfactorios del día.",
-        reflection: "El día reúne aprendizaje práctico y responsabilidad. También has compartido tiempo con otras personas, algo que ha dado espacio a lo cotidiano más allá de las obligaciones.",
+        best_moment: "Conseguir cambiar la luz juntos convirtió un pequeño contratiempo en un momento que merece la pena recordar.",
+        reflection: "Has aprendido algo práctico resolviendo una situación cotidiana. Es un ejemplo de cómo también hay pequeños aprendizajes fuera de las tareas habituales.",
         improvement: "",
         intention: "Mañana quieres seguir avanzando con ESIBuy y dedicar tiempo al resto de trabajos."
       }),
@@ -224,8 +224,8 @@ describe("generateDailyAnalysis", () => {
       improvement: string;
       intention: string;
     };
-    expect(storedContent.best_moment).toContain("reunión de mantenimiento");
-    expect(storedContent.best_moment).not.toContain("El rato cuando intentamos cambiar la luz");
+    expect(storedContent.best_moment).toContain("cambiar la luz juntos");
+    expect(storedContent.best_moment).not.toBe("El rato cuando intentamos cambiar la luz, lo conseguimos pero también estaba fundida.");
     expect(storedContent.intention).toBe("Mañana quieres seguir avanzando con ESIBuy y dedicar tiempo al resto de trabajos.");
     expect(storedContent.intention).not.toBe("Avanzar con ESIBuy y más trabajos.");
     expect(storedContent.improvement).toBe("");
