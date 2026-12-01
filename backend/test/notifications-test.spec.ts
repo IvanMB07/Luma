@@ -144,9 +144,10 @@ describe("Test push notification delivery", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 201 }))
       .mockResolvedValueOnce(new Response(null, { status: 503 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await sendTestNotification(env.luma_db, vapid, userId);
+    const result = await sendTestNotification(env.luma_db, vapid, userId, {
+      buildPushPayload: buildPushPayloadMock,
+      fetch: fetchMock,
+    });
 
     expect(result).toEqual({ sent: 1, failed: 1 });
     expect(await subscriptionCount(userId)).toBe(2);
