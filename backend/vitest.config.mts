@@ -16,5 +16,11 @@ export default defineConfig({
 	],
 	test: {
 		setupFiles: ["./test/apply-migrations.ts"],
+		coverage: {
+			provider: "v8",
+			reporter: ["text", "html", "lcov"],
+			include: ["src/**/*.ts"],
+			exclude: ["src/**/*.d.ts"],
+		},
 	},
 });
