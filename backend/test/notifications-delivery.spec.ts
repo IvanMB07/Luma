@@ -62,6 +62,7 @@ async function countRows(table: "notification_deliveries" | "notification_delive
 
 describe("Scheduled push reminder delivery", () => {
   beforeEach(async () => {
+    vi.clearAllMocks();
     await env.luma_db.prepare("DELETE FROM users").run();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 201 })));
   });
