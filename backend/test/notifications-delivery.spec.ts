@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@block65/webcrypto-web-push", () => ({
@@ -20,16 +20,22 @@ const vapid = {
 const scheduledAt = new Date("2026-01-15T12:05:00.000Z");
 
 async function createSubscribedUser(notificationTime = "12:00"): Promise<string> {
+  const registration = await SELF.fetch("https://example.com/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: `push_${crypto.randomUUID().slice(0, 8)}`,
+      password: "a sufficiently long test password",
+    }),
+  });
+  expect(registration.status).toBe(200);
+  const registered = await registration.json() as { user: { id: string } };
+  const userId = registered.user.id;
   const now = new Date().toISOString();
-  const userId = crypto.randomUUID();
 
   await env.luma_db.prepare(
-    "INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
-  ).bind(userId, `push_${userId.slice(0, 8)}`, "test-hash", now, now).run();
-
-  await env.luma_db.prepare(
-    "INSERT INTO user_settings (user_id, timezone, notifications_enabled, notification_time, created_at, updated_at) VALUES (?, 'UTC', 1, ?, ?, ?)"
-  ).bind(userId, notificationTime, now, now).run();
+    "UPDATE user_settings SET timezone = 'UTC', notifications_enabled = 1, notification_time = ?, updated_at = ? WHERE user_id = ?"
+  ).bind(notificationTime, now, userId).run();
 
   await env.luma_db.prepare(
     "INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, expiration_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)"
