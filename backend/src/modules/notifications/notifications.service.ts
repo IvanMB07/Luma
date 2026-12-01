@@ -161,7 +161,7 @@ export async function sendTestNotification(
           body: "Las notificaciones de Luma están funcionando correctamente.",
           url: "/",
         }),
-        options: { ttl: 60, urgency: "normal" },
+        options: { ttl: 3600, urgency: "normal" },
       }, subscription, vapid);
 
       const response = await fetch(stored.endpoint, payload);
