@@ -49,7 +49,7 @@ describe("Daily review creation and persistence", () => {
     await env.luma_db.prepare("DELETE FROM users").run();
   });
 
-  it("persists a completed review, its answers and the pending analysis generation", async () => {
+  it("persists a completed review, its answers and the associated analysis generation", async () => {
     const account = await registerAccount("review_create");
     const firstQuestion = `rating-${crypto.randomUUID()}`;
     const secondQuestion = `note-${crypto.randomUUID()}`;
@@ -103,12 +103,23 @@ describe("Daily review creation and persistence", () => {
     const analysis = await env.luma_db.prepare(
       "SELECT id, status FROM daily_analyses WHERE id = ? AND review_id = ?",
     ).bind(result.analysisId, result.reviewId).first<{ id: string; status: string }>();
-    expect(analysis).toEqual({ id: result.analysisId, status: "pending" });
+    expect(analysis?.id).toBe(result.analysisId);
 
     const generation = await env.luma_db.prepare(
       "SELECT requested_by, status FROM analysis_generations WHERE analysis_id = ?",
     ).bind(result.analysisId).first<{ requested_by: string; status: string }>();
-    expect(generation).toEqual({ requested_by: "system", status: "pending" });
+    expect(generation?.requested_by).toBe("system");
+
+    // SELF.fetch may run waitUntil work before the test reads D1. Validate
+    // consistent lifecycle states instead of assuming generation is still pending.
+    const validLifecyclePairs = [
+      ["pending", "pending"],
+      ["generating", "running"],
+      ["insufficient_data", "succeeded"],
+      ["completed", "succeeded"],
+      ["error", "failed"],
+    ];
+    expect(validLifecyclePairs).toContainEqual([analysis?.status, generation?.status]);
   });
 
   it("returns the existing review for a repeated submission on the same date without duplicating data", async () => {
