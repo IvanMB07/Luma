@@ -124,7 +124,13 @@ export async function sendTestNotification(
   database: D1Database,
   env: NotificationEnv,
   userId: string,
+  dependencies: {
+    buildPushPayload?: typeof buildPushPayload;
+    fetch?: typeof fetch;
+  } = {},
 ): Promise<{ sent: number; failed: number } | { error: string; status: number }> {
+  const createPayload = dependencies.buildPushPayload ?? buildPushPayload;
+  const sendPush = dependencies.fetch ?? fetch;
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
     return { error: "Las notificaciones no están configuradas en el servidor.", status: 503 };
   }
@@ -155,7 +161,7 @@ export async function sendTestNotification(
     };
 
     try {
-      const payload = await buildPushPayload({
+      const payload = await createPayload({
         data: JSON.stringify({
           title: "Notificación de prueba",
           body: "Las notificaciones de Luma están funcionando correctamente.",
@@ -164,7 +170,7 @@ export async function sendTestNotification(
         options: { ttl: 3600, urgency: "normal" },
       }, subscription, vapid);
 
-      const response = await fetch(stored.endpoint, payload);
+      const response = await sendPush(stored.endpoint, payload);
       if (response.status === 404 || response.status === 410) {
         await database.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(stored.id).run();
         failed++;
