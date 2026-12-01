@@ -1,13 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const { buildPushPayloadMock } = vi.hoisted(() => ({
-  buildPushPayloadMock: vi.fn(),
-}));
-
-vi.mock("@block65/webcrypto-web-push", () => ({
-  buildPushPayload: buildPushPayloadMock,
-}));
+import { buildPushPayload } from "@block65/webcrypto-web-push";
 
 import { sendTestNotification } from "../src/modules/notifications/notifications.service";
 
@@ -47,6 +40,8 @@ async function subscriptionCount(userId: string): Promise<number> {
   return result?.total ?? 0;
 }
 
+const buildPushPayloadMock = vi.fn() as unknown as typeof buildPushPayload;
+
 describe("Test push notification delivery", () => {
   beforeEach(async () => {
     await env.luma_db.prepare("DELETE FROM users").run();
@@ -67,7 +62,7 @@ describe("Test push notification delivery", () => {
 
     const result = await sendTestNotification(env.luma_db, {
       VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY,
-    }, userId);
+    }, userId, { buildPushPayload: buildPushPayloadMock });
 
     expect(result).toMatchObject({ status: 503, error: expect.any(String) });
     expect(buildPushPayloadMock).not.toHaveBeenCalled();
@@ -76,7 +71,9 @@ describe("Test push notification delivery", () => {
   it("reports when the account has no subscribed devices", async () => {
     const userId = await registerAccount();
 
-    const result = await sendTestNotification(env.luma_db, vapid, userId);
+    const result = await sendTestNotification(env.luma_db, vapid, userId, {
+      buildPushPayload: buildPushPayloadMock,
+    });
 
     expect(result).toMatchObject({ status: 409, error: expect.any(String) });
     expect(buildPushPayloadMock).not.toHaveBeenCalled();
@@ -88,7 +85,10 @@ describe("Test push notification delivery", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await sendTestNotification(env.luma_db, vapid, userId);
+    const result = await sendTestNotification(env.luma_db, vapid, userId, {
+      buildPushPayload: buildPushPayloadMock,
+      fetch: fetchMock,
+    });
 
     expect(result).toEqual({ sent: 1, failed: 0 });
     expect(buildPushPayloadMock).toHaveBeenCalledWith(
@@ -110,9 +110,11 @@ describe("Test push notification delivery", () => {
   it("removes an expired endpoint and reports failure when no device accepts the test", async () => {
     const userId = await registerAccount();
     await addSubscription(userId);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 410 })));
-
-    const result = await sendTestNotification(env.luma_db, vapid, userId);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 410 }));
+    const result = await sendTestNotification(env.luma_db, vapid, userId, {
+      buildPushPayload: buildPushPayloadMock,
+      fetch: fetchMock,
+    });
 
     expect(result).toMatchObject({ status: 502, error: expect.any(String) });
     expect(await subscriptionCount(userId)).toBe(0);
@@ -125,9 +127,10 @@ describe("Test push notification delivery", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockRejectedValueOnce(new Error("network unavailable"));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await sendTestNotification(env.luma_db, vapid, userId);
+    const result = await sendTestNotification(env.luma_db, vapid, userId, {
+      buildPushPayload: buildPushPayloadMock,
+      fetch: fetchMock,
+    });
 
     expect(result).toMatchObject({ status: 502, error: expect.any(String) });
     expect(fetchMock).toHaveBeenCalledTimes(2);
