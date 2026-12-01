@@ -19,6 +19,8 @@ class FakeStatement {
       contextRows: TestRow[];
       insertedVersionBindings: unknown[] | null;
       targetReview: { review_id: string; review_date: string } | null;
+      generationAvailable: boolean;
+      updates: Array<{ sql: string; values: unknown[] }>;
     },
   ) {}
 
@@ -29,7 +31,7 @@ class FakeStatement {
 
   async first<T>() {
     if (this.sql.includes("FROM analysis_generations")) {
-      return { id: "generation-1" } as T;
+      return this.state.generationAvailable ? ({ id: "generation-1" } as T) : null;
     }
     if (this.sql.includes("FROM daily_analyses") && this.sql.includes("INNER JOIN daily_reviews")) {
       return this.state.targetReview as T | null;
@@ -53,6 +55,9 @@ class FakeStatement {
   async run() {
     if (this.sql.includes("INSERT INTO analysis_versions")) {
       this.state.insertedVersionBindings = this.values;
+    }
+    if (this.sql.includes("UPDATE daily_analyses") || this.sql.includes("UPDATE analysis_generations")) {
+      this.state.updates.push({ sql: this.sql, values: this.values });
     }
     return { meta: { changes: 1 } };
   }
@@ -103,6 +108,8 @@ function createDatabaseFixture() {
       },
     ] satisfies TestRow[],
     insertedVersionBindings: null as unknown[] | null,
+    generationAvailable: true,
+    updates: [] as Array<{ sql: string; values: unknown[] }>,
     targetReview: { review_id: "review-target", review_date: "2026-11-17" } as
       | { review_id: string; review_date: string }
       | null,
@@ -190,6 +197,79 @@ describe("generateDailyAnalysis", () => {
       "review-yesterday",
       "review-target",
     ]));
+  });
+
+  it("marks the analysis insufficient when fewer than two meaningful answers exist", async () => {
+    const { database, state } = createDatabaseFixture();
+    state.contextRows = state.contextRows.filter((row) =>
+      row.review_id !== "review-target" || row.question_key === "main-emotion",
+    );
+    state.contextRows[1].value_json = JSON.stringify("");
+    const aiRun = vi.fn();
+    
+    await generateDailyAnalysis(database, { run: aiRun }, "user-1", "analysis-1");
+
+    expect(aiRun).not.toHaveBeenCalled();
+    expect(state.updates.some(({ sql, values }) =>
+      sql.includes("UPDATE daily_analyses SET status = 'insufficient_data'") &&
+      values.includes("analysis-1"),
+    )).toBe(true);
+    expect(state.updates.some(({ sql }) =>
+      sql.includes("UPDATE analysis_generations SET status = 'succeeded'"),
+    )).toBe(true);
+  });
+
+  it("records a failed generation when the AI provider rejects the request", async () => {
+    const { database, state } = createDatabaseFixture();
+    const aiRun = vi.fn().mockRejectedValue(new Error("provider unavailable"));
+
+    await generateDailyAnalysis(database, { run: aiRun }, "user-1", "analysis-1");
+
+    expect(aiRun).toHaveBeenCalledOnce();
+    expect(state.insertedVersionBindings).toBeNull();
+    expect(state.updates.some(({ sql, values }) =>
+      sql.includes("UPDATE daily_analyses SET status = 'error'") &&
+      values.includes("analysis-1"),
+    )).toBe(true);
+    expect(state.updates.some(({ sql, values }) =>
+      sql.includes("status = 'failed'") &&
+      values.includes("generation-1"),
+    )).toBe(true);
+  });
+
+  it("records a failed generation when the model response omits a required field", async () => {
+    const { database, state } = createDatabaseFixture();
+    const aiRun = vi.fn().mockResolvedValue({
+      response: JSON.stringify({
+        headline: "Un día",
+        overview: "Una mirada al día.",
+        best_moment: "Un momento",
+        reflection: "Una reflexión",
+        improvement: "",
+      }),
+    });
+
+    await generateDailyAnalysis(database, { run: aiRun }, "user-1", "analysis-1");
+
+    expect(aiRun).toHaveBeenCalledOnce();
+    expect(state.insertedVersionBindings).toBeNull();
+    expect(state.updates.some(({ sql }) =>
+      sql.includes("UPDATE daily_analyses SET status = 'error'"),
+    )).toBe(true);
+    expect(state.updates.some(({ sql }) =>
+      sql.includes("status = 'failed'"),
+    )).toBe(true);
+  });
+
+  it("does not change analysis state when there is no pending generation", async () => {
+    const { database, state } = createDatabaseFixture();
+    state.generationAvailable = false;
+    const aiRun = vi.fn();
+
+    await generateDailyAnalysis(database, { run: aiRun }, "user-1", "analysis-1");
+
+    expect(aiRun).not.toHaveBeenCalled();
+    expect(state.updates).toHaveLength(0);
   });
 
   it("does not call the model when the analysis has no associated review", async () => {
