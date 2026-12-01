@@ -189,7 +189,14 @@ export async function sendDueReminders(
   database: D1Database,
   env: NotificationEnv,
   now: Date = new Date(),
+  dependencies: {
+    buildPushPayload?: typeof buildPushPayload;
+    fetch?: typeof fetch;
+  } = {},
 ): Promise<void> {
+  const createPayload = dependencies.buildPushPayload ?? buildPushPayload;
+  const sendPush = dependencies.fetch ?? fetch;
+
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
     console.error("[notifications] vapid_configuration_missing");
     return;
@@ -264,7 +271,7 @@ export async function sendDueReminders(
       };
 
       try {
-        const payload = await buildPushPayload({
+        const payload = await createPayload({
           data: JSON.stringify({
             title: "Un momento para ti",
             body: "Si te apetece, dedica unos minutos a tu día en Luma.",
@@ -273,7 +280,7 @@ export async function sendDueReminders(
           options: { ttl: 3600, urgency: "normal" },
         }, subscription, vapid);
 
-        const response = await fetch(stored.endpoint, payload);
+        const response = await sendPush(stored.endpoint, payload);
         if (response.status === 404 || response.status === 410) {
           await database.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(stored.id).run();
           removedSubscriptions++;
