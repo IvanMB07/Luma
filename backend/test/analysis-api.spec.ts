@@ -107,7 +107,7 @@ describe("Daily review API validation", () => {
     const invalidAnswers = [
       { ...validAnswer, questionType: "unknown" },
       { ...validAnswer, questionId: "Invalid ID" },
-      { ...validAnswer, value: Number.NaN },
+      { ...validAnswer, value: true },
       { ...validAnswer, questionVersion: 0 },
       { ...validAnswer, detail: "x".repeat(1001) },
     ];
