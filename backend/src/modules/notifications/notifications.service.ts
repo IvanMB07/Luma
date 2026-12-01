@@ -185,9 +185,16 @@ export async function sendTestNotification(
   return { sent, failed };
 }
 
-export async function sendDueReminders(database: D1Database, env: NotificationEnv): Promise<void> {
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return;
-  const now = new Date();
+export async function sendDueReminders(
+  database: D1Database,
+  env: NotificationEnv,
+  now: Date = new Date(),
+): Promise<void> {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
+    console.error("[notifications] vapid_configuration_missing");
+    return;
+  }
+
   const settings = await database.prepare(
     `SELECT user_settings.user_id, user_settings.notification_time, user_settings.timezone
      FROM user_settings
@@ -201,27 +208,61 @@ export async function sendDueReminders(database: D1Database, env: NotificationEn
     publicKey: env.VAPID_PUBLIC_KEY,
     privateKey: env.VAPID_PRIVATE_KEY,
   };
+  const nowIso = now.toISOString();
+  const staleClaimBefore = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
+  const retryAfter = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+
+  let dueUsers = 0;
+  let sentUsers = 0;
+  let failedUsers = 0;
+  let removedSubscriptions = 0;
 
   for (const user of settings.results ?? []) {
     const local = getLocalParts(now, user.timezone);
-    if (local.time !== user.notification_time) continue;
+
+    // Process a reminder any time after its scheduled minute, but only on that local day.
+    // The local-date key prevents yesterday's reminder from being delivered the next morning.
+    if (local.time < user.notification_time) continue;
+    dueUsers++;
 
     const alreadySent = await database.prepare(
       "SELECT 1 AS present FROM notification_deliveries WHERE user_id = ? AND local_date = ?"
     ).bind(user.user_id, local.date).first();
     if (alreadySent) continue;
 
+    // The unique user/date key is an atomic claim shared by overlapping Cron invocations.
+    // Failed attempts are retried after five minutes; abandoned claims can be reclaimed after five minutes.
+    const claim = await database.prepare(
+      `INSERT INTO notification_delivery_attempts
+         (user_id, local_date, status, attempted_at, next_attempt_at, last_error)
+       VALUES (?, ?, 'processing', ?, ?, NULL)
+       ON CONFLICT(user_id, local_date) DO UPDATE SET
+         status = 'processing',
+         attempted_at = excluded.attempted_at,
+         next_attempt_at = excluded.next_attempt_at,
+         last_error = NULL
+       WHERE (notification_delivery_attempts.status = 'pending'
+              AND notification_delivery_attempts.next_attempt_at <= ?)
+          OR (notification_delivery_attempts.status = 'processing'
+              AND notification_delivery_attempts.attempted_at <= ?)`
+    ).bind(user.user_id, local.date, nowIso, nowIso, nowIso, staleClaimBefore).run();
+
+    if ((claim.meta?.changes ?? 0) === 0) continue;
+
     const subscriptions = await database.prepare(
       "SELECT id, endpoint, p256dh, auth, expiration_time FROM push_subscriptions WHERE user_id = ?"
     ).bind(user.user_id).all<StoredSubscription>();
 
     let delivered = false;
+    let lastError = "no_subscriptions";
+
     for (const stored of subscriptions.results ?? []) {
       const subscription: PushSubscription = {
         endpoint: stored.endpoint,
         expirationTime: stored.expiration_time,
         keys: { p256dh: stored.p256dh, auth: stored.auth },
       };
+
       try {
         const payload = await buildPushPayload({
           data: JSON.stringify({
@@ -229,23 +270,49 @@ export async function sendDueReminders(database: D1Database, env: NotificationEn
             body: "Si te apetece, dedica unos minutos a tu día en Luma.",
             url: "/review",
           }),
-          options: { ttl: 60, urgency: "normal" },
+          options: { ttl: 3600, urgency: "normal" },
         }, subscription, vapid);
+
         const response = await fetch(stored.endpoint, payload);
         if (response.status === 404 || response.status === 410) {
           await database.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(stored.id).run();
+          removedSubscriptions++;
+          lastError = "subscription_gone";
         } else if (response.ok) {
           delivered = true;
+        } else {
+          lastError = `http_${response.status}`;
         }
       } catch {
-        // A temporary push-service failure must not break delivery to other devices.
+        lastError = "network_error";
       }
     }
 
     if (delivered) {
       await database.prepare(
         "INSERT OR IGNORE INTO notification_deliveries (id, user_id, local_date, delivered_at) VALUES (?, ?, ?, ?)"
-      ).bind(crypto.randomUUID(), user.user_id, local.date, new Date().toISOString()).run();
+      ).bind(crypto.randomUUID(), user.user_id, local.date, nowIso).run();
+      await database.prepare(
+        "UPDATE notification_delivery_attempts SET status = 'sent', attempted_at = ?, next_attempt_at = ?, last_error = NULL WHERE user_id = ? AND local_date = ?"
+      ).bind(nowIso, nowIso, user.user_id, local.date).run();
+      sentUsers++;
+    } else {
+      await database.prepare(
+        "UPDATE notification_delivery_attempts SET status = 'pending', attempted_at = ?, next_attempt_at = ?, last_error = ? WHERE user_id = ? AND local_date = ?"
+      ).bind(nowIso, retryAfter, lastError, user.user_id, local.date).run();
+      failedUsers++;
+      console.error("[notifications] delivery_failed", JSON.stringify({
+        localDate: local.date,
+        reason: lastError,
+      }));
     }
   }
+
+  console.info("[notifications] scheduled_run", JSON.stringify({
+    checkedUsers: settings.results?.length ?? 0,
+    dueUsers,
+    sentUsers,
+    failedUsers,
+    removedSubscriptions,
+  }));
 }
