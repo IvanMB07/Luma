@@ -1,0 +1,121 @@
+import { env, SELF } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+
+async function registerAccount(): Promise<string> {
+  const response = await SELF.fetch("https://example.com/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: "review_reads",
+      password: "a sufficiently long test password",
+    }),
+  });
+  expect(response.status).toBe(200);
+  return response.headers.get("Set-Cookie")!.split(";")[0];
+}
+
+describe("Daily review read APIs", () => {
+  beforeEach(async () => {
+    await env.luma_db.prepare("DELETE FROM users").run();
+  });
+
+  it("exposes the saved review consistently through today, weekly summary and history", async () => {
+    const cookie = await registerAccount();
+    const submission = await SELF.fetch("https://example.com/api/reviews", {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        date: "2026-12-01",
+        answers: [
+          {
+            questionId: "day-rating",
+            questionVersion: 1,
+            questionText: "¿Cómo valorarías el día?",
+            questionType: "scale",
+            section: "daily",
+            value: 4,
+          },
+          {
+            questionId: "main-emotion",
+            questionVersion: 1,
+            questionText: "¿Cómo te has sentido?",
+            questionType: "choice",
+            section: "daily",
+            value: "tranquilo",
+          },
+        ],
+      }),
+    });
+
+    expect(submission.status).toBe(202);
+    const created = await submission.json() as { reviewId: string; analysisId: string };
+
+    const today = await SELF.fetch(
+      "https://example.com/api/reviews/today?date=2026-12-01",
+      { headers: { Cookie: cookie } },
+    );
+    expect(today.status).toBe(200);
+    await expect(today.json()).resolves.toEqual({
+      reviewId: created.reviewId,
+      analysisId: created.analysisId,
+    });
+
+    const summary = await SELF.fetch(
+      "https://example.com/api/reviews/summary?date=2026-12-03",
+      { headers: { Cookie: cookie } },
+    );
+    expect(summary.status).toBe(200);
+    await expect(summary.json()).resolves.toMatchObject({
+      from: "2026-11-30",
+      to: "2026-12-06",
+      reviews: [
+        {
+          date: "2026-12-01",
+          dayRating: 4,
+          emotion: "tranquilo",
+          energy: null,
+          rest: null,
+        },
+      ],
+    });
+
+    const history = await SELF.fetch("https://example.com/api/reviews/history", {
+      headers: { Cookie: cookie },
+    });
+    expect(history.status).toBe(200);
+    await expect(history.json()).resolves.toEqual([
+      expect.objectContaining({
+        reviewDate: "2026-12-01",
+        analysisId: created.analysisId,
+        status: expect.any(String),
+        content: expect.anything(),
+        headline: expect.anything(),
+      }),
+    ]);
+  });
+
+  it("returns null for a date without a saved review and an empty summary for a week without entries", async () => {
+    const cookie = await registerAccount();
+
+    const today = await SELF.fetch(
+      "https://example.com/api/reviews/today?date=2026-12-10",
+      { headers: { Cookie: cookie } },
+    );
+    expect(today.status).toBe(200);
+    await expect(today.json()).resolves.toBeNull();
+
+    const summary = await SELF.fetch(
+      "https://example.com/api/reviews/summary?date=2026-12-10",
+      { headers: { Cookie: cookie } },
+    );
+    expect(summary.status).toBe(200);
+    await expect(summary.json()).resolves.toEqual({
+      from: "2026-12-07",
+      to: "2026-12-13",
+      reviews: [],
+    });
+  });
+});
