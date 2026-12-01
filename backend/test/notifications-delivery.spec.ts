@@ -78,6 +78,77 @@ describe("Scheduled push reminder delivery", () => {
     vi.restoreAllMocks();
   });
 
+  it("does nothing when VAPID credentials are incomplete", async () => {
+    const userId = await createSubscribedUser("12:00");
+    const dependencies = makeDependencies();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await sendDueReminders(env.luma_db, { VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY }, scheduledAt, dependencies);
+
+    expect(dependencies.fetch).not.toHaveBeenCalled();
+    expect(await countRows("notification_delivery_attempts", userId)).toBe(0);
+    expect(error).toHaveBeenCalledWith("[notifications] vapid_configuration_missing");
+  });
+
+  it("records a network error and schedules a retry when fetch rejects", async () => {
+    const userId = await createSubscribedUser("12:00");
+    const dependencies = makeDependencies(async () => { throw new Error("network unavailable"); });
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
+
+    const attempt = await env.luma_db.prepare(
+      "SELECT status, last_error, next_attempt_at FROM notification_delivery_attempts WHERE user_id = ? AND local_date = '2026-01-15'"
+    ).bind(userId).first<{ status: string; last_error: string; next_attempt_at: string }>();
+    expect(attempt?.status).toBe("pending");
+    expect(attempt?.last_error).toBe("network_error");
+    expect(Date.parse(attempt!.next_attempt_at)).toBe(Date.parse(scheduledAt.toISOString()) + 5 * 60 * 1000);
+    expect(await countRows("notification_deliveries", userId)).toBe(0);
+    expect(error).toHaveBeenCalled();
+  });
+
+  it("reclaims an abandoned processing claim after five minutes", async () => {
+    const userId = await createSubscribedUser("12:00");
+    await env.luma_db.prepare(
+      "INSERT INTO notification_delivery_attempts (user_id, local_date, status, attempted_at, next_attempt_at, last_error) VALUES (?, '2026-01-15', 'processing', ?, ?, NULL)"
+    ).bind(userId, "2026-01-15T11:59:00.000Z", "2026-01-15T11:59:00.000Z").run();
+    const dependencies = makeDependencies();
+
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
+
+    expect(dependencies.fetch).toHaveBeenCalledOnce();
+    expect(await countRows("notification_deliveries", userId)).toBe(1);
+  });
+
+  it("delivers if one endpoint is expired but another endpoint succeeds", async () => {
+    const userId = await createSubscribedUser("12:00");
+    const now = new Date().toISOString();
+    await env.luma_db.prepare(
+      "INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, expiration_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)"
+    ).bind(
+      crypto.randomUUID(), userId, `https://fcm.googleapis.com/fcm/send/${userId}-second`,
+      "test-p256dh-second", "test-auth-second", now, now,
+    ).run();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 410 }))
+      .mockResolvedValueOnce(new Response(null, { status: 201 }));
+    const dependencies = makeDependencies(fetchMock);
+
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await countRows("notification_deliveries", userId)).toBe(1);
+    expect(await countRows("notification_delivery_attempts", userId)).toBe(1);
+    const remaining = await env.luma_db.prepare(
+      "SELECT COUNT(*) AS total FROM push_subscriptions WHERE user_id = ?"
+    ).bind(userId).first<{ total: number }>();
+    expect(remaining?.total).toBe(1);
+    const attempt = await env.luma_db.prepare(
+      "SELECT status, last_error FROM notification_delivery_attempts WHERE user_id = ? AND local_date = '2026-01-15'"
+    ).bind(userId).first<{ status: string; last_error: string | null }>();
+    expect(attempt).toEqual({ status: "sent", last_error: null });
+  });
+
   it("delivers a reminder when the cron runs after the configured minute", async () => {
     const userId = await createSubscribedUser("12:00");
     const dependencies = makeDependencies();
