@@ -1,6 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { buildPushPayload as BuildPushPayload } from "@block65/webcrypto-web-push";
+import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { sendDueReminders } from "../src/modules/notifications/notifications.service";
 
 const vapid = {
@@ -12,7 +12,7 @@ const vapid = {
 const scheduledAt = new Date("2026-01-15T12:05:00.000Z");
 
 type DeliveryDependencies = {
-  buildPushPayload: typeof BuildPushPayload;
+  buildPushPayload: typeof buildPushPayload;
   fetch: typeof fetch;
 };
 
@@ -23,7 +23,7 @@ function makeDependencies(
     method: "POST" as const,
     headers: new Headers(),
     body: "",
-  })) as unknown as typeof BuildPushPayload;
+  })) as unknown as typeof buildPushPayload;
   const fetchMock = vi.fn(fetchImplementation) as unknown as typeof fetch;
 
   return { buildPushPayload, fetch: fetchMock };
