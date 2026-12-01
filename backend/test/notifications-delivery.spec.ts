@@ -1,15 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("@block65/webcrypto-web-push", () => ({
-  buildPushPayload: vi.fn(async () => ({
-    method: "POST",
-    headers: new Headers(),
-    body: "",
-  })),
-}));
-
-import { buildPushPayload } from "@block65/webcrypto-web-push";
+import type { buildPushPayload as BuildPushPayload } from "@block65/webcrypto-web-push";
 import { sendDueReminders } from "../src/modules/notifications/notifications.service";
 
 const vapid = {
@@ -19,6 +10,24 @@ const vapid = {
 };
 
 const scheduledAt = new Date("2026-01-15T12:05:00.000Z");
+
+type DeliveryDependencies = {
+  buildPushPayload: typeof BuildPushPayload;
+  fetch: typeof fetch;
+};
+
+function makeDependencies(
+  fetchImplementation: () => Promise<Response> = async () => new Response(null, { status: 201 }),
+): DeliveryDependencies {
+  const buildPushPayload = vi.fn(async () => ({
+    method: "POST" as const,
+    headers: new Headers(),
+    body: "",
+  })) as unknown as typeof BuildPushPayload;
+  const fetchMock = vi.fn(fetchImplementation) as unknown as typeof fetch;
+
+  return { buildPushPayload, fetch: fetchMock };
+}
 
 async function createSubscribedUser(notificationTime = "12:00"): Promise<string> {
   const registration = await SELF.fetch("https://example.com/api/auth/register", {
@@ -62,22 +71,20 @@ async function countRows(table: "notification_deliveries" | "notification_delive
 
 describe("Scheduled push reminder delivery", () => {
   beforeEach(async () => {
-    vi.clearAllMocks();
     await env.luma_db.prepare("DELETE FROM users").run();
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 201 })));
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("delivers a reminder when the cron runs after the configured minute", async () => {
     const userId = await createSubscribedUser("12:00");
-    const fetchMock = vi.mocked(fetch);
+    const dependencies = makeDependencies();
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(dependencies.fetch).toHaveBeenCalledTimes(1);
     expect(await countRows("notification_deliveries", userId)).toBe(1);
 
     const attempt = await env.luma_db.prepare(
@@ -87,11 +94,12 @@ describe("Scheduled push reminder delivery", () => {
   });
 
   it("uses a one-hour TTL for push delivery", async () => {
+    const dependencies = makeDependencies();
     await createSubscribedUser("12:00");
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
 
-    expect(vi.mocked(buildPushPayload)).toHaveBeenCalledWith(
+    expect(dependencies.buildPushPayload).toHaveBeenCalledWith(
       expect.objectContaining({
         options: { ttl: 3600, urgency: "normal" },
       }),
@@ -102,36 +110,36 @@ describe("Scheduled push reminder delivery", () => {
 
   it("claims a due reminder only once across overlapping cron invocations", async () => {
     const userId = await createSubscribedUser("12:00");
-    const fetchMock = vi.mocked(fetch);
+    const dependencies = makeDependencies();
 
     await Promise.all([
-      sendDueReminders(env.luma_db, vapid, scheduledAt),
-      sendDueReminders(env.luma_db, vapid, scheduledAt),
+      sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies),
+      sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies),
     ]);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(dependencies.fetch).toHaveBeenCalledTimes(1);
     expect(await countRows("notification_deliveries", userId)).toBe(1);
   });
 
   it("does not deliver before the user's configured local time", async () => {
     const userId = await createSubscribedUser("12:06");
-    const fetchMock = vi.mocked(fetch);
+    const dependencies = makeDependencies();
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dependencies.fetch).not.toHaveBeenCalled();
     expect(await countRows("notification_deliveries", userId)).toBe(0);
     expect(await countRows("notification_delivery_attempts", userId)).toBe(0);
   });
 
   it("does not send the same user's reminder twice on the same local day", async () => {
     const userId = await createSubscribedUser("12:00");
-    const fetchMock = vi.mocked(fetch);
+    const dependencies = makeDependencies();
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
-    await sendDueReminders(env.luma_db, vapid, new Date("2026-01-15T12:06:00.000Z"));
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
+    await sendDueReminders(env.luma_db, vapid, new Date("2026-01-15T12:06:00.000Z"), dependencies);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(dependencies.fetch).toHaveBeenCalledTimes(1);
     expect(await countRows("notification_deliveries", userId)).toBe(1);
   });
 
@@ -140,9 +148,9 @@ describe("Scheduled push reminder delivery", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(null, { status: 201 }));
-    vi.stubGlobal("fetch", fetchMock);
+    const dependencies = makeDependencies(fetchMock);
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
 
     const pending = await env.luma_db.prepare(
       "SELECT status, last_error FROM notification_delivery_attempts WHERE user_id = ? AND local_date = '2026-01-15'"
@@ -150,7 +158,7 @@ describe("Scheduled push reminder delivery", () => {
     expect(pending).toMatchObject({ status: "pending", last_error: "http_503" });
     expect(await countRows("notification_deliveries", userId)).toBe(0);
 
-    await sendDueReminders(env.luma_db, vapid, new Date("2026-01-15T12:11:00.000Z"));
+    await sendDueReminders(env.luma_db, vapid, new Date("2026-01-15T12:11:00.000Z"), dependencies);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await countRows("notification_deliveries", userId)).toBe(1);
@@ -158,9 +166,9 @@ describe("Scheduled push reminder delivery", () => {
 
   it("removes expired subscriptions and leaves the reminder retryable", async () => {
     const userId = await createSubscribedUser("12:00");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 410 })));
+    const dependencies = makeDependencies(async () => new Response(null, { status: 410 }));
 
-    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
 
     const subscriptionCount = await env.luma_db.prepare(
       "SELECT COUNT(*) AS total FROM push_subscriptions WHERE user_id = ?"
