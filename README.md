@@ -1,8 +1,8 @@
 # Luma
 
-A personal journaling and self-reflection PWA designed to make daily reflection simple, consistent, and useful over time.
+A personal journaling and self-reflection Progressive Web App (PWA) designed to make daily reflection simple, consistent, and useful over time.
 
-Luma brings daily check-ins, personal history, progress statistics, AI-assisted summaries, and reminders together in a calm, focused interface.
+Luma brings daily check-ins, personal history, progress statistics, AI-assisted reflections, and reminders together in a calm, focused interface.
 
 ![Luma](public/assets/brand/luma-orb-static.webp)
 
@@ -10,9 +10,9 @@ Luma brings daily check-ins, personal history, progress statistics, AI-assisted 
 
 - **Daily reflection:** a guided questionnaire for recording how your day went.
 - **Personal history:** revisit previous entries and reflect on your progress.
-- **Statistics:** explore trends across your recorded check-ins.
-- **AI-assisted summaries:** generate reflections from the information recorded in the app.
-- **Push reminders:** receive scheduled reminders and send a test notification to verify your subscription.
+- **Statistics:** explore trends across recorded check-ins.
+- **AI-assisted summaries:** generate daily and weekly reflections from information recorded in the app.
+- **Push reminders:** receive scheduled reminders and send a test notification to check a browser/device subscription.
 - **Progressive Web App:** installable experience with app icons and a web app manifest.
 
 ## Technology
@@ -24,7 +24,7 @@ Luma brings daily check-ins, personal history, progress statistics, AI-assisted 
 | Database | Cloudflare D1 |
 | AI | Cloudflare Workers AI |
 | Push notifications | Web Push |
-| Testing | Vitest |
+| Backend testing | Vitest |
 | Deployment | Cloudflare Wrangler |
 
 ## Project structure
@@ -33,23 +33,27 @@ Luma brings daily check-ins, personal history, progress statistics, AI-assisted 
 .
 ├── backend/
 │   ├── migrations/       # D1 database migrations
-│   ├── src/               # Worker API and application modules
-│   ├── test/              # Backend tests
-│   └── wrangler.jsonc     # Cloudflare Worker configuration
+│   ├── src/
+│   │   └── modules/      # Auth, analysis, notifications and health
+│   ├── test/             # Backend tests
+│   ├── package.json
+│   └── wrangler.jsonc    # Worker, bindings, assets and Cron configuration
 ├── public/
-│   ├── assets/            # Brand and PWA assets
+│   ├── assets/           # Brand and PWA assets
 │   ├── icons/
 │   ├── manifest.webmanifest
 │   └── sw.js
-└── src/
-    └── app/               # Angular application
+├── src/
+│   └── app/              # Angular application
+├── package.json
+└── README.md
 ```
 
 ## Requirements
 
-- Node.js compatible with the project toolchain (the project was validated with Node.js 24).
-- npm.
-- A Cloudflare account and configured Worker/D1 resources for backend deployment.
+- Node.js 24 (the project has been validated with this major version).
+- npm 11.19.0 (declared in the root `package.json`).
+- A Cloudflare account with the Worker, D1 database and Workers AI access configured for deployment.
 
 ## Getting started
 
@@ -71,7 +75,7 @@ Open [http://localhost:4200](http://localhost:4200).
 
 ### 3. Run the backend locally
 
-In a separate terminal:
+In a separate terminal, from the repository root:
 
 ```bash
 cd backend
@@ -79,47 +83,86 @@ npm ci
 npm run dev
 ```
 
-The Worker uses the configuration in `backend/wrangler.jsonc`. Configure the required local environment variables and Cloudflare bindings for your development environment before exercising API features. Do not commit secrets or local `.dev.vars` files.
+The Worker configuration is defined in `backend/wrangler.jsonc`. Configure the local environment variables and bindings required by the features you want to exercise. Wrangler local secrets can be provided through a local `.dev.vars` file; do not commit that file or any credentials.
 
 ## Build and tests
 
 ### Frontend production build
 
-From the repository root:
+Run from the repository root:
 
 ```bash
 npm run build
 ```
 
+The build output is written to `dist/luma/browser`. Wrangler uses this directory as the Worker static-assets source.
+
 ### Backend tests
 
-From the `backend/` directory:
+Run from the `backend/` directory:
 
 ```bash
-npx vitest run
+npm ci
+npm test -- --run
 ```
+
+To generate the V8 coverage report:
+
+```bash
+npm run test:coverage
+```
+
+## Backend overview
+
+The Cloudflare Worker routes API requests to the backend modules:
+
+- `/api/health`: database-backed health endpoint.
+- `/api/auth/*`: authentication and session operations.
+- `/api/reviews`, `/api/reviews/*` and `/api/analyses/*`: daily reviews and AI-assisted analysis.
+- `/api/notifications/*`: push subscription and test-notification operations.
+
+Requests outside the `/api/*` paths are served through the configured static-assets binding. The scheduled Worker handler checks for due reminders; its Cron trigger is configured to run every minute.
+
+## Database migrations
+
+D1 schema changes are versioned in `backend/migrations/`. The current migration sequence is:
+
+1. `0001_initial_schema.sql`: users, sessions, settings, questions, daily reviews, answers and analysis data.
+2. `0002_weekly_summaries.sql`: persisted weekly summaries.
+3. `0003_push_notifications.sql`: push subscriptions and successful reminder deliveries.
+4. `0004_notification_delivery_attempts.sql`: reminder delivery claims and retry state.
+
+From the `backend/` directory, inspect the migration state for the remote database with:
+
+```bash
+npx wrangler d1 migrations list luma-db --remote
+```
+
+Apply pending migrations only after checking the target database and reviewing the migration list:
+
+```bash
+npx wrangler d1 migrations apply luma-db --remote
+```
+
+For local development, omit `--remote` to target the local D1 database.
 
 ## Deployment
 
-The backend is deployed with Cloudflare Wrangler. The Worker configuration also serves the Angular build output through its assets binding and defines the scheduled reminder trigger.
+The Worker configuration in `backend/wrangler.jsonc` defines the D1 database binding, Workers AI binding, static-assets directory and scheduled reminder trigger.
 
-From the `backend/` directory, after configuring the Cloudflare account, D1 database, AI binding, and required secrets:
+Build the frontend first from the repository root:
+
+```bash
+npm run build
+```
+
+Then, from the `backend/` directory, deploy the Worker:
 
 ```bash
 npm run deploy
 ```
 
-Apply database migrations to the target D1 database using the appropriate Wrangler D1 migration command for the target environment before deploying schema-dependent changes.
-
-## Release
-
-The current stable release is **[v1.1.0](https://github.com/IvanMB07/Luma/releases/tag/v1.1.0)**.
-
-## Development workflow
-
-- `main` contains release-ready versions.
-- `develop` is the integration branch for ongoing work.
-- Feature and release branches are used to organize changes before integration.
+Before deploying schema-dependent changes, inspect and apply the required D1 migrations for the intended environment. Configure the Cloudflare account and required secrets/bindings before deployment. The deploy command publishes the Worker and the frontend assets found in `dist/luma/browser`.
 
 ---
 
