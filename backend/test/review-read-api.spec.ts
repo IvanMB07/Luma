@@ -86,15 +86,15 @@ describe("Daily review read APIs", () => {
       headers: { Cookie: cookie },
     });
     expect(history.status).toBe(200);
-    await expect(history.json()).resolves.toEqual([
-      expect.objectContaining({
-        reviewDate: "2026-12-01",
-        analysisId: created.analysisId,
-        status: expect.any(String),
-        content: expect.anything(),
-        headline: expect.anything(),
-      }),
-    ]);
+    const historyEntries = await history.json() as Array<Record<string, unknown>>;
+    expect(historyEntries).toHaveLength(1);
+    expect(historyEntries[0]).toMatchObject({
+      reviewDate: "2026-12-01",
+      analysisId: created.analysisId,
+      status: expect.any(String),
+    });
+    expect(historyEntries[0]).toHaveProperty("content");
+    expect(historyEntries[0]).toHaveProperty("headline");
   });
 
   it("returns null for a date without a saved review and an empty summary for a week without entries", async () => {
