@@ -7,7 +7,8 @@
     "dev": "wrangler dev",
     "start": "wrangler dev",
     "test": "vitest",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0"
@@ -17,7 +18,8 @@
     "@types/node": "^26.6.6",
     "typescript": "^5.5.2",
     "vitest": "~5.0.3",
-    "wrangler": "^4.161.0"
+    "wrangler": "^4.161.0",
+    "@vitest/coverage-v8": "5.0.5"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
