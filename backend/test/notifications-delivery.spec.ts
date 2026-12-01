@@ -9,6 +9,7 @@ vi.mock("@block65/webcrypto-web-push", () => ({
   })),
 }));
 
+import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { sendDueReminders } from "../src/modules/notifications/notifications.service";
 
 const vapid = {
@@ -82,6 +83,33 @@ describe("Scheduled push reminder delivery", () => {
       "SELECT status FROM notification_delivery_attempts WHERE user_id = ? AND local_date = '2026-01-15'"
     ).bind(userId).first<{ status: string }>();
     expect(attempt?.status).toBe("sent");
+  });
+
+  it("uses a one-hour TTL for push delivery", async () => {
+    await createSubscribedUser("12:00");
+
+    await sendDueReminders(env.luma_db, vapid, scheduledAt);
+
+    expect(vi.mocked(buildPushPayload)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: { ttl: 3600, urgency: "normal" },
+      }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("claims a due reminder only once across overlapping cron invocations", async () => {
+    const userId = await createSubscribedUser("12:00");
+    const fetchMock = vi.mocked(fetch);
+
+    await Promise.all([
+      sendDueReminders(env.luma_db, vapid, scheduledAt),
+      sendDueReminders(env.luma_db, vapid, scheduledAt),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await countRows("notification_deliveries", userId)).toBe(1);
   });
 
   it("does not deliver before the user's configured local time", async () => {
