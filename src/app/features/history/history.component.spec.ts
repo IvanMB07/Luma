@@ -1,12 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { DailyReviewApiService, ReviewHistoryEntry } from '../../core/services/daily-review-api.service';
 import { HistoryComponent } from './history.component';
 
 describe('HistoryComponent', () => {
   let api: { getReviewHistory: ReturnType<typeof vi.fn> };
-  let router: { navigate: ReturnType<typeof vi.fn> };
+  let router: Router;
 
   const entries: ReviewHistoryEntry[] = [
     {
@@ -21,16 +20,17 @@ describe('HistoryComponent', () => {
 
   beforeEach(async () => {
     api = { getReviewHistory: vi.fn().mockResolvedValue(entries) };
-    router = { navigate: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
       imports: [HistoryComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: DailyReviewApiService, useValue: api },
-        { provide: Router, useValue: router }
+        provideRouter([])
       ]
     }).compileComponents();
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   });
 
   it('loads the saved history and exits the loading state', async () => {
