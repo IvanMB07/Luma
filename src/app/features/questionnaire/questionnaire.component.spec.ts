@@ -192,6 +192,38 @@ describe('QuestionnaireComponent', () => {
     expect(component.isTransitioning()).toBe(false);
   });
 
+  it('places custom emotions before Otra and keeps Otra in the next grid cell', () => {
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    component.customEmotions.set(['Esperanzado']);
+    const options = component.optionsFor(question);
+
+    expect(options.slice(-2)).toEqual([
+      { value: 'custom:Esperanzado', label: 'Esperanzado' },
+      { value: 'otra', label: 'Otra' }
+    ]);
+    expect(options.filter(option => option.value === 'otra')).toHaveLength(1);
+  });
+
+  it('recalculates the Otra position when custom emotions are added or removed', () => {
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    component.customEmotions.set(['Esperanzado', 'Sereno']);
+    expect(component.optionsFor(question).slice(-3).map(option => option.value)).toEqual([
+      'custom:Esperanzado',
+      'custom:Sereno',
+      'otra'
+    ]);
+
+    component.customEmotions.set(['Sereno']);
+    expect(component.optionsFor(question).slice(-2).map(option => option.value)).toEqual([
+      'custom:Sereno',
+      'otra'
+    ]);
+  });
+
   it('renders an alternative emotion detail as the displayed answer', () => {
     const component = createComponent();
     const question = component.questions().find(item => item.id === 'main-emotion')!;
