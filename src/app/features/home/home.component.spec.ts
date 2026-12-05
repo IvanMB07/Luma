@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
@@ -25,6 +26,7 @@ describe('HomeComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: DailyReviewApiService, useValue: api },
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router }
