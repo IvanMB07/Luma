@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
+import { DailyReviewApiService } from '../../core/services/daily-review-api['service']';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent', () => {
@@ -33,20 +33,20 @@ describe('HomeComponent', () => {
   });
 
   it('renders the empty state without waiting for the weekly summary', async () => {
-    api.getWeeklySummary.mockReturnValue(new Promise(() => undefined));
+    api['getWeeklySummary'].mockReturnValue(new Promise(() => undefined));
     const fixture = TestBed.createComponent(HomeComponent);
     const component = fixture.componentInstance;
 
     await vi.waitFor(() => expect(component.state()).toBe('empty'));
 
-    expect(api.getTodayReview).toHaveBeenCalledTimes(1);
-    expect(api.getReviewSummary).toHaveBeenCalledOnce();
-    expect(api.getWeeklySummary).toHaveBeenCalledOnce();
+    expect(api['getTodayReview']).toHaveBeenCalledTimes(1);
+    expect(api['getReviewSummary']).toHaveBeenCalledOnce();
+    expect(api['getWeeklySummary']).toHaveBeenCalledOnce();
     expect(component.weeklySummary()).toBeNull();
   });
 
   it('keeps the daily home usable when weekly summary loading fails', async () => {
-    api.getWeeklySummary.mockRejectedValue(new Error('weekly service unavailable'));
+    api['getWeeklySummary'].mockRejectedValue(new Error('weekly service unavailable'));
     const fixture = TestBed.createComponent(HomeComponent);
     const component = fixture.componentInstance;
 
@@ -58,8 +58,8 @@ describe('HomeComponent', () => {
   });
 
   it('loads the daily analysis when a review already exists', async () => {
-    api.getTodayReview.mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1' });
-    api.getAnalysis.mockResolvedValue({
+    api['getTodayReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1' });
+    api['getAnalysis'].mockResolvedValue({
       id: 'analysis-1', status: 'completed', review_date: '2026-12-05', content: null
     });
     const fixture = TestBed.createComponent(HomeComponent);
