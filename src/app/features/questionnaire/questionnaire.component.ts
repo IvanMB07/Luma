@@ -184,9 +184,12 @@ export class QuestionnaireComponent {
   optionsFor(question: QuestionDefinition) {
     const defaults = question.options ?? [];
     if (question.id !== 'main-emotion') return defaults;
+    const otherOption = defaults.find(option => option.value === 'otra');
+    const emotionOptions = defaults.filter(option => option.value !== 'otra');
     return [
-      ...defaults,
-      ...this.customEmotions().map(emotion => ({ value: `custom:${emotion}`, label: emotion }))
+      ...emotionOptions,
+      ...this.customEmotions().map(emotion => ({ value: `custom:${emotion}`, label: emotion })),
+      ...(otherOption ? [otherOption] : [])
     ];
   }
 
