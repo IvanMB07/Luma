@@ -224,6 +224,49 @@ describe('QuestionnaireComponent', () => {
     ]);
   });
 
+  it('hides empty analysis sections and renders only sections with content', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('analysis');
+    component.analysisStatus.set('completed');
+    component.analysisContent.set({
+      headline: 'Un día valioso',
+      overview: '  ',
+      best_moment: 'Un momento importante.',
+      reflection: '',
+      improvement: '   ',
+      intention: 'Descansar un poco.'
+    });
+    fixture.detectChanges();
+
+    const sections = Array.from(fixture.nativeElement.querySelectorAll('.analysis-section')) as HTMLElement[];
+    expect(sections).toHaveLength(2);
+    expect(sections.map(section => section.querySelector('h2')?.textContent?.trim())).toEqual([
+      'LO MEJOR DE HOY',
+      'PARA MAÑANA'
+    ]);
+    expect(fixture.nativeElement.textContent).not.toContain('No hay contenido disponible');
+  });
+
+  it('does not render the analysis reading container when every section is empty', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('analysis');
+    component.analysisStatus.set('completed');
+    component.analysisContent.set({
+      headline: 'Un día tranquilo',
+      overview: '',
+      best_moment: '   ',
+      reflection: '',
+      improvement: '',
+      intention: ''
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.analysis-reading')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.analysis-section')).toHaveLength(0);
+  });
+
   it('renders an alternative emotion detail as the displayed answer', () => {
     const component = createComponent();
     const question = component.questions().find(item => item.id === 'main-emotion')!;
