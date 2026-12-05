@@ -52,7 +52,7 @@ describe('LoginComponent', () => {
 
     await component.submit();
 
-    expect(auth.login).toHaveBeenCalledOnce();
+    expect(auth.login).toHaveBeenCalledTimes(1);
     expect(auth.login).toHaveBeenCalledWith('ivan', 'password');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
     expect(component.submitting()).toBe(false);
