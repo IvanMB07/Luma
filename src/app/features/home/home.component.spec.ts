@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { DailyReviewApiService } from '../../core/services/daily-review-api['service']';
+import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent', () => {
