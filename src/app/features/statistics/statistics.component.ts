@@ -20,11 +20,25 @@ export class StatisticsComponent {
   async load(): Promise<void> {
     this.loading.set(true); this.error.set(false);
     try {
-      const now = new Date();
-      const date = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-      this.summary.set(await this.api.getReviewSummary(date));
+      this.summary.set(await this.api.getReviewSummary(this.getTodayKey()));
     } catch { this.error.set(true); }
     finally { this.loading.set(false); }
+  }
+
+  private getTodayKey(): string {
+    // Match the questionnaire's active review date: previous calendar day until 06:00 in Madrid.
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(now);
+    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
+    const year = Number(part('year'));
+    const month = Number(part('month'));
+    const day = Number(part('day'));
+    const hour = Number(part('hour'));
+    return new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0))).toISOString().slice(0, 10);
   }
 
   average(key: 'dayRating' | 'energy' | 'rest' | 'socialTime' | 'progress' | 'selfCare'): string {
