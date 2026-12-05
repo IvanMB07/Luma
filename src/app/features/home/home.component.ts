@@ -35,6 +35,7 @@ export class HomeComponent {
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
   readonly weeklySummary = signal<WeeklySummaryResponse | null>(null);
+  readonly weeklySummaryLoadError = signal(false);
   readonly weeklyNarrative = computed(() => this.weeklySummary()?.content ?? null);
   readonly weeklySummaryStatus = computed(() => this.weeklySummary()?.status ?? 'pending');
   readonly weeklySummaryIsCurrent = computed(() => this.weeklySummary()?.isCurrent ?? false);
@@ -51,19 +52,24 @@ export class HomeComponent {
 
   async loadToday(): Promise<void> {
     this.state.set('loading');
+    this.weeklySummaryLoadError.set(false);
+
+    const date = this.todayKey();
+    void this.loadWeeklySummary(date);
+
     try {
-      const date = this.todayKey();
-      const [review, summary, weeklySummary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date), this.reviewApi.getWeeklySummary(date)]);
+      const [review, summary] = await Promise.all([
+        this.reviewApi.getTodayReview(date),
+        this.reviewApi.getReviewSummary(date)
+      ]);
       this.summary.set(summary);
-      this.weeklySummary.set(weeklySummary);
-      if (weeklySummary.status === 'pending' || weeklySummary.status === 'generating') {
-        await this.waitForWeeklySummary(date);
-      }
+
       if (!review) {
         this.analysis.set(null);
         this.state.set('empty');
         return;
       }
+
       const analysis = await this.reviewApi.getAnalysis(review.analysisId);
       this.analysis.set(analysis);
       this.state.set('reviewed');
@@ -88,6 +94,19 @@ export class HomeComponent {
     return (this.summary()?.reviews ?? []).some(review => review.date === this.dateAtWeekIndex(index));
   }
 
+  private async loadWeeklySummary(date: string): Promise<void> {
+    try {
+      const weeklySummary = await this.reviewApi.getWeeklySummary(date);
+      this.weeklySummary.set(weeklySummary);
+
+      if (weeklySummary.status === 'pending' || weeklySummary.status === 'generating') {
+        await this.waitForWeeklySummary(date);
+      }
+    } catch {
+      this.weeklySummaryLoadError.set(true);
+    }
+  }
+
   private async waitForWeeklySummary(date: string): Promise<void> {
     for (let attempt = 0; attempt < 12; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 1000));
@@ -96,6 +115,7 @@ export class HomeComponent {
         this.weeklySummary.set(updated);
         if (updated.status !== 'pending' && updated.status !== 'generating') return;
       } catch {
+        this.weeklySummaryLoadError.set(true);
         return;
       }
     }
