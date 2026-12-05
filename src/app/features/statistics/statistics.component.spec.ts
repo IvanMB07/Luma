@@ -78,22 +78,19 @@ describe('StatisticsComponent', () => {
     expect(component.emotionSummary()).toBe('Aún no hay emociones registradas');
   });
 
-  it('uses the Luma review date in Europe/Madrid before the 06:00 cutoff', async () => {
+  it('uses the Luma review date in Europe/Madrid before the 06:00 cutoff', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-06T04:59:00.000Z'));
     const fixture = TestBed.createComponent(StatisticsComponent);
-    await vi.waitFor(() => expect(api.getReviewSummary).toHaveBeenCalled());
-
     expect(api.getReviewSummary).toHaveBeenCalledWith('2026-12-05');
     fixture.destroy();
   });
 
-  it('switches to the new review date exactly at 06:00 in Madrid', async () => {
+  it('switches to the new review date exactly at 06:00 in Madrid', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-06T05:00:00.000Z'));
     TestBed.createComponent(StatisticsComponent);
 
-    await vi.waitFor(() => expect(api.getReviewSummary).toHaveBeenCalled());
     expect(api.getReviewSummary).toHaveBeenCalledWith('2026-12-06');
   });
 
