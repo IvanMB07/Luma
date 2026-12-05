@@ -181,33 +181,33 @@
       @if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
         <span class="analysis-loading" role="status">Preparando tu análisis…</span>
       } @else if (analysisStatus() === 'completed' && analysisContent(); as analysis) {
-        @if (analysis.overview?.trim() || analysis.best_moment?.trim() || analysis.reflection?.trim() || analysis.improvement?.trim() || analysis.intention?.trim()) {
+        @if (analysis.overview.trim() || analysis.best_moment.trim() || analysis.reflection.trim() || analysis.improvement.trim() || analysis.intention.trim()) {
           <div class="analysis-reading">
-            @if (analysis.overview?.trim()) {
+            @if (analysis.overview.trim()) {
               <article class="analysis-section">
                 <h2>UNA MIRADA GENERAL</h2>
                 <p>{{ analysis.overview }}</p>
               </article>
             }
-            @if (analysis.best_moment?.trim()) {
+            @if (analysis.best_moment.trim()) {
               <article class="analysis-section">
                 <h2>LO MEJOR DE HOY</h2>
                 <p>{{ analysis.best_moment }}</p>
               </article>
             }
-            @if (analysis.reflection?.trim()) {
+            @if (analysis.reflection.trim()) {
               <article class="analysis-section">
                 <h2>UNA REFLEXIÓN</h2>
                 <p>{{ analysis.reflection }}</p>
               </article>
             }
-            @if (analysis.improvement?.trim()) {
+            @if (analysis.improvement.trim()) {
               <article class="analysis-section">
                 <h2>ALGO QUE PUEDES MEJORAR</h2>
                 <p>{{ analysis.improvement }}</p>
               </article>
             }
-            @if (analysis.intention?.trim()) {
+            @if (analysis.intention.trim()) {
               <article class="analysis-section">
                 <h2>PARA MAÑANA</h2>
                 <p>{{ analysis.intention }}</p>
