@@ -7,7 +7,7 @@ import { HomeComponent } from './home.component';
 describe('HomeComponent', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let router: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> };
-  let auth: { user: ReturnType<typeof signal> };
+  let auth: { user: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     api = {
@@ -20,7 +20,7 @@ describe('HomeComponent', () => {
       getAnalysis: vi.fn()
     };
     router = { navigateByUrl: vi.fn(), navigate: vi.fn() };
-    auth = { user: signal({ id: 'user-1', username: 'ivan' }) };
+    auth = { user: vi.fn(() => ({ id: 'user-1', username: 'ivan' })) };
 
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
