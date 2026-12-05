@@ -1,28 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
   let auth: { login: ReturnType<typeof vi.fn>; errorMessage: ReturnType<typeof vi.fn> };
-  let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+  let router: Router;
 
   beforeEach(async () => {
     auth = {
       login: vi.fn().mockResolvedValue(undefined),
       errorMessage: vi.fn().mockReturnValue('No se ha podido iniciar sesión.')
     };
-    router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: AuthService, useValue: auth },
-        { provide: Router, useValue: router }
+        provideRouter([])
       ]
     }).compileComponents();
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   });
 
   it('starts with an invalid form and does not call authentication', async () => {
