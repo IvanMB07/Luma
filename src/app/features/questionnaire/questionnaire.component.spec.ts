@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
+import { DailyReviewApiService } from '../../core/services/daily-review-api['service']';
 import { QuestionnaireComponent } from './questionnaire.component';
 
 describe('QuestionnaireComponent', () => {
@@ -126,8 +126,8 @@ describe('QuestionnaireComponent', () => {
   });
 
   it('does not start a second review when one already exists for the active date', async () => {
-    api.getTodayReview.mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1' });
-    api.getAnalysis.mockResolvedValue({
+    api['getTodayReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1' });
+    api['getAnalysis'].mockResolvedValue({
       id: 'analysis-1', status: 'completed', review_date: '2026-12-05', content: null
     });
     const component = createComponent();
@@ -136,12 +136,12 @@ describe('QuestionnaireComponent', () => {
 
     expect(component.screen()).toBe('analysis');
     expect(component.existingReviewNotice()).toBe(true);
-    expect(api.getTodayReview).toHaveBeenCalledOnce();
-    expect(api.completeReview).not.toHaveBeenCalled();
+    expect(api['getTodayReview']).toHaveBeenCalledOnce();
+    expect(api['completeReview']).not.toHaveBeenCalled();
   });
 
   it('reports an unavailable backend when checking for an existing review fails', async () => {
-    api.getTodayReview.mockRejectedValue(new Error('offline'));
+    api['getTodayReview'].mockRejectedValue(new Error('offline'));
     const component = createComponent();
 
     await component.start();
@@ -155,10 +155,10 @@ describe('QuestionnaireComponent', () => {
   it('persists the completed answers and starts analysis with the same review date', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-06T05:30:00.000Z'));
-    api.completeReview.mockResolvedValue({
+    api['completeReview'].mockResolvedValue({
       reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending'
     });
-    api.getAnalysis.mockResolvedValue({
+    api['getAnalysis'].mockResolvedValue({
       id: 'analysis-1', status: 'completed', review_date: '2026-12-06',
       content: {
         headline: 'Un día valioso', overview: 'Resumen', best_moment: 'Un momento',
@@ -173,7 +173,7 @@ describe('QuestionnaireComponent', () => {
 
     component.finish();
     await vi.advanceTimersByTimeAsync(1450);
-        const [reviewDate, answers] = api.completeReview.mock.calls[0];
+        const [reviewDate, answers] = api['completeReview'].mock.calls[0];
     expect(reviewDate).toBe('2026-12-06');
     expect(answers).toEqual(expect.arrayContaining([
       expect.objectContaining({
