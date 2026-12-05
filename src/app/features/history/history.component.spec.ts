@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 import { Router } from '@angular/router';
 import { DailyReviewApiService, ReviewHistoryEntry } from '../../core/services/daily-review-api.service';
 import { HistoryComponent } from './history.component';
@@ -25,6 +26,7 @@ describe('HistoryComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HistoryComponent],
       providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: DailyReviewApiService, useValue: api },
         { provide: Router, useValue: router }
       ]
