@@ -624,7 +624,6 @@
 }
 .emotion-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .emotion-grid .choice-option { min-height: 50px; }
-.emotion-grid .choice-option:last-child { grid-column: 1 / -1; }
 .question-actions {
   display: flex;
   align-items: center;
