@@ -115,8 +115,7 @@ describe('QuestionnaireComponent', () => {
     const draft = JSON.parse(localStorage.getItem('luma:questionnaire-draft')!);
     expect(draft.answers[question.id].value).toBe(5);
 
-    TestBed.resetTestingModule();
-    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+        localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
       ...draft, date: '2000-01-01'
     }));
     const stale = createComponent();
