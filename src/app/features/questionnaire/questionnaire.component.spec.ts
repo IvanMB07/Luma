@@ -170,9 +170,7 @@ describe('QuestionnaireComponent', () => {
 
     component.finish();
     await vi.advanceTimersByTimeAsync(1450);
-    await vi.waitFor(() => expect(api.completeReview).toHaveBeenCalled());
-
-    const [reviewDate, answers] = api.completeReview.mock.calls[0];
+        const [reviewDate, answers] = api.completeReview.mock.calls[0];
     expect(reviewDate).toBe('2026-12-06');
     expect(answers).toEqual(expect.arrayContaining([
       expect.objectContaining({
