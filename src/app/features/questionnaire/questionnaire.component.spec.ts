@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DailyReviewApiService } from '../../core/services/daily-review-api['service']';
+import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
 import { QuestionnaireComponent } from './questionnaire.component';
 
 describe('QuestionnaireComponent', () => {
