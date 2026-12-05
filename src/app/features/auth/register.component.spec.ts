@@ -66,7 +66,7 @@ describe('RegisterComponent', () => {
 
     await component.submit();
 
-    expect(auth.register).toHaveBeenCalledOnce();
+    expect(auth.register).toHaveBeenCalledTimes(1);
     expect(auth.register).toHaveBeenCalledWith('ivan', 'long-enough-password');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
     expect(component.submitting()).toBe(false);
