@@ -32,7 +32,10 @@ describe('StatisticsComponent', () => {
     api = { getReviewSummary: vi.fn().mockResolvedValue(summary) };
     await TestBed.configureTestingModule({
       imports: [StatisticsComponent],
-      providers: [{ provide: DailyReviewApiService, useValue: api }]
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
+        { provide: DailyReviewApiService, useValue: api }
+      ]
     }).compileComponents();
   });
 
