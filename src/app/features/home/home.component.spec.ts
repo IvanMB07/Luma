@@ -39,7 +39,7 @@ describe('HomeComponent', () => {
 
     await vi.waitFor(() => expect(component.state()).toBe('empty'));
 
-    expect(api.getTodayReview).toHaveBeenCalledOnce();
+    expect(api.getTodayReview).toHaveBeenCalledTimes(1);
     expect(api.getReviewSummary).toHaveBeenCalledOnce();
     expect(api.getWeeklySummary).toHaveBeenCalledOnce();
     expect(component.weeklySummary()).toBeNull();
