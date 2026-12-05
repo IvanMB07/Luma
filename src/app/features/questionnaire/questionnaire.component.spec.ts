@@ -149,6 +149,48 @@ describe('QuestionnaireComponent', () => {
     expect(component.isTransitioning()).toBe(false);
   });
 
+  it('persists the completed answers and starts analysis with the same review date', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-06T05:30:00.000Z'));
+    api.completeReview.mockResolvedValue({
+      reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending'
+    });
+    api.getAnalysis.mockResolvedValue({
+      id: 'analysis-1', status: 'completed', review_date: '2026-12-06',
+      content: {
+        headline: 'Un día valioso', overview: 'Resumen', best_moment: 'Un momento',
+        reflection: 'Reflexión', improvement: 'Mejora', intention: 'Intención'
+      }
+    });
+    const component = createComponent();
+    const rating = component.questions().find(question => question.id === 'day-rating')!;
+    const memory = component.questions().find(question => question.id === 'memory')!;
+    component.setValue(rating, 5);
+    component.setDetail(memory, '  Un recuerdo importante.  ');
+
+    component.finish();
+    await vi.advanceTimersByTimeAsync(1450);
+    await vi.waitFor(() => expect(api.completeReview).toHaveBeenCalled());
+
+    const [reviewDate, answers] = api.completeReview.mock.calls[0];
+    expect(reviewDate).toBe('2026-12-06');
+    expect(answers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        questionId: 'day-rating', value: 5, questionType: 'scale', section: 'daily'
+      }),
+      expect.objectContaining({
+        questionId: 'memory', value: null, detail: 'Un recuerdo importante.',
+        questionType: 'text', section: 'reflection'
+      })
+    ]));
+    expect(JSON.parse(localStorage.getItem('luma:last-completed-review')!).date).toBe('2026-12-06');
+    expect(localStorage.getItem('luma:questionnaire-draft')).toBeNull();
+    expect(component.screen()).toBe('analysis');
+    expect(component.analysisStatus()).toBe('completed');
+    expect(component.analysisContent()?.headline).toBe('Un día valioso');
+    expect(component.isTransitioning()).toBe(false);
+  });
+
   it('renders an alternative emotion detail as the displayed answer', () => {
     const component = createComponent();
     const question = component.questions().find(item => item.id === 'main-emotion')!;
