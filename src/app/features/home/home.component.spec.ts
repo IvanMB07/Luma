@@ -1,13 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;
-  let router: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> };
+  let router: Router;
   let auth: { user: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
@@ -20,18 +19,19 @@ describe('HomeComponent', () => {
       }),
       getAnalysis: vi.fn()
     };
-    router = { navigateByUrl: vi.fn(), navigate: vi.fn() };
     auth = { user: vi.fn(() => ({ id: 'user-1', username: 'ivan' })) };
 
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: DailyReviewApiService, useValue: api },
         { provide: AuthService, useValue: auth },
-        { provide: Router, useValue: router }
+        provideRouter([])
       ]
     }).compileComponents();
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   });
 
   it('renders the empty state without waiting for the weekly summary', async () => {
