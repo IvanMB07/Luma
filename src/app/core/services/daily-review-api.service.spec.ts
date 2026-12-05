@@ -18,7 +18,7 @@ describe('DailyReviewApiService', () => {
   afterEach(() => http.verify());
 
   it('submits the selected review date and answers with credentials', async () => {
-    const answers = [{ questionId: 'rating', value: 4, questionType: 'scale', section: 'daily' }];
+    const answers = [{ questionId: 'rating', questionVersion: 1, questionText: 'Valoración', value: 4, questionType: 'scale', section: 'daily' }];
     const result = service.completeReview('2026-12-05', answers);
 
     const request = http.expectOne('/api/reviews');
