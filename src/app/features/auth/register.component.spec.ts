@@ -1,28 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RegisterComponent } from './register.component';
 
 describe('RegisterComponent', () => {
   let auth: { register: ReturnType<typeof vi.fn>; errorMessage: ReturnType<typeof vi.fn> };
-  let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+  let router: Router;
 
   beforeEach(async () => {
     auth = {
       register: vi.fn().mockResolvedValue(undefined),
       errorMessage: vi.fn().mockReturnValue('No se ha podido crear la cuenta.')
     };
-    router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
       imports: [RegisterComponent],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, queryParamMap: { get: () => null }, fragment: null } } },
         { provide: AuthService, useValue: auth },
-        { provide: Router, useValue: router }
+        provideRouter([])
       ]
     }).compileComponents();
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   });
 
   it('requires a valid username and a password of at least 12 characters', () => {
