@@ -60,6 +60,13 @@
     } @else {
       @if (weeklyNarrative() && weeklySummaryIsCurrent()) {
         <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+      } @else if (weeklySummaryLoadError()) {
+        @if (weeklyNarrative()) {
+          <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+          <p class="summary-empty">No hemos podido actualizar el resumen. Este es el último contenido disponible.</p>
+        } @else {
+          <p class="weekly-narrative">No hemos podido cargar el resumen de esta semana. Tus revisiones siguen guardadas.</p>
+        }
       } @else if (weeklySummaryStatus() === 'pending' || weeklySummaryStatus() === 'generating') {
         <p class="weekly-narrative weekly-narrative-loading">Estamos preparando una mirada a tu semana…</p>
       } @else if (weeklySummaryStatus() === 'error' && weeklyNarrative()) {
