@@ -548,15 +548,43 @@ export async function getReviewHistory(database: D1Database, userId: string, lim
 }
 
 
-const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v1";
+const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v2";
 
-interface WeeklyContextRow {
+export interface WeeklyContextRow {
 	review_id: string;
 	review_date: string;
 	question_key: string;
 	wording: string;
 	value_json: string;
 	detail: string | null;
+}
+
+export function buildWeeklySummaryContext(
+	rows: WeeklyContextRow[],
+	weekStart: string,
+	weekEnd: string,
+) {
+	const reviewIds = new Set(rows.map((row) => row.review_id));
+	const reviews = rows.flatMap((row) => {
+		const parsedAnswer = JSON.parse(row.value_json) as unknown;
+		const answer = typeof parsedAnswer === "string" ? parsedAnswer.trim() : parsedAnswer;
+		const detail = row.detail?.trim() || undefined;
+		if ((answer === null || answer === "") && !detail) return [];
+		return [{
+			date: row.review_date,
+			questionKey: row.question_key,
+			question: row.wording,
+			answer,
+			...(detail ? { detail } : {}),
+		}];
+	});
+
+	return {
+		weekStart,
+		weekEnd,
+		daysRecorded: reviewIds.size,
+		reviews,
+	};
 }
 
 interface WeeklySummaryRecord {
@@ -596,20 +624,12 @@ export async function requestWeeklySummary(
 		 INNER JOIN question_versions ON question_versions.id = answers.question_version_id
 		 WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
 		   AND daily_reviews.review_date BETWEEN ? AND ?
-		   AND questions.question_key IN ('day-rating', 'main-emotion', 'energy', 'rest', 'physical-activity', 'social-time', 'learning', 'goals', 'progress', 'self-care', 'important-event')
 		 ORDER BY daily_reviews.review_date ASC, questions.position ASC`
 	).bind(userId, weekStart, weekEnd).all<WeeklyContextRow>();
 
 	const rows = rowsResult.results ?? [];
-	const reviewIds = [...new Set(rows.map(row => row.review_id))];
-	const contextData = rows.map(row => ({
-		date: row.review_date,
-		questionKey: row.question_key,
-		question: row.wording,
-		answer: JSON.parse(row.value_json) as unknown,
-		detail: row.detail?.trim() || undefined
-	}));
-	const contextJson = JSON.stringify({ weekStart, weekEnd, daysRecorded: reviewIds.length, reviews: contextData });
+	const weeklyContext = buildWeeklySummaryContext(rows, weekStart, weekEnd);
+	const contextJson = JSON.stringify(weeklyContext);
 	const contextHash = await sha256(WEEKLY_SUMMARY_PROMPT_VERSION + ":" + contextJson);
 	const now = new Date().toISOString();
 
@@ -691,10 +711,10 @@ async function generateWeeklySummary(
 		const systemPrompt = [
 			"Eres la voz editorial de Luma, un diario personal cálido, sereno y honesto. Redactas un único texto breve para el inicio de la aplicación que ayude a la persona a entender cómo está transcurriendo su semana.",
 			"Escribe en español natural de España, en segunda persona, con un tono humano, cercano y reflexivo. El resultado debe tener entre 70 y 120 palabras, en un solo párrafo, sin título, listas, viñetas, emojis ni recomendaciones genéricas.",
-			"Utiliza exclusivamente los registros incluidos en el contexto. Integra de forma natural la valoración del día, energía, descanso, emociones, relaciones, actividad física, aprendizaje, objetivos y autocuidado cuando existan datos relevantes.",
+			"Utiliza exclusivamente los registros incluidos en el contexto. Integra de forma natural tanto las respuestas estructuradas como las narrativas: recuerdos (memory), mejoras expresadas (improvement), intenciones para mañana (tomorrow), notas adicionales (additional-notes), acontecimientos importantes (important-event), preocupaciones (worries) y cambios que la persona haría al repetir el día (repeat-day). Aprovecha también el detalle de respuestas como aprendizaje y objetivos cuando esté disponible.",
 			"Empieza situando la semana según el número real de días registrados. Con un solo día, habla únicamente de ese día y deja claro que todavía es pronto para hablar de tendencias. Con dos o tres días, habla de primeras impresiones, nunca de patrones consolidados. Solo describe evolución o tendencias si hay suficientes registros que realmente las respalden.",
-			"No inventes experiencias, motivos, relaciones, causas, estados emocionales ni progresos. No conviertas valores aislados en diagnósticos ni afirmes que una variable ha mejorado o empeorado sin comparación temporal válida.",
-			"Reconoce aspectos positivos con naturalidad, sin elogios vacíos. Si aparecen dificultades, menciónalas con tacto y sin dramatizar. No fuerces un aspecto negativo si los datos no lo sugieren, ni una conclusión optimista si no está respaldada.",
+			"Cada respuesta narrativa pertenece a la fecha que aparece junto a ella: no mezcles acontecimientos, recuerdos, preocupaciones ni planes de días distintos. No atribuyas a una fecha algo registrado en otra. No inventes experiencias, motivos, relaciones, causas, estados emocionales ni progresos. No conviertas valores aislados en diagnósticos ni afirmes que una variable ha mejorado o empeorado sin comparación temporal válida.",
+			"Da espacio a los recuerdos positivos y a los momentos que la persona ha querido conservar, sin convertirlos en elogios vacíos ni exagerar su importancia. Trata las preocupaciones y dificultades con tacto. Las intenciones y respuestas sobre repetir el día deben conservar su sentido original, sin transformarlas en compromisos ni reproches.",
 			"Si faltan datos de un área, sencillamente no la menciones. Si hay pocos registros, prioriza una observación prudente sobre el momento actual y evita rellenar para alcanzar una extensión artificial.",
 			"Devuelve exclusivamente un objeto JSON con una propiedad 'summary' de tipo string."
 		].join(" ");
