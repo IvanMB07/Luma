@@ -313,7 +313,7 @@ describe("Weekly AI home summary", () => {
 		await waitOnExecutionContext(context);
 
 		expect(response.status).toBe(200);
-		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13", {
+		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13&contextHash=" + firstBody.contextHash, {
 			headers: { Cookie: cookie },
 		});
 		await expect(status.json()).resolves.toMatchObject({ status: "completed" });
@@ -339,7 +339,7 @@ describe("Weekly AI home summary", () => {
 		});
 		expect(first.status).toBe(200);
 		const firstBody = await first.json() as {
-			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean; contextHash: string;
 		};
 		expect(firstBody).toMatchObject({
 			status: "completed",
@@ -367,6 +367,8 @@ describe("Weekly AI home summary", () => {
 			status: "completed",
 			content: firstBody.content,
 			generatedAt: firstBody.generatedAt,
+			isCurrent: true,
+			contextHash: firstBody.contextHash,
 		});
 		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
 	});
