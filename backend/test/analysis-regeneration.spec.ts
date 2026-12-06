@@ -1,6 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
+import { generateDailyAnalysis } from "../src/modules/analysis/analysis.service";
 
 async function resetUsers(): Promise<void> {
   await env.luma_db.prepare("DELETE FROM users").run();
@@ -205,6 +206,47 @@ describe("POST /api/analyses/:id/regenerate", () => {
       "SELECT status FROM daily_analyses WHERE id = ?",
     ).bind(analysisId).first<{ status: string }>();
     expect(completed?.status).toBe("completed");
+  });
+
+
+  it("atomically allows only one worker to claim a pending generation", async () => {
+    const owner = await register("analysis-atomic-claim");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    await env.luma_db.prepare(
+      "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, created_at) VALUES (?, ?, 'user', 'pending', ?)",
+    ).bind(crypto.randomUUID(), analysisId, new Date().toISOString()).run();
+
+    let aiCalls = 0;
+    const ai = {
+      run: async () => {
+        aiCalls += 1;
+        return {
+          response: JSON.stringify({
+            headline: "Un día tranquilo",
+            overview: "Has terminado una práctica y te has sentido tranquilo.",
+            best_moment: "Terminar una práctica.",
+            reflection: "El día combina calma y avance.",
+            improvement: "",
+            intention: "",
+          }),
+        };
+      },
+    };
+
+    await Promise.all([
+      generateDailyAnalysis(env.luma_db, ai, owner.userId, analysisId),
+      generateDailyAnalysis(env.luma_db, ai, owner.userId, analysisId),
+    ]);
+
+    expect(aiCalls).toBe(1);
+    const generation = await env.luma_db.prepare(
+      "SELECT status FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(generation?.status).toBe("succeeded");
+    const versions = await env.luma_db.prepare(
+      "SELECT COUNT(*) AS total FROM analysis_versions WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ total: number }>();
+    expect(versions?.total).toBe(2);
   });
 
   it("requires an authenticated session and accepts only POST", async () => {
