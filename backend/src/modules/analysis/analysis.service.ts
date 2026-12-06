@@ -1,4 +1,5 @@
 import { DAILY_ANALYSIS_PROMPT_V6 } from "./analysis-prompts";
+import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const PROMPT_VERSION = "daily-reflection-v6-grounded";
@@ -619,7 +620,7 @@ export async function getReviewHistory(database: D1Database, userId: string, lim
 }
 
 
-const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v2";
+const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v3";
 
 export interface WeeklyContextRow {
 	review_id: string;
@@ -779,16 +780,7 @@ async function generateWeeklySummary(
 			return;
 		}
 
-		const systemPrompt = [
-			"Eres la voz editorial de Luma, un diario personal cálido, sereno y honesto. Redactas un único texto breve para el inicio de la aplicación que ayude a la persona a entender cómo está transcurriendo su semana.",
-			"Escribe en español natural de España, en segunda persona, con un tono humano, cercano y reflexivo. El resultado debe tener entre 70 y 120 palabras, en un solo párrafo, sin título, listas, viñetas, emojis ni recomendaciones genéricas.",
-			"Utiliza exclusivamente los registros incluidos en el contexto. Integra de forma natural tanto las respuestas estructuradas como las narrativas: recuerdos (memory), mejoras expresadas (improvement), intenciones para mañana (tomorrow), notas adicionales (additional-notes), acontecimientos importantes (important-event), preocupaciones (worries) y cambios que la persona haría al repetir el día (repeat-day). Aprovecha también el detalle de respuestas como aprendizaje y objetivos cuando esté disponible.",
-			"Empieza situando la semana según el número real de días registrados. Con un solo día, habla únicamente de ese día y deja claro que todavía es pronto para hablar de tendencias. Con dos o tres días, habla de primeras impresiones, nunca de patrones consolidados. Solo describe evolución o tendencias si hay suficientes registros que realmente las respalden.",
-			"Cada respuesta narrativa pertenece a la fecha que aparece junto a ella: no mezcles acontecimientos, recuerdos, preocupaciones ni planes de días distintos. No atribuyas a una fecha algo registrado en otra. No inventes experiencias, motivos, relaciones, causas, estados emocionales ni progresos. No conviertas valores aislados en diagnósticos ni afirmes que una variable ha mejorado o empeorado sin comparación temporal válida.",
-			"Da espacio a los recuerdos positivos y a los momentos que la persona ha querido conservar, sin convertirlos en elogios vacíos ni exagerar su importancia. Trata las preocupaciones y dificultades con tacto. Las intenciones y respuestas sobre repetir el día deben conservar su sentido original, sin transformarlas en compromisos ni reproches.",
-			"Si faltan datos de un área, sencillamente no la menciones. Si hay pocos registros, prioriza una observación prudente sobre el momento actual y evita rellenar para alcanzar una extensión artificial.",
-			"Devuelve exclusivamente un objeto JSON con una propiedad 'summary' de tipo string."
-		].join(" ");
+		const systemPrompt = WEEKLY_SUMMARY_SYSTEM_PROMPT;
 
 		const result = await ai.run(MODEL, {
 			messages: [
