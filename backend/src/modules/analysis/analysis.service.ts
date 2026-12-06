@@ -35,6 +35,12 @@ interface ContextAnswer {
 	detail: string | null;
 }
 
+function hasMeaningfulAnswer(row: ContextAnswer): boolean {
+	const value = JSON.parse(row.value_json) as unknown;
+	const hasValue = typeof value === "string" ? value.trim().length > 0 : value !== null;
+	return hasValue || Boolean(row.detail?.trim());
+}
+
 export function buildDailyAnalysisContext(
 	rows: ContextAnswer[],
 	targetReviewId: string,
@@ -46,9 +52,10 @@ export function buildDailyAnalysisContext(
 		answer: JSON.parse(row.value_json) as unknown,
 		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
 	});
-	const targetDay = rows.filter((row) => row.review_id === targetReviewId);
+	const meaningfulRows = rows.filter(hasMeaningfulAnswer);
+	const targetDay = meaningfulRows.filter((row) => row.review_id === targetReviewId);
 	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
-	for (const row of rows) {
+	for (const row of meaningfulRows) {
 		if (row.review_id === targetReviewId || row.review_date >= targetDate) continue;
 		const dayAnswers = previousDays.get(row.review_date) ?? [];
 		dayAnswers.push(serializeAnswer(row));
@@ -327,13 +334,9 @@ export async function generateDailyAnalysis(
 			.bind(userId, fromDate, reviewDate, targetReview.review_id, reviewDate)
 			.all<ContextAnswer>();
 
-		const contextRows = rows.results ?? [];
+		const contextRows = (rows.results ?? []).filter(hasMeaningfulAnswer);
 		const contextReviewIds = [...new Set(contextRows.map((row) => row.review_id))];
-		const currentAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
-		const meaningfulAnswers = currentAnswers.filter((row) => {
-			const value = JSON.parse(row.value_json) as unknown;
-			return (value !== null && value !== "") || Boolean(row.detail?.trim());
-		});
+		const meaningfulAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
 
 		if (meaningfulAnswers.length < 2) {
 			const finishedAt = new Date().toISOString();
