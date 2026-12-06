@@ -4,7 +4,7 @@ import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "../src/modules/analysis/weekly-sum
 describe("WEEKLY_SUMMARY_SYSTEM_PROMPT", () => {
   it("does not force repetitive introductions based on the number of recorded days", () => {
     expect(WEEKLY_SUMMARY_SYSTEM_PROMPT).toContain("no sigas una fórmula fija");
-    expect(WEEKLY_SUMMARY_SYSTEM_PROMPT).toContain("no empieces anunciando cuántos días se han registrado");
+    expect(WEEKLY_SUMMARY_SYSTEM_PROMPT).toContain("ni empieces anunciando cuántos días se han registrado");
     expect(WEEKLY_SUMMARY_SYSTEM_PROMPT).toContain("Con solo un día...");
     expect(WEEKLY_SUMMARY_SYSTEM_PROMPT).toContain("Con solo dos días...");
   });
