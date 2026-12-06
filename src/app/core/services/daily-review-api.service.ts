@@ -51,6 +51,13 @@ export interface ReviewSummaryResponse {
   reviews: ReviewSummaryEntry[];
 }
 
+export interface ReviewCalendarEntry {
+  reviewDate: string;
+  analysisId: string;
+  status: AnalysisStatus;
+  headline: string | null;
+}
+
 export interface ReviewHistoryEntry {
   reviewDate: string;
   analysisId: string;
@@ -104,6 +111,13 @@ export class DailyReviewApiService {
     if (contextHash) params.set('contextHash', contextHash);
     return firstValueFrom(this.http.get<WeeklySummaryResponse>(
       `/api/reviews/weekly-summary/status?${params.toString()}`,
+      { withCredentials: true }
+    ));
+  }
+
+  getReviewCalendar(month: string): Promise<ReviewCalendarEntry[]> {
+    return firstValueFrom(this.http.get<ReviewCalendarEntry[]>(
+      `/api/reviews/history/calendar?month=${encodeURIComponent(month)}`,
       { withCredentials: true }
     ));
   }
