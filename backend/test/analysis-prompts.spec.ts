@@ -1,121 +1,64 @@
-
 import { describe, expect, it } from "vitest";
-import { DAILY_ANALYSIS_PROMPT_V6 } from "../src/modules/analysis/analysis-prompts";
+import { DAILY_ANALYSIS_PROMPT_V7 } from "../src/modules/analysis/analysis-prompts";
 
-describe("DAILY_ANALYSIS_PROMPT_V6", () => {
-    const prompt = DAILY_ANALYSIS_PROMPT_V6;
+describe("DAILY_ANALYSIS_PROMPT_V7", () => {
+    const prompt = DAILY_ANALYSIS_PROMPT_V7;
 
     it("exports a non-empty prompt", () => {
         expect(prompt).toBeTypeOf("string");
-        expect(prompt.length).toBeGreaterThan(1000);
+        expect(prompt.length).toBeGreaterThan(3000);
     });
 
-    it("defines the target day as the exclusive source of daily events", () => {
-        expect(prompt).toContain("target_date, target_day y previous_days");
-        expect(prompt).toContain(
-            "Construye el análisis a partir de target_day."
-        );
-        expect(prompt).toContain(
-            "No atribuyas al día objetivo acontecimientos que aparecen únicamente en previous_days."
-        );
-        expect(prompt).toContain(
-            "No mezcles acontecimientos de distintos días, aunque estén relacionados."
-        );
+    it("reads the complete target day as a coherent narrative", () => {
+        expect(prompt).toContain("Lee las respuestas como un conjunto coherente");
+        expect(prompt).toContain("considera todas las respuestas de target_day");
+        expect(prompt).toContain("No limites cada apartado a una única pregunta predeterminada.");
+        expect(prompt).toContain("No omitas una respuesta relevante");
     });
 
-    it("preserves explicit temporal references", () => {
-        expect(prompt).toContain(
-            "Respeta las referencias temporales expresadas por la persona"
-        );
-        expect(prompt).toContain(
-            "no lo presentes como un acontecimiento de ese día."
-        );
-        expect(prompt).toContain(
-            "No inventes una fecha ni deduzcas cuándo ocurrió."
-        );
+    it("uses details even when an answer is not null", () => {
+        expect(prompt).toContain("Los campos detail son información contextual relevante incluso cuando answer también contiene un valor.");
+        expect(prompt).toContain("Integra ambos cuando se complementen");
+        expect(prompt).toContain("Si answer es null y existe detail");
     });
 
-    it("prohibits unsupported assumptions and invented emotions", () => {
-        expect(prompt).toContain(
-            "No inventes emociones, motivaciones, preocupaciones, aprendizajes, relaciones causales ni significados personales."
-        );
-        expect(prompt).toContain(
-            "No completes información ausente mediante suposiciones."
-        );
-        expect(prompt).toContain(
-            "Exprésalas con prudencia."
-        );
+    it("considers open text and complementary answers", () => {
+        expect(prompt).toContain("respuestas complementarias y notas adicionales");
+        expect(prompt).toContain("respuestas abiertas y notas");
     });
 
-    it("maps memory, improvement and tomorrow to their intended fields", () => {
-        expect(prompt).toContain(
-            "memory orienta el contenido de best_moment."
-        );
-        expect(prompt).toContain(
-            "improvement orienta el contenido de improvement."
-        );
-        expect(prompt).toContain(
-            "tomorrow orienta el contenido de intention."
-        );
+    it("preserves strict temporal separation", () => {
+        expect(prompt).toContain("target_day contiene exclusivamente las respuestas del día");
+        expect(prompt).toContain("No atribuyas al día objetivo acontecimientos que aparecen únicamente en previous_days.");
+        expect(prompt).toContain("No mezcles acontecimientos de distintos días");
+        expect(prompt).toContain("No inventes fechas ni deduzcas cuándo ocurrió.");
     });
 
-    it("allows empty fields when there is insufficient information", () => {
-        expect(prompt).toContain(
-            "devuelve improvement como una cadena vacía."
-        );
-        expect(prompt).toContain(
-            "devuelve intention como una cadena vacía."
-        );
-        expect(prompt).toContain(
-            "Puede ser una cadena vacía si no hay una reflexión suficientemente respaldada."
-        );
-        expect(prompt).toContain(
-            "utiliza una cadena vacía en lugar de inventar contenido."
-        );
+    it("allows best moment to emerge from any supported answer without fabrication", () => {
+        expect(prompt).toContain("memory orienta best_moment, pero no es su única fuente posible.");
+        expect(prompt).toContain("puedes seleccionar el momento más significativo");
+        expect(prompt).toContain("No inventes un momento para rellenar best_moment.");
     });
 
-    it("defines all six output fields", () => {
-        const fields = [
-            "headline",
-            "overview",
-            "best_moment",
-            "reflection",
-            "improvement",
-            "intention",
-        ];
+    it("retains grounded limits for improvement and intention", () => {
+        expect(prompt).toContain("No deduzcas problemas a partir de puntuaciones aisladas.");
+        expect(prompt).toContain("sin convertir posibilidades en compromisos");
+        expect(prompt).toContain("devuelve improvement como una cadena vacía.");
+        expect(prompt).toContain("devuelve intention como una cadena vacía.");
+    });
 
-        for (const field of fields) {
+    it("keeps a warm, specific editorial voice and useful length", () => {
+        expect(prompt).toContain("cálida y humana");
+        expect(prompt).toContain("conexiones que estén respaldadas");
+        expect(prompt).toContain("entre 150 y 210 palabras");
+        expect(prompt).toContain("La reflexión debe sentirse específica de ese día");
+    });
+
+    it("requires all six fields in valid JSON only", () => {
+        for (const field of ["headline", "overview", "best_moment", "reflection", "improvement", "intention"]) {
             expect(prompt).toContain(field);
         }
-    });
-
-    it("requires a valid JSON response without additional text", () => {
-        expect(prompt).toContain(
-            "Devuelve exclusivamente un objeto JSON válido"
-        );
-        expect(prompt).toContain(
-            "No incluyas Markdown, bloques de código, explicaciones ni texto fuera del JSON."
-        );
-    });
-
-    it("prioritizes natural and concise writing", () => {
-        expect(prompt).toContain(
-            "No conviertas cada día en una lección, un logro o una oportunidad de crecimiento."
-        );
-        expect(prompt).toContain(
-            "Evita repetir la misma información en overview, best_moment y reflection."
-        );
-        expect(prompt).toContain(
-            "entre 90 y 150 palabras."
-        );
-    });
-
-    it("explicitly rejects generic and exaggerated expressions", () => {
-        expect(prompt).toContain(
-            "No utilices elogios genéricos ni atribuyas cualidades personales a partir de un único acontecimiento."
-        );
-        expect(prompt).toContain(
-            "No fuerces una reflexión profunda cuando las respuestas solo describen un día sencillo."
-        );
+        expect(prompt).toContain("objeto JSON válido");
+        expect(prompt).toContain("No incluyas Markdown, bloques de código, explicaciones ni texto fuera del JSON.");
     });
 });
