@@ -23,7 +23,7 @@ describe("DAILY_ANALYSIS_PROMPT_V7", () => {
     });
 
     it("considers open text and complementary answers", () => {
-        expect(prompt).toContain("respuestas complementarias y notas adicionales");
+        expect(prompt).toContain("preguntas complementarias y notas adicionales");
         expect(prompt).toContain("respuestas abiertas y notas");
     });
 
@@ -49,7 +49,7 @@ describe("DAILY_ANALYSIS_PROMPT_V7", () => {
 
     it("keeps a warm, specific editorial voice and useful length", () => {
         expect(prompt).toContain("cálida y humana");
-        expect(prompt).toContain("conexiones que estén respaldadas");
+        expect(prompt).toContain("conexiones respaldadas");
         expect(prompt).toContain("entre 150 y 210 palabras");
         expect(prompt).toContain("La reflexión debe sentirse específica de ese día");
     });
