@@ -162,11 +162,11 @@ describe("generateDailyAnalysis", () => {
     const systemMessage = request.messages.find((message) => message.role === "system");
     expect(systemMessage?.content).toContain("Lee las respuestas como un conjunto coherente");
     expect(systemMessage?.content).toContain("Los campos detail son información contextual relevante incluso cuando answer también contiene un valor.");
-    expect(systemMessage?.content).toContain("Construye el análisis a partir de target_day.");
+    expect(systemMessage?.content).toContain("target_day contiene exclusivamente las respuestas del día");
     expect(systemMessage?.content).toContain("No mezcles acontecimientos de distintos días");
     expect(systemMessage?.content).toContain("No inventes emociones, motivaciones");
-    expect(systemMessage?.content).toContain("memory orienta el contenido de best_moment.");
-    expect(systemMessage?.content).toContain("Si no hay ninguna intención expresada, devuelve intention como una cadena vacía.");
+    expect(systemMessage?.content).toContain("memory orienta best_moment, pero no es su única fuente posible.");
+    expect(systemMessage?.content).toContain("Si no hay ninguna intención expresada para el día siguiente, devuelve intention como una cadena vacía.");
     expect(aiRun.mock.calls[0][0]).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     const aiOptions = aiRun.mock.calls[0][1] as { temperature: number; max_tokens: number };
     expect(aiOptions.temperature).toBe(0.55);
