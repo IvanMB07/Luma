@@ -134,6 +134,7 @@ describe('HistoryComponent', () => {
     const dayCells = component.calendarCells.filter(cell => cell !== null);
     expect(dayCells).toHaveLength(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate());
     expect(dayCells.find(cell => cell?.date === dateKey(5))?.entry).toEqual(entries[0]);
+    expect(component.savedDaysCount).toBe(entries.length);
   });
 
   it('formats a review date as a Spanish calendar date', () => {
