@@ -7,6 +7,7 @@ import {
 	getReviewSummary,
 	getReviewHistory,
 	requestWeeklySummary,
+	recoverStaleAnalysisGeneration,
 	requestAnalysisRegeneration,
 	type WorkersAiBinding,
 } from "./analysis.service";
@@ -139,6 +140,10 @@ export async function handleAnalysisRequest(
 	const match = url.pathname.match(/^\/api\/analyses\/([a-f0-9-]{36})$/i);
 	if (match) {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const recovered = await recoverStaleAnalysisGeneration(database, session.user.id, match[1]);
+		if (recovered) {
+			context.waitUntil(generateDailyAnalysis(database, ai, session.user.id, match[1]));
+		}
 		const analysis = await getAnalysis(database, session.user.id, match[1]);
 		if (!analysis) return json({ error: "No se ha encontrado el análisis." }, 404, session.responseHeaders);
 		let content: unknown = null;
