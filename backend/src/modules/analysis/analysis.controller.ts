@@ -43,6 +43,44 @@ export async function handleAnalysisRequest(
 	const session = await getSessionUser(database, request, url);
 	if (!session) return json({ error: "No hay una sesión activa." }, 401);
 
+	if (url.pathname === "/api/settings/custom-emotions") {
+		if (request.method === "GET") {
+			const row = await database.prepare(
+				"SELECT custom_emotions_json FROM user_settings WHERE user_id = ?",
+			).bind(session.user.id).first<{ custom_emotions_json: string }>();
+			let customEmotions: string[] = [];
+			try {
+				const parsed: unknown = JSON.parse(row?.custom_emotions_json ?? "[]");
+				if (Array.isArray(parsed)) customEmotions = parsed.filter((item): item is string => typeof item === "string");
+			} catch {
+				customEmotions = [];
+			}
+			return json({ customEmotions }, 200, session.responseHeaders);
+		}
+		if (request.method !== "PUT") {
+			return json({ error: "Method not allowed" }, 405, { Allow: "GET, PUT" });
+		}
+		const body = await readJson(request);
+		if (!body || !Array.isArray(body.customEmotions) || body.customEmotions.length > 20 ||
+			body.customEmotions.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 40)) {
+			return json({ error: "La lista de emociones no es válida." }, 400, session.responseHeaders);
+		}
+		const customEmotions: string[] = [];
+		const seen = new Set<string>();
+		for (const item of body.customEmotions as string[]) {
+			const emotion = item.trim();
+			const key = emotion.toLocaleLowerCase("es-ES");
+			if (!seen.has(key)) {
+				seen.add(key);
+				customEmotions.push(emotion);
+			}
+		}
+		await database.prepare(
+			"UPDATE user_settings SET custom_emotions_json = ?, updated_at = ? WHERE user_id = ?",
+		).bind(JSON.stringify(customEmotions), new Date().toISOString(), session.user.id).run();
+		return json({ customEmotions }, 200, session.responseHeaders);
+	}
+
 	if (url.pathname === "/api/reviews/weekly-summary/status") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		const date = url.searchParams.get("date");
