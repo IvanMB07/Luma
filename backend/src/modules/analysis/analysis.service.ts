@@ -678,6 +678,33 @@ export interface WeeklySummaryResult {
 	isCurrent: boolean;
 }
 
+export interface WeeklySummaryStatusResult {
+	weekStart: string;
+	weekEnd: string;
+	status: "pending" | "generating" | "completed" | "error";
+	content: string | null;
+	generatedAt: string | null;
+}
+
+export async function getWeeklySummaryStatus(
+	database: D1Database,
+	userId: string,
+	weekStart: string,
+	weekEnd: string,
+): Promise<WeeklySummaryStatusResult> {
+	const record = await database.prepare(
+		"SELECT status, content, generated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+	).bind(userId, weekStart).first<Pick<WeeklySummaryRecord, "status" | "content" | "generated_at">>();
+
+	return {
+		weekStart,
+		weekEnd,
+		status: record?.status ?? "pending",
+		content: record?.content ?? null,
+		generatedAt: record?.generated_at ?? null,
+	};
+}
+
 export async function requestWeeklySummary(
 	database: D1Database,
 	ai: WorkersAiBinding,
@@ -708,6 +735,20 @@ export async function requestWeeklySummary(
 	let record = await database.prepare(
 		"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
 	).bind(userId, weekStart).first<WeeklySummaryRecord>();
+
+	// Recover a generation that likely exceeded waitUntil's execution window or was interrupted.
+	// updated_at acts as a lease token so an older worker cannot overwrite a newer attempt.
+	if (record?.status === "generating") {
+		const lastStartedAt = Date.parse(record.updated_at);
+		if (Number.isFinite(lastStartedAt) && Date.now() - lastStartedAt >= 2 * 60 * 1000) {
+			await database.prepare(
+				"UPDATE weekly_summaries SET status = 'pending', updated_at = ? WHERE user_id = ? AND week_start = ? AND status = 'generating' AND updated_at = ?"
+			).bind(now, userId, weekStart, record.updated_at).run();
+			record = await database.prepare(
+				"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+			).bind(userId, weekStart).first<WeeklySummaryRecord>();
+		}
+	}
 
 	if (!record) {
 		await database.prepare(
@@ -740,7 +781,7 @@ export async function requestWeeklySummary(
 			"UPDATE weekly_summaries SET status = 'generating', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'pending'"
 		).bind(now, userId, weekStart, contextHash).run();
 		if (claim.meta.changes > 0) {
-			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson));
+			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson, now));
 			record = { ...record, status: "generating", updated_at: now };
 		} else {
 			record = await database.prepare(
@@ -767,6 +808,7 @@ async function generateWeeklySummary(
 	weekEnd: string,
 	contextHash: string,
 	contextJson: string,
+	generationStartedAt: string,
 ): Promise<void> {
 	try {
 		const parsedContext = JSON.parse(contextJson) as {
@@ -775,8 +817,8 @@ async function generateWeeklySummary(
 		};
 		if (parsedContext.daysRecorded === 0) {
 			await database.prepare(
-				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash).run();
+				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash, generationStartedAt).run();
 			return;
 		}
 
@@ -809,12 +851,12 @@ async function generateWeeklySummary(
 
 		const generatedAt = new Date().toISOString();
 		await database.prepare(
-			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash).run();
+			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash, generationStartedAt).run();
 	} catch {
 		const failedAt = new Date().toISOString();
 		await database.prepare(
-			"UPDATE weekly_summaries SET status = 'error', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-		).bind(failedAt, userId, weekStart, contextHash).run();
+			"UPDATE weekly_summaries SET status = 'error', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+		).bind(failedAt, userId, weekStart, contextHash, generationStartedAt).run();
 	}
 }
