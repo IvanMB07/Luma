@@ -98,6 +98,13 @@ export class DailyReviewApiService {
     return firstValueFrom(this.http.get<WeeklySummaryResponse>(`/api/reviews/weekly-summary?date=${encodeURIComponent(date)}`, { withCredentials: true }));
   }
 
+  getWeeklySummaryStatus(date: string): Promise<Omit<WeeklySummaryResponse, 'isCurrent'>> {
+    return firstValueFrom(this.http.get<Omit<WeeklySummaryResponse, 'isCurrent'>>(
+      `/api/reviews/weekly-summary/status?date=${encodeURIComponent(date)}`,
+      { withCredentials: true }
+    ));
+  }
+
   getReviewHistory(): Promise<ReviewHistoryEntry[]> {
     return firstValueFrom(this.http.get<ReviewHistoryEntry[]>('/api/reviews/history', { withCredentials: true }));
   }
