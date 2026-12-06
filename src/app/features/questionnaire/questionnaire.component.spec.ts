@@ -13,7 +13,9 @@ describe('QuestionnaireComponent', () => {
       getAnalysis: vi.fn(),
       getTodayReview: vi.fn().mockResolvedValue(null),
       completeReview: vi.fn(),
-      regenerateAnalysis: vi.fn()
+      regenerateAnalysis: vi.fn(),
+      getCustomEmotions: vi.fn().mockResolvedValue({ customEmotions: [] }),
+      saveCustomEmotions: vi.fn().mockImplementation(async (customEmotions: string[]) => ({ customEmotions }))
     };
     router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
 
