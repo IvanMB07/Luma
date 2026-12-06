@@ -1,7 +1,7 @@
 <main class="page-shell">
   <header class="page-header">
     <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> TU HISTORIA, A TU RITMO</p>
-    <h1>Un día a la vez.</h1>
+    <h1>Tu día a día.</h1>
     <p class="intro">Un pequeño espacio para volver a lo que has vivido.</p>
   </header>
 
@@ -14,110 +14,101 @@
         <h2>{{ monthLabel }}</h2>
         <span class="month-subtitle">TU CALENDARIO PERSONAL</span>
       </div>
-      <button
-        type="button"
-        class="month-nav"
-        aria-label="Mes siguiente"
-        [disabled]="!canGoForward()"
+      <button type="button" class="month-nav" aria-label="Mes siguiente" [disabled]="!canGoForward()"
         (click)="changeMonth(1)">
         <span aria-hidden="true">›</span>
       </button>
     </div>
 
     @if (loading()) {
-      <p class="muted calendar-message">Cargando tus días…</p>
+    <p class="muted calendar-message">Cargando tus días…</p>
     } @else if (error()) {
-      <div class="calendar-message error-state">
-        <p>No hemos podido cargar este mes.</p>
-        <button type="button" (click)="loadMonth()">Intentar de nuevo</button>
-      </div>
+    <div class="calendar-message error-state">
+      <p>No hemos podido cargar este mes.</p>
+      <button type="button" (click)="loadMonth()">Intentar de nuevo</button>
+    </div>
     } @else {
-      <div class="calendar-grid" role="grid" [attr.aria-label]="'Calendario de ' + monthLabel">
-        @for (weekday of ['L', 'M', 'X', 'J', 'V', 'S', 'D']; track weekday) {
-          <span class="weekday" role="columnheader">{{ weekday }}</span>
-        }
-        @for (cell of calendarCells; track $index) {
-          @if (cell) {
-            <button
-              type="button"
-              class="calendar-day"
-              role="gridcell"
-              [class.has-entry]="!!cell.entry"
-              [class.selected]="selectedEntry()?.reviewDate === cell.date"
-              [class.today]="cell.isToday"
-              [disabled]="!cell.entry"
-              [attr.aria-label]="cell.entry ? formatDate(cell.date) + ', ' + statusLabel(cell.entry.status) : cell.dayNumber"
-              [attr.aria-pressed]="selectedEntry()?.reviewDate === cell.date"
-              (click)="cell.entry && selectDay(cell.entry)">
-              <span>{{ cell.dayNumber }}</span>
-              @if (cell.entry) {
-                <span class="day-indicator" aria-hidden="true"></span>
-              }
-            </button>
-          } @else {
-            <span class="calendar-placeholder" aria-hidden="true"></span>
-          }
-        }
-      </div>
-      <div class="calendar-footer">
-        <div class="calendar-legend">
-          <span class="legend-dot" aria-hidden="true"></span>
-          <span>Día con revisión</span>
-        </div>
-        <span class="saved-count">{{ savedDaysCount }} {{ savedDaysCount === 1 ? 'día guardado' : 'días guardados' }}</span>
-      </div>
-      @if (!entries().length) {
-        <p class="month-empty">No hay revisiones guardadas en este mes.</p>
+    <div class="calendar-grid" role="grid" [attr.aria-label]="'Calendario de ' + monthLabel">
+      @for (weekday of ['L', 'M', 'X', 'J', 'V', 'S', 'D']; track weekday) {
+      <span class="weekday" role="columnheader">{{ weekday }}</span>
       }
+      @for (cell of calendarCells; track $index) {
+      @if (cell) {
+      <button type="button" class="calendar-day" role="gridcell" [class.has-entry]="!!cell.entry"
+        [class.selected]="selectedEntry()?.reviewDate === cell.date" [class.today]="cell.isToday"
+        [disabled]="!cell.entry"
+        [attr.aria-label]="cell.entry ? formatDate(cell.date) + ', ' + statusLabel(cell.entry.status) : cell.dayNumber"
+        [attr.aria-pressed]="selectedEntry()?.reviewDate === cell.date" (click)="cell.entry && selectDay(cell.entry)">
+        <span>{{ cell.dayNumber }}</span>
+        @if (cell.entry) {
+        <span class="day-indicator" aria-hidden="true"></span>
+        }
+      </button>
+      } @else {
+      <span class="calendar-placeholder" aria-hidden="true"></span>
+      }
+      }
+    </div>
+    <div class="calendar-footer">
+      <div class="calendar-legend">
+        <span class="legend-dot" aria-hidden="true"></span>
+        <span>Día con revisión</span>
+      </div>
+      <span class="saved-count">{{ savedDaysCount }} {{ savedDaysCount === 1 ? 'día guardado' : 'días guardados'
+        }}</span>
+    </div>
+    @if (!entries().length) {
+    <p class="month-empty">No hay revisiones guardadas en este mes.</p>
+    }
     }
   </section>
 
   @if (selectedEntry(); as entry) {
-    <section class="detail-card" aria-live="polite">
-      <p class="detail-date">{{ formatDate(entry.reviewDate) }}</p>
-      <h2>{{ selectedAnalysis()?.content?.headline || entry.headline || 'Una revisión de tu día' }}</h2>
-      <p class="detail-status">{{ statusLabel(selectedAnalysis()?.status || entry.status) }}</p>
+  <section class="detail-card" aria-live="polite">
+    <p class="detail-date">{{ formatDate(entry.reviewDate) }}</p>
+    <h2>{{ selectedAnalysis()?.content?.headline || entry.headline || 'Una revisión de tu día' }}</h2>
+    <p class="detail-status">{{ statusLabel(selectedAnalysis()?.status || entry.status) }}</p>
 
-      @if (selectedLoading()) {
-        <p class="muted">Recuperando tu reflexión…</p>
-      } @else if (selectedError()) {
-        <p class="detail-note">No hemos podido recuperar el contenido de este día.</p>
-        <button type="button" class="detail-action" (click)="selectDay(entry)">Reintentar</button>
-      } @else if (selectedAnalysis()?.content; as content) {
-        @if (content.overview) {
-          <div class="detail-section">
-            <h3>Tu día</h3>
-            <p>{{ content.overview }}</p>
-          </div>
-        }
-        @if (content.best_moment) {
-          <div class="detail-section">
-            <h3>Un momento para recordar</h3>
-            <p>{{ content.best_moment }}</p>
-          </div>
-        }
-        @if (content.reflection) {
-          <div class="detail-section">
-            <h3>Una reflexión</h3>
-            <p>{{ content.reflection }}</p>
-          </div>
-        }
-        <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">
-          Abrir reflexión completa
-          <span aria-hidden="true">→</span>
-        </button>
-      } @else if (selectedAnalysis()?.status === 'insufficient_data') {
-        <p class="detail-note">Guardaste esta revisión, pero no había suficiente información para generar una reflexión.</p>
-      } @else if (selectedAnalysis()?.status === 'pending' || selectedAnalysis()?.status === 'generating') {
-        <p class="detail-note">Tu revisión está guardada. La reflexión todavía se está preparando.</p>
-      } @else if (selectedAnalysis()?.status === 'error') {
-        <p class="detail-note">La revisión está guardada, pero no se pudo generar la reflexión.</p>
-        <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">Consultar revisión</button>
-      } @else {
-        <p class="detail-note">La revisión está guardada. Puedes consultar su estado.</p>
-        <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">Consultar revisión</button>
-      }
-    </section>
+    @if (selectedLoading()) {
+    <p class="muted">Recuperando tu reflexión…</p>
+    } @else if (selectedError()) {
+    <p class="detail-note">No hemos podido recuperar el contenido de este día.</p>
+    <button type="button" class="detail-action" (click)="selectDay(entry)">Reintentar</button>
+    } @else if (selectedAnalysis()?.content; as content) {
+    @if (content.overview) {
+    <div class="detail-section">
+      <h3>Tu día</h3>
+      <p>{{ content.overview }}</p>
+    </div>
+    }
+    @if (content.best_moment) {
+    <div class="detail-section">
+      <h3>Un momento para recordar</h3>
+      <p>{{ content.best_moment }}</p>
+    </div>
+    }
+    @if (content.reflection) {
+    <div class="detail-section">
+      <h3>Una reflexión</h3>
+      <p>{{ content.reflection }}</p>
+    </div>
+    }
+    <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">
+      Abrir reflexión completa
+      <span aria-hidden="true">→</span>
+    </button>
+    } @else if (selectedAnalysis()?.status === 'insufficient_data') {
+    <p class="detail-note">Guardaste esta revisión, pero no había suficiente información para generar una reflexión.</p>
+    } @else if (selectedAnalysis()?.status === 'pending' || selectedAnalysis()?.status === 'generating') {
+    <p class="detail-note">Tu revisión está guardada. La reflexión todavía se está preparando.</p>
+    } @else if (selectedAnalysis()?.status === 'error') {
+    <p class="detail-note">La revisión está guardada, pero no se pudo generar la reflexión.</p>
+    <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">Consultar revisión</button>
+    } @else {
+    <p class="detail-note">La revisión está guardada. Puedes consultar su estado.</p>
+    <button type="button" class="detail-action" (click)="openAnalysis(entry.analysisId)">Consultar revisión</button>
+    }
+  </section>
   }
 </main>
 <app-navigation />

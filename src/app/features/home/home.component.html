@@ -13,41 +13,42 @@
 
   <section class="daily-card home-arrive" aria-live="polite">
     @if (state() === 'loading') {
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>Un momento para ti.</h2>
-      <p class="card-description">Estamos preparando tu espacio…</p>
+    <p class="card-label">TU DÍA, A SU RITMO</p>
+    <h2>Un momento para ti.</h2>
+    <p class="card-description">Estamos preparando tu espacio…</p>
     } @else if (state() === 'error') {
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>No hemos podido cargar tu día.</h2>
-      <p class="card-description">Comprueba tu conexión e inténtalo de nuevo.</p>
-      <button class="primary-action" type="button" (click)="loadToday()">Volver a intentar <span>→</span></button>
+    <p class="card-label">TU DÍA, A SU RITMO</p>
+    <h2>No hemos podido cargar tu día.</h2>
+    <p class="card-description">Comprueba tu conexión e inténtalo de nuevo.</p>
+    <button class="primary-action" type="button" (click)="loadToday()">Volver a intentar <span>→</span></button>
     } @else if (state() === 'reviewed') {
-      <h2>Hoy ya has estado aquí.</h2>
-      <p class="card-description">Tu revisión está guardada. Puedes volver a leer lo que has descubierto sobre tu día.</p>
-      @if (analysis()?.status === 'completed' && analysis()?.content; as content) {
-        <div class="analysis-preview">
-          <span class="preview-label">TU REFLEXIÓN</span>
-          <p>{{ content.headline }}</p>
-        </div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Volver a mi reflexión <span>→</span></button>
-      } @else if (analysis()?.status === 'pending' || analysis()?.status === 'generating') {
-        <div class="analysis-preview">
-          <span class="preview-label">TU REFLEXIÓN</span>
-          <p>Estamos preparando una mirada a tu día.</p>
-        </div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Ver estado <span>→</span></button>
-      } @else {
-        <div class="analysis-preview">
-          <span class="preview-label">TU REFLEXIÓN</span>
-          <p>{{ analysis()?.status === 'insufficient_data' ? 'Hoy no había suficientes respuestas para elaborar una reflexión.' : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p>
-        </div>
-        <button class="primary-action" type="button" (click)="openAnalysis()">Ver mi revisión <span>→</span></button>
-      }
+    <h2>Hoy ya has estado aquí.</h2>
+    <p class="card-description">Tu revisión está guardada. Puedes volver a leer lo que has descubierto sobre tu día.</p>
+    @if (analysis()?.status === 'completed' && analysis()?.content; as content) {
+    <div class="analysis-preview">
+      <span class="preview-label">TU REFLEXIÓN</span>
+      <p>{{ content.headline }}</p>
+    </div>
+    <button class="primary-action" type="button" (click)="openAnalysis()">Volver a mi reflexión <span>→</span></button>
+    } @else if (analysis()?.status === 'pending' || analysis()?.status === 'generating') {
+    <div class="analysis-preview">
+      <span class="preview-label">TU REFLEXIÓN</span>
+      <p>Estamos preparando una mirada a tu día.</p>
+    </div>
+    <button class="primary-action" type="button" (click)="openAnalysis()">Ver estado <span>→</span></button>
     } @else {
-      <p class="card-label">TU DÍA, A SU RITMO</p>
-      <h2>¿Cómo quieres recordar hoy?</h2>
-      <p class="card-description">Regálate unos minutos para poner en palabras lo que ha sido importante.</p>
-      <button class="primary-action" type="button" (click)="startReview()">Dedicar un momento <span>→</span></button>
+    <div class="analysis-preview">
+      <span class="preview-label">TU REFLEXIÓN</span>
+      <p>{{ analysis()?.status === 'insufficient_data' ? 'Hoy no había suficientes respuestas para elaborar una
+        reflexión.' : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p>
+    </div>
+    <button class="primary-action" type="button" (click)="openAnalysis()">Ver mi revisión <span>→</span></button>
+    }
+    } @else {
+    <p class="card-label">TU DÍA, TU MOMENTO</p>
+    <h2>¿Cómo has estado hoy?</h2>
+    <p class="card-description">Regálate unos minutos para poner en palabras lo que ha sido importante.</p>
+    <button class="primary-action" type="button" (click)="startReview()">Dedicar un momento <span>→</span></button>
     }
   </section>
 
@@ -56,32 +57,34 @@
       <h2>Lo que vas viviendo.</h2>
     </div>
     @if (!weeklySummary() && !weeklySummaryLoadError()) {
-      <p class="summary-empty">Recopilando tus últimos días…</p>
+    <p class="summary-empty">Recopilando tus últimos días…</p>
     } @else if (weeklySummaryLoadError()) {
-      @if (weeklyNarrative()) {
-        <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
-        <p class="summary-empty">No hemos podido actualizar el resumen. Este es el último contenido disponible.</p>
-      } @else {
-        <p class="weekly-narrative">No hemos podido cargar el resumen de esta semana. Tus revisiones siguen guardadas.</p>
-      }
-    } @else if (weeklyNarrative() && weeklySummaryIsCurrent()) {
-      <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
-    } @else if (weeklySummaryStatus() === 'pending' || weeklySummaryStatus() === 'generating') {
-      <p class="weekly-narrative weekly-narrative-loading">Estamos preparando una mirada a tu semana…</p>
-    } @else if (weeklySummaryStatus() === 'error' && weeklyNarrative()) {
-      <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
-      <p class="summary-empty">Este es el último resumen disponible; no hemos podido actualizarlo todavía.</p>
-    } @else if (weeklySummaryStatus() === 'error') {
-      <p class="weekly-narrative">No hemos podido preparar el resumen de esta semana. Tus revisiones siguen guardadas y podrás volver a intentarlo más adelante.</p>
+    @if (weeklyNarrative()) {
+    <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+    <p class="summary-empty">No hemos podido actualizar el resumen. Este es el último contenido disponible.</p>
     } @else {
-      <p class="weekly-narrative">Con solo un día registrado, podrás ver aquí tu evolución semanal.</p>
+    <p class="weekly-narrative">No hemos podido cargar el resumen de esta semana. Tus revisiones siguen guardadas.</p>
+    }
+    } @else if (weeklyNarrative() && weeklySummaryIsCurrent()) {
+    <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+    } @else if (weeklySummaryStatus() === 'pending' || weeklySummaryStatus() === 'generating') {
+    <p class="weekly-narrative weekly-narrative-loading">Estamos preparando una mirada a tu semana…</p>
+    } @else if (weeklySummaryStatus() === 'error' && weeklyNarrative()) {
+    <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+    <p class="summary-empty">Este es el último resumen disponible; no hemos podido actualizarlo todavía.</p>
+    } @else if (weeklySummaryStatus() === 'error') {
+    <p class="weekly-narrative">No hemos podido preparar el resumen de esta semana. Tus revisiones siguen guardadas y
+      podrás volver a intentarlo más adelante.</p>
+    } @else {
+    <p class="weekly-narrative">Con solo un día registrado, podrás ver aquí tu evolución semanal.</p>
     }
     @if (summary()) {
-      <div class="week-dots" aria-label="Semana de lunes a domingo">
-        @for (index of [0,1,2,3,4,5,6]; track index) {
-          <div class="week-day"><span class="day-dot" [class.has-review]="hasReviewAt(index)"></span><span>{{ weekdayLetter(index) }}</span></div>
-        }
-      </div>
+    <div class="week-dots" aria-label="Semana de lunes a domingo">
+      @for (index of [0,1,2,3,4,5,6]; track index) {
+      <div class="week-day"><span class="day-dot" [class.has-review]="hasReviewAt(index)"></span><span>{{
+          weekdayLetter(index) }}</span></div>
+      }
+    </div>
     }
     <a class="summary-link" routerLink="/statistics">Ver evolución <span>→</span></a>
   </section>

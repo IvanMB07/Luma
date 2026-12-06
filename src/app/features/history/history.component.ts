@@ -41,8 +41,9 @@ export class HistoryComponent {
   }
 
   get monthLabel(): string {
-    return new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
-      .format(this.currentMonth());
+    const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(this.currentMonth());
+    const year = this.currentMonth().getFullYear();
+    return `${month.charAt(0).toUpperCase()}${month.slice(1)}, ${year}`;
   }
 
   get savedDaysCount(): number {
