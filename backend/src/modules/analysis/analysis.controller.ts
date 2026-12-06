@@ -55,7 +55,11 @@ export async function handleAnalysisRequest(
 		const sunday = new Date(monday);
 		sunday.setUTCDate(sunday.getUTCDate() + 6);
 		const weekEnd = sunday.toISOString().slice(0, 10);
-		const weeklySummary = await getWeeklySummaryStatus(database, session.user.id, weekStart, weekEnd);
+		const expectedContextHash = url.searchParams.get("contextHash");
+		if (expectedContextHash !== null && !/^[a-f0-9]{64}$/.test(expectedContextHash)) {
+			return json({ error: "El contexto del resumen no es válido." }, 400, session.responseHeaders);
+		}
+		const weeklySummary = await getWeeklySummaryStatus(database, session.user.id, weekStart, weekEnd, expectedContextHash);
 		return json(weeklySummary, 200, session.responseHeaders);
 	}
 
