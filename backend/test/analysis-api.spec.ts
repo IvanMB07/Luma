@@ -49,6 +49,7 @@ describe("Daily review API validation", () => {
       "/api/reviews/summary?date=2026-01-15",
       "/api/reviews/today?date=2026-01-15",
       "/api/reviews/weekly-summary?date=2026-01-15",
+      "/api/reviews/weekly-summary/status?date=2026-01-15",
       `/api/analyses/${crypto.randomUUID()}`,
       `/api/analyses/${crypto.randomUUID()}/regenerate`,
     ];
