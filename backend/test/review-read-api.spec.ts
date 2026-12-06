@@ -95,6 +95,49 @@ describe("Daily review read APIs", () => {
     });
     expect(historyEntries[0]).toHaveProperty("content");
     expect(historyEntries[0]).toHaveProperty("headline");
+
+    const calendar = await SELF.fetch(
+      "https://example.com/api/reviews/history/calendar?month=2026-12",
+      { headers: { Cookie: cookie } },
+    );
+    expect(calendar.status).toBe(200);
+    await expect(calendar.json()).resolves.toMatchObject([
+      {
+        reviewDate: "2026-12-01",
+        analysisId: created.analysisId,
+        status: expect.any(String),
+        headline: null,
+      },
+    ]);
+
+    const emptyMonth = await SELF.fetch(
+      "https://example.com/api/reviews/history/calendar?month=2026-11",
+      { headers: { Cookie: cookie } },
+    );
+    expect(emptyMonth.status).toBe(200);
+    await expect(emptyMonth.json()).resolves.toEqual([]);
+  });
+
+  it("validates the requested calendar month and requires authentication", async () => {
+    const cookie = await registerAccount();
+
+    const invalidMonth = await SELF.fetch(
+      "https://example.com/api/reviews/history/calendar?month=2026-13",
+      { headers: { Cookie: cookie } },
+    );
+    expect(invalidMonth.status).toBe(400);
+
+    const wrongMethod = await SELF.fetch(
+      "https://example.com/api/reviews/history/calendar?month=2026-12",
+      { method: "POST", headers: { Cookie: cookie } },
+    );
+    expect(wrongMethod.status).toBe(405);
+    expect(wrongMethod.headers.get("Allow")).toBe("GET");
+
+    const unauthenticated = await SELF.fetch(
+      "https://example.com/api/reviews/history/calendar?month=2026-12",
+    );
+    expect(unauthenticated.status).toBe(401);
   });
 
   it("returns null for a date without a saved review and an empty summary for a week without entries", async () => {
