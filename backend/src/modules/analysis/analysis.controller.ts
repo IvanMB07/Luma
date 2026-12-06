@@ -6,6 +6,7 @@ import {
 	getReviewForDate,
 	getReviewSummary,
 	getReviewHistory,
+	getReviewCalendar,
 	getWeeklySummaryStatus,
 	requestWeeklySummary,
 	recoverStaleAnalysisGeneration,
@@ -95,6 +96,23 @@ export async function handleAnalysisRequest(
 		const toDate = sunday.toISOString().slice(0, 10);
 		const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
 		return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/reviews/history/calendar") {
+		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
+		const month = url.searchParams.get("month");
+		if (!month || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+			return json({ error: "El mes del historial no es válido." }, 400, session.responseHeaders);
+		}
+		const [yearText, monthText] = month.split("-");
+		const year = Number(yearText);
+		const monthNumber = Number(monthText);
+		const nextYear = monthNumber === 12 ? year + 1 : year;
+		const nextMonth = monthNumber === 12 ? 1 : monthNumber + 1;
+		const fromDate = month + "-01";
+		const toDateExclusive = String(nextYear).padStart(4, "0") + "-" + String(nextMonth).padStart(2, "0") + "-01";
+		const entries = await getReviewCalendar(database, session.user.id, fromDate, toDateExclusive);
+		return json(entries, 200, session.responseHeaders);
 	}
 
 	if (url.pathname === "/api/reviews/history") {
