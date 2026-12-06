@@ -17,6 +17,30 @@ describe('DailyReviewApiService', () => {
 
   afterEach(() => http.verify());
 
+  it('loads custom emotions for the authenticated account', async () => {
+    const result = service.getCustomEmotions();
+    const request = http.expectOne('/api/settings/custom-emotions');
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ customEmotions: ['Pereza', 'Satisfacción'] });
+
+    await expect(result).resolves.toEqual({ customEmotions: ['Pereza', 'Satisfacción'] });
+  });
+
+  it('saves custom emotions for the authenticated account', async () => {
+    const emotions = ['Pereza', 'Satisfacción'];
+    const result = service.saveCustomEmotions(emotions);
+    const request = http.expectOne('/api/settings/custom-emotions');
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ customEmotions: emotions });
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ customEmotions: emotions });
+
+    await expect(result).resolves.toEqual({ customEmotions: emotions });
+  });
+
   it('submits the selected review date and answers with credentials', async () => {
     const answers = [{ questionId: 'rating', questionVersion: 1, questionText: 'Valoración', value: 4, questionType: 'scale', section: 'daily' }];
     const result = service.completeReview('2026-12-05', answers);
