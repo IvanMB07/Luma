@@ -42,6 +42,7 @@ export interface WeeklySummaryResponse {
   content: string | null;
   generatedAt: string | null;
   isCurrent: boolean;
+  contextHash: string | null;
 }
 
 export interface ReviewSummaryResponse {
@@ -98,9 +99,11 @@ export class DailyReviewApiService {
     return firstValueFrom(this.http.get<WeeklySummaryResponse>(`/api/reviews/weekly-summary?date=${encodeURIComponent(date)}`, { withCredentials: true }));
   }
 
-  getWeeklySummaryStatus(date: string): Promise<Omit<WeeklySummaryResponse, 'isCurrent'>> {
-    return firstValueFrom(this.http.get<Omit<WeeklySummaryResponse, 'isCurrent'>>(
-      `/api/reviews/weekly-summary/status?date=${encodeURIComponent(date)}`,
+  getWeeklySummaryStatus(date: string, contextHash: string | null): Promise<WeeklySummaryResponse> {
+    const params = new URLSearchParams({ date });
+    if (contextHash) params.set('contextHash', contextHash);
+    return firstValueFrom(this.http.get<WeeklySummaryResponse>(
+      `/api/reviews/weekly-summary/status?${params.toString()}`,
       { withCredentials: true }
     ));
   }
