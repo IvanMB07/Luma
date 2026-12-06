@@ -249,17 +249,16 @@ export async function createCompletedReview(
 	}
 }
 
-export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
-
 /**
- * Queues a new generation only for a completed review owned by the caller.
- * The conditional INSERT makes concurrent regeneration requests mutually exclusive.
+ * Requeues a generation whose lease has been running for at least ten minutes.
+ * The guarded UPDATE is the atomic recovery decision; started_at is also used
+ * as a fencing token so the previous worker cannot commit a late result.
  */
-export async function requestAnalysisRegeneration(
+export async function recoverStaleAnalysisGeneration(
 	database: D1Database,
 	userId: string,
 	analysisId: string,
-): Promise<AnalysisRegenerationRequestResult> {
+): Promise<boolean> {
 	const staleCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 	const recovered = await database
 		.prepare(
@@ -294,6 +293,23 @@ export async function requestAnalysisRegeneration(
 			.run();
 		return "queued";
 	}
+
+	return Boolean(recovered);
+}
+
+export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
+
+/**
+ * Queues a new generation only for a completed review owned by the caller.
+ * The conditional INSERT makes concurrent regeneration requests mutually exclusive.
+ */
+export async function requestAnalysisRegeneration(
+	database: D1Database,
+	userId: string,
+	analysisId: string,
+): Promise<AnalysisRegenerationRequestResult> {
+	if (await recoverStaleAnalysisGeneration(database, userId, analysisId)) return "queued";
+
 
 	const analysis = await database
 		.prepare(
