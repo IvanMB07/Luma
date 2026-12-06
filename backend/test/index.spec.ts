@@ -357,7 +357,7 @@ describe("Weekly AI home summary", () => {
 		expect(secondBody.content).toBe(firstBody.content);
 		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
 
-		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13", {
+		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13&contextHash=" + firstBody.contextHash, {
 			headers: { Cookie: cookie },
 		});
 		expect(status.status).toBe(200);
