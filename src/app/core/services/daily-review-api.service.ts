@@ -81,6 +81,21 @@ interface CompleteReviewResponse {
 export class DailyReviewApiService {
   constructor(private readonly http: HttpClient) {}
 
+  getCustomEmotions(): Promise<{ customEmotions: string[] }> {
+    return firstValueFrom(this.http.get<{ customEmotions: string[] }>(
+      '/api/settings/custom-emotions',
+      { withCredentials: true }
+    ));
+  }
+
+  saveCustomEmotions(customEmotions: string[]): Promise<{ customEmotions: string[] }> {
+    return firstValueFrom(this.http.put<{ customEmotions: string[] }>(
+      '/api/settings/custom-emotions',
+      { customEmotions },
+      { withCredentials: true }
+    ));
+  }
+
   completeReview(
     date: string,
     answers: Array<DailyAnswer & { questionType: string; section: string }>
