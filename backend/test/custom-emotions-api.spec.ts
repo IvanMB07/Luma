@@ -55,7 +55,6 @@ describe("Custom emotions API", () => {
   it.each([
     null,
     "Pereza",
-    [],
     Array.from({ length: 21 }, (_, index) => `Emoción ${index}`),
     [" ".repeat(2)],
     ["e".repeat(41)],
@@ -69,6 +68,25 @@ describe("Custom emotions API", () => {
     });
 
     expect(response.status).toBe(400);
+  });
+
+
+  it("allows clearing the custom emotions list", async () => {
+    const cookie = await authenticatedCookie();
+    await SELF.fetch("https://example.com/api/settings/custom-emotions", {
+      method: "PUT",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ customEmotions: ["Pereza", "Satisfacción"] }),
+    });
+
+    const response = await SELF.fetch("https://example.com/api/settings/custom-emotions", {
+      method: "PUT",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ customEmotions: [] }),
+    });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ customEmotions: [] });
   });
 
   it("does not allow one account to read another account's custom emotions", async () => {
