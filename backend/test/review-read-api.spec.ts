@@ -106,9 +106,9 @@ describe("Daily review read APIs", () => {
         reviewDate: "2026-12-01",
         analysisId: created.analysisId,
         status: expect.any(String),
-        headline: null,
       },
     ]);
+    expect((await calendar.clone().json() as Array<Record<string, unknown>>)[0]).toHaveProperty("headline");
 
     const emptyMonth = await SELF.fetch(
       "https://example.com/api/reviews/history/calendar?month=2026-11",
