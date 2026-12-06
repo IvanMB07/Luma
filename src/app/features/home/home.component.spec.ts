@@ -17,6 +17,7 @@ describe('HomeComponent', () => {
         weekStart: '2026-11-30', weekEnd: '2026-12-06', status: 'completed',
         content: 'Resumen semanal', generatedAt: '2026-12-06T10:00:00.000Z', isCurrent: true
       }),
+      getWeeklySummaryStatus: vi.fn(),
       getAnalysis: vi.fn()
     };
     auth = { user: vi.fn(() => ({ id: 'user-1', username: 'ivan' })) };
@@ -45,6 +46,19 @@ describe('HomeComponent', () => {
     expect(api['getReviewSummary']).toHaveBeenCalledOnce();
     expect(api['getWeeklySummary']).toHaveBeenCalledOnce();
     expect(component.weeklySummary()).toBeNull();
+  });
+
+  it('renders the weekly summary while daily data is still loading', async () => {
+    api['getTodayReview'].mockReturnValue(new Promise(() => undefined));
+    api['getReviewSummary'].mockReturnValue(new Promise(() => undefined));
+    const fixture = TestBed.createComponent(HomeComponent);
+    const component = fixture.componentInstance;
+
+    await vi.waitFor(() => expect(component.weeklySummary()?.content).toBe('Resumen semanal'));
+    fixture.detectChanges();
+
+    expect(component.state()).toBe('loading');
+    expect(fixture.nativeElement.textContent).toContain('Resumen semanal');
   });
 
   it('keeps the daily home usable when weekly summary loading fails', async () => {
