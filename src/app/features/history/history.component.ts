@@ -45,6 +45,10 @@ export class HistoryComponent {
       .format(this.currentMonth());
   }
 
+  get savedDaysCount(): number {
+    return this.entries().length;
+  }
+
   get calendarCells(): CalendarCell[] {
     const month = this.currentMonth();
     const year = month.getFullYear();
