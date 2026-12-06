@@ -174,6 +174,39 @@ describe("POST /api/analyses/:id/regenerate", () => {
     ]);
   });
 
+
+  it("recovers a generation left running for more than ten minutes", async () => {
+    const owner = await register("analysis-stale-recovery");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    const staleStartedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+    await env.luma_db.batch([
+      env.luma_db.prepare("UPDATE daily_analyses SET status = 'generating' WHERE id = ?").bind(analysisId),
+      env.luma_db.prepare(
+        "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, started_at, created_at) VALUES (?, ?, 'user', 'running', ?, ?)",
+      ).bind(crypto.randomUUID(), analysisId, staleStartedAt, staleStartedAt),
+    ]);
+
+    const recovery = await requestRegeneration(owner.cookie, analysisId);
+    expect(recovery.response.status).toBe(202);
+    await expect(recovery.response.json()).resolves.toEqual({ analysisId, status: "pending" });
+    await recovery.aiStarted;
+
+    const active = await env.luma_db.prepare(
+      "SELECT status, started_at FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string; started_at: string }>();
+    expect(active?.status).toBe("running");
+    expect(active?.started_at).not.toBe(staleStartedAt);
+
+    recovery.releaseAi();
+    await recovery.scheduled[0];
+
+    const completed = await env.luma_db.prepare(
+      "SELECT status FROM daily_analyses WHERE id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(completed?.status).toBe("completed");
+  });
+
   it("requires an authenticated session and accepts only POST", async () => {
     const unauthenticated = await requestRegeneration("", crypto.randomUUID());
     expect(unauthenticated.response.status).toBe(401);
