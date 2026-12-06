@@ -2,6 +2,7 @@ import { Component, computed, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
@@ -32,7 +33,7 @@ export class QuestionnaireComponent {
       month: 'long',
       year: 'numeric',
       timeZone: 'Europe/Madrid'
-    }).format(new Date(`${this.getTodayKey()}T12:00:00+01:00`));
+    }).format(new Date(`${getActiveReviewDateKey()}T12:00:00+01:00`));
   }
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
@@ -138,7 +139,7 @@ export class QuestionnaireComponent {
 
     try {
       // Keep the review date stable for the whole questionnaire, even if it crosses 06:00.
-      this.activeReviewDate = this.getTodayKey();
+      this.activeReviewDate = getActiveReviewDateKey();
       const existing = await this.reviewApi.getTodayReview(this.activeReviewDate);
       if (existing) {
         this.analysisStatus.set('pending');
@@ -295,7 +296,7 @@ export class QuestionnaireComponent {
     this.analysisMessage.set('');
     this.transitionTimer = setTimeout(async () => {
       const completedAt = new Date().toISOString();
-      const reviewDate = this.activeReviewDate ?? this.getTodayKey();
+      const reviewDate = this.activeReviewDate ?? getActiveReviewDateKey();
       const questions = this.questions();
       const answers: DailyAnswer[] = questions.map(question => {
         const draft = this.answers()[question.id];
@@ -402,7 +403,7 @@ export class QuestionnaireComponent {
   private saveDraft(): void {
     try {
       localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
-        date: this.activeReviewDate ?? this.getTodayKey(),
+        date: this.activeReviewDate ?? getActiveReviewDateKey(),
         currentIndex: this.currentIndex(),
         includeComplementary: this.includeComplementary(),
         answers: this.answers()
@@ -443,7 +444,7 @@ export class QuestionnaireComponent {
         includeComplementary: boolean;
         answers: Record<string, AnswerDraft>;
       };
-      if (draft.date !== this.getTodayKey()) return;
+      if (draft.date !== getActiveReviewDateKey()) return;
       this.activeReviewDate = draft.date;
       this.includeComplementary.set(draft.includeComplementary);
       this.answers.set(draft.answers ?? {});
@@ -453,20 +454,4 @@ export class QuestionnaireComponent {
     }
   }
 
-  private getTodayKey(): string {
-    // A nightly review belongs to the previous calendar day until 06:00 in Madrid.
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Madrid',
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(now);
-    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
-    const year = Number(part('year'));
-    const month = Number(part('month'));
-    const day = Number(part('day'));
-    const hour = Number(part('hour'));
-    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
-    return reviewDate.toISOString().slice(0, 10);
-  }
 }
