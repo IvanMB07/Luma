@@ -291,10 +291,10 @@ export async function recoverStaleAnalysisGeneration(
 			.prepare("UPDATE daily_analyses SET status = 'pending', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'generating'")
 			.bind(new Date().toISOString(), analysisId, userId)
 			.run();
-		return "queued";
+		return true;
 	}
 
-	return Boolean(recovered);
+	return false;
 }
 
 export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
