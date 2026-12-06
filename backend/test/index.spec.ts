@@ -328,6 +328,18 @@ describe("Weekly AI home summary", () => {
 		};
 		expect(secondBody.content).toBe(firstBody.content);
 		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
+
+		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		expect(status.status).toBe(200);
+		await expect(status.json()).resolves.toEqual({
+			weekStart: "2026-11-09",
+			weekEnd: "2026-11-15",
+			status: "completed",
+			content: firstBody.content,
+			generatedAt: firstBody.generatedAt,
+		});
 		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
 	});
 });
