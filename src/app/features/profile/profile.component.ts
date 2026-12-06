@@ -51,6 +51,18 @@ export class ProfileComponent implements OnInit {
         const updated = await this.notifications.saveSettings(current);
         this.settings.set(updated);
       }
+      if (current.enabled && this.supported()) {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) {
+            // Reconcile the browser subscription with D1 whenever the user opens profile.
+            await this.notifications.saveSubscription(subscription.toJSON());
+          }
+        } catch (error) {
+          console.warn('[Luma] Could not reconcile push subscription', error);
+        }
+      }
     } catch {
       this.error.set('No se han podido cargar las preferencias de notificaciones.');
     } finally {
