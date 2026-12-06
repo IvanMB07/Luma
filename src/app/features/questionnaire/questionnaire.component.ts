@@ -70,7 +70,7 @@ export class QuestionnaireComponent {
   private activeReviewDate: string | null = null;
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
-    this.restoreCustomEmotions();
+    void this.loadCustomEmotions();
     this.restoreDraft();
     const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
     if (analysisId) void this.openHistoricalAnalysis(analysisId);
@@ -223,7 +223,7 @@ export class QuestionnaireComponent {
       this.returnToReview();
       return;
     }
-    this.saveCustomEmotionIfNeeded();
+    void this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index + 1);
@@ -413,24 +413,56 @@ export class QuestionnaireComponent {
     }
   }
 
-  private saveCustomEmotionIfNeeded(): void {
+  private async saveCustomEmotionIfNeeded(): Promise<void> {
     if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
-    this.customEmotions.update(items => [...items, emotion]);
+    const updated = [...this.customEmotions(), emotion];
+    this.customEmotions.set(updated);
     try {
-      localStorage.setItem('luma:custom-emotions', JSON.stringify(this.customEmotions()));
+      const saved = await this.reviewApi.saveCustomEmotions(updated);
+      this.customEmotions.set(saved.customEmotions);
+      localStorage.setItem('luma:custom-emotions', JSON.stringify(saved.customEmotions));
     } catch {
-      // Custom options remain available for the current session.
+      try { localStorage.setItem('luma:custom-emotions', JSON.stringify(updated)); } catch { /* Best effort fallback. */ }
     }
   }
 
-  private restoreCustomEmotions(): void {
+  private async loadCustomEmotions(): Promise<void> {
+    let legacy: string[] = [];
     try {
       const stored = localStorage.getItem('luma:custom-emotions');
-      if (stored) this.customEmotions.set(JSON.parse(stored) as string[]);
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      if (Array.isArray(parsed)) {
+        legacy = parsed.filter((item): item is string => typeof item === 'string' && !!item.trim()).map(item => item.trim());
+      }
     } catch {
-      this.customEmotions.set([]);
+      legacy = [];
+    }
+
+    try {
+      const remote = await this.reviewApi.getCustomEmotions();
+      const merged: string[] = [];
+      const seen = new Set<string>();
+      for (const item of [...remote.customEmotions, ...legacy, 'Pereza', 'Satisfacción']) {
+        const emotion = item.trim();
+        const key = emotion.toLocaleLowerCase();
+        if (emotion && !seen.has(key)) {
+          seen.add(key);
+          merged.push(emotion);
+        }
+      }
+      const changed = JSON.stringify(merged) !== JSON.stringify(remote.customEmotions);
+      if (changed) {
+        const saved = await this.reviewApi.saveCustomEmotions(merged);
+        this.customEmotions.set(saved.customEmotions);
+        localStorage.setItem('luma:custom-emotions', JSON.stringify(saved.customEmotions));
+      } else {
+        this.customEmotions.set(remote.customEmotions);
+      }
+      localStorage.removeItem('luma:custom-emotions');
+    } catch {
+      this.customEmotions.set(legacy);
     }
   }
 
