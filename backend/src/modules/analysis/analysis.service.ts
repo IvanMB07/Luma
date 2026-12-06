@@ -1,8 +1,8 @@
-import { DAILY_ANALYSIS_PROMPT_V6 } from "./analysis-prompts";
+import { DAILY_ANALYSIS_PROMPT_V7 } from "./analysis-prompts";
 import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v6-grounded";
+const PROMPT_VERSION = "daily-reflection-v7-holistic-grounded";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
