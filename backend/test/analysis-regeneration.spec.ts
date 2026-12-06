@@ -1,6 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
+import { generateDailyAnalysis, recoverStaleAnalysisGeneration } from "../src/modules/analysis/analysis.service";
 
 async function resetUsers(): Promise<void> {
   await env.luma_db.prepare("DELETE FROM users").run();
@@ -170,8 +171,203 @@ describe("POST /api/analyses/:id/regenerate", () => {
       .all<{ version: number; prompt_version: string }>();
     expect(versions.results).toEqual([
       { version: 1, prompt_version: "daily-reflection-v2" },
-      { version: 2, prompt_version: "daily-reflection-v5-warm" },
+      { version: 2, prompt_version: "daily-reflection-v6-grounded" },
     ]);
+  });
+
+
+  it("recovers a generation left running for more than ten minutes", async () => {
+    const owner = await register("analysis-stale-recovery");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    const staleStartedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+    await env.luma_db.batch([
+      env.luma_db.prepare("UPDATE daily_analyses SET status = 'generating' WHERE id = ?").bind(analysisId),
+      env.luma_db.prepare(
+        "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, started_at, created_at) VALUES (?, ?, 'user', 'running', ?, ?)",
+      ).bind(crypto.randomUUID(), analysisId, staleStartedAt, staleStartedAt),
+    ]);
+
+    const recovery = await requestRegeneration(owner.cookie, analysisId);
+    expect(recovery.response.status).toBe(202);
+    await expect(recovery.response.json()).resolves.toEqual({ analysisId, status: "pending" });
+    await recovery.aiStarted;
+
+    const active = await env.luma_db.prepare(
+      "SELECT status, started_at FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string; started_at: string }>();
+    expect(active?.status).toBe("running");
+    expect(active?.started_at).not.toBe(staleStartedAt);
+
+    recovery.releaseAi();
+    await recovery.scheduled[0];
+
+    const completed = await env.luma_db.prepare(
+      "SELECT status FROM daily_analyses WHERE id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(completed?.status).toBe("completed");
+  });
+
+
+
+  it("recovers a stale generation automatically when the analysis is polled", async () => {
+    const owner = await register("analysis-poll-recovery");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    const staleStartedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+    await env.luma_db.batch([
+      env.luma_db.prepare("UPDATE daily_analyses SET status = 'generating' WHERE id = ?").bind(analysisId),
+      env.luma_db.prepare(
+        "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, started_at, created_at) VALUES (?, ?, 'system', 'running', ?, ?)",
+      ).bind(crypto.randomUUID(), analysisId, staleStartedAt, staleStartedAt),
+    ]);
+
+    const scheduled: Promise<unknown>[] = [];
+    const context = {
+      waitUntil(promise: Promise<unknown>) {
+        scheduled.push(promise);
+      },
+    } as unknown as ExecutionContext;
+    const testEnv = {
+      ...env,
+      AI: {
+        run: async () => ({
+          response: JSON.stringify({
+            headline: "Un día tranquilo",
+            overview: "Has terminado una práctica y te has sentido tranquilo.",
+            best_moment: "Terminar una práctica.",
+            reflection: "El día combina calma y avance.",
+            improvement: "",
+            intention: "",
+          }),
+        }),
+      },
+    } as unknown as Env;
+
+    const response = await worker.fetch(
+      new Request(`https://example.com/api/analyses/${analysisId}`, {
+        method: "GET",
+        headers: { Cookie: owner.cookie },
+      }),
+      testEnv,
+      context,
+    );
+
+    expect(response.status).toBe(200);
+    expect(scheduled).toHaveLength(1);
+    await scheduled[0];
+
+    const analysis = await env.luma_db.prepare(
+      "SELECT status FROM daily_analyses WHERE id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(analysis?.status).toBe("completed");
+    const generation = await env.luma_db.prepare(
+      "SELECT status FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(generation?.status).toBe("succeeded");
+  });
+
+  it("atomically allows only one worker to claim a pending generation", async () => {
+    const owner = await register("analysis-atomic-claim");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    await env.luma_db.prepare(
+      "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, created_at) VALUES (?, ?, 'user', 'pending', ?)",
+    ).bind(crypto.randomUUID(), analysisId, new Date().toISOString()).run();
+
+    let aiCalls = 0;
+    const ai = {
+      run: async () => {
+        aiCalls += 1;
+        return {
+          response: JSON.stringify({
+            headline: "Un día tranquilo",
+            overview: "Has terminado una práctica y te has sentido tranquilo.",
+            best_moment: "Terminar una práctica.",
+            reflection: "El día combina calma y avance.",
+            improvement: "",
+            intention: "",
+          }),
+        };
+      },
+    };
+
+    await Promise.all([
+      generateDailyAnalysis(env.luma_db, ai, owner.userId, analysisId),
+      generateDailyAnalysis(env.luma_db, ai, owner.userId, analysisId),
+    ]);
+
+    expect(aiCalls).toBe(1);
+    const generation = await env.luma_db.prepare(
+      "SELECT status FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(generation?.status).toBe("succeeded");
+    const versions = await env.luma_db.prepare(
+      "SELECT COUNT(*) AS total FROM analysis_versions WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ total: number }>();
+    expect(versions?.total).toBe(2);
+  });
+
+
+  it("ignores a late result from a worker whose generation lease was reclaimed", async () => {
+    const owner = await register("analysis-fenced-worker");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    await env.luma_db.prepare(
+      "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, created_at) VALUES (?, ?, 'user', 'pending', ?)",
+    ).bind(crypto.randomUUID(), analysisId, new Date().toISOString()).run();
+
+    let releaseFirst!: () => void;
+    let signalFirstStarted!: () => void;
+    const firstStarted = new Promise<void>((resolve) => { signalFirstStarted = resolve; });
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    const firstWorker = generateDailyAnalysis(env.luma_db, {
+      run: async () => {
+        signalFirstStarted();
+        await firstGate;
+        return {
+          response: JSON.stringify({
+            headline: "Resultado antiguo",
+            overview: "Este resultado pertenece al intento anterior.",
+            best_moment: "Intento anterior",
+            reflection: "No debe persistirse.",
+            improvement: "",
+            intention: "",
+          }),
+        };
+      },
+    }, owner.userId, analysisId);
+    await firstStarted;
+
+    const staleStartedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+    await env.luma_db.prepare(
+      "UPDATE analysis_generations SET started_at = ? WHERE analysis_id = ? AND status = 'running'",
+    ).bind(staleStartedAt, analysisId).run();
+    expect(await recoverStaleAnalysisGeneration(env.luma_db, owner.userId, analysisId)).toBe(true);
+
+    await generateDailyAnalysis(env.luma_db, {
+      run: async () => ({
+        response: JSON.stringify({
+          headline: "Resultado recuperado",
+          overview: "Este es el resultado del intento recuperado.",
+          best_moment: "Intento recuperado",
+          reflection: "Este resultado sí debe persistirse.",
+          improvement: "",
+          intention: "",
+        }),
+      }),
+    }, owner.userId, analysisId);
+
+    releaseFirst();
+    await firstWorker;
+
+    const versions = await env.luma_db.prepare(
+      "SELECT version, content FROM analysis_versions WHERE analysis_id = ? ORDER BY version",
+    ).bind(analysisId).all<{ version: number; content: string }>();
+    expect(versions.results).toHaveLength(2);
+    expect(JSON.parse(versions.results[1].content).headline).toBe("Resultado recuperado");
+    const generation = await env.luma_db.prepare(
+      "SELECT status FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(generation?.status).toBe("succeeded");
   });
 
   it("requires an authenticated session and accepts only POST", async () => {

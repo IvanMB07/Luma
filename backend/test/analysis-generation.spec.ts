@@ -152,12 +152,15 @@ describe("generateDailyAnalysis", () => {
     const userMessage = request.messages.find((message) => message.role === "user");
     expect(userMessage).toBeDefined();
     const systemMessage = request.messages.find((message) => message.role === "system");
-    expect(systemMessage?.content).toContain("memory orienta best_moment");
-    expect(systemMessage?.content).toContain("intention");
-    expect(systemMessage?.content).toContain("No copies mecánicamente");
-    expect(systemMessage?.content).toContain("no como un sistema que evalúa respuestas");
-    expect(systemMessage?.content).toContain("Lee target_day como un relato conjunto");
-    expect(systemMessage?.content).toContain("no confundas prudencia con frialdad");
+    expect(systemMessage?.content).toContain("Construye el análisis a partir de target_day.");
+    expect(systemMessage?.content).toContain("No mezcles acontecimientos de distintos días");
+    expect(systemMessage?.content).toContain("No inventes emociones, motivaciones");
+    expect(systemMessage?.content).toContain("memory orienta el contenido de best_moment.");
+    expect(systemMessage?.content).toContain("Si no hay ninguna intención expresada, devuelve intention como una cadena vacía.");
+    expect(aiRun.mock.calls[0][0]).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+    const aiOptions = aiRun.mock.calls[0][1] as { temperature: number; max_tokens: number };
+    expect(aiOptions.temperature).toBe(0.55);
+    expect(aiOptions.max_tokens).toBe(850);
 
     const contextText = userMessage!.content.split("\n").slice(1).join("\n");
     const context = JSON.parse(contextText) as {
@@ -192,7 +195,7 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v5-warm");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v6-grounded");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",

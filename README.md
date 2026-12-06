@@ -8,7 +8,7 @@ Luma brings daily check-ins, personal history, progress statistics, AI-assisted 
 
 ## Features
 
-- **Daily reflection:** a guided questionnaire for recording how your day went.
+- **Daily reflection:** a guided questionnaire for recording how your day went, including account-level custom emotions.
 - **Personal history:** revisit previous entries and reflect on your progress.
 - **Statistics:** explore trends across recorded check-ins.
 - **AI-assisted summaries:** generate daily and weekly reflections from information recorded in the app.
@@ -120,6 +120,7 @@ The Cloudflare Worker routes API requests to the backend modules:
 - `/api/auth/*`: authentication and session operations.
 - `/api/reviews`, `/api/reviews/*` and `/api/analyses/*`: daily reviews and AI-assisted analysis.
 - `/api/notifications/*`: push subscription and test-notification operations.
+- `/api/settings/custom-emotions`: read and update the authenticated user's custom questionnaire emotions.
 
 Requests outside the `/api/*` paths are served through the configured static-assets binding. The scheduled Worker handler checks for due reminders; its Cron trigger is configured to run every minute.
 
@@ -131,6 +132,7 @@ D1 schema changes are versioned in `backend/migrations/`. The current migration 
 2. `0002_weekly_summaries.sql`: persisted weekly summaries.
 3. `0003_push_notifications.sql`: push subscriptions and successful reminder deliveries.
 4. `0004_notification_delivery_attempts.sql`: reminder delivery claims and retry state.
+5. `0005_user_custom_emotions.sql`: account-level persistence for custom questionnaire emotions.
 
 From the `backend/` directory, inspect the migration state for the remote database with:
 

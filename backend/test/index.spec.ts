@@ -251,44 +251,86 @@ describe("Authentication", () => {
 	});
 });
 
-
-
 describe("Manual push notification test", () => {
-  beforeEach(async () => {
-    await resetUsers();
-  });
+	beforeEach(async () => {
+		await resetUsers();
+	});
 
-  it("requires an authenticated session", async () => {
-    const response = await SELF.fetch("https://example.com/api/notifications/test", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
+	it("requires an authenticated session", async () => {
+		const response = await SELF.fetch("https://example.com/api/notifications/test", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+		});
 
-    expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ error: "No hay una sesión activa." });
-  });
+		expect(response.status).toBe(401);
+		await expect(response.json()).resolves.toEqual({ error: "No hay una sesión activa." });
+	});
 
-  it("only accepts POST requests for an authenticated user", async () => {
-    const registration = await postJson("/api/auth/register", {
-      username: "pushuser",
-      password: "correct horse battery staple",
-    });
-    const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+	it("only accepts POST requests for an authenticated user", async () => {
+		const registration = await postJson("/api/auth/register", {
+			username: "pushuser",
+			password: "correct horse battery staple",
+		});
+		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
 
-    const response = await SELF.fetch("https://example.com/api/notifications/test", {
-      method: "GET",
-      headers: { Cookie: cookie },
-    });
+		const response = await SELF.fetch("https://example.com/api/notifications/test", {
+			method: "GET",
+			headers: { Cookie: cookie },
+		});
 
-    expect(response.status).toBe(405);
-    expect(response.headers.get("Allow")).toBe("POST");
-  });
+		expect(response.status).toBe(405);
+		expect(response.headers.get("Allow")).toBe("POST");
+	});
 });
 
 describe("Weekly AI home summary", () => {
 	beforeEach(async () => {
 		await resetUsers();
+	});
+
+	it("recovers a stale weekly generation when the summary is requested again", async () => {
+		const registration = await postJson("/api/auth/register", {
+			username: "weekly_recovery",
+			password: "correct horse battery staple",
+		});
+		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const staleAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+		const now = new Date().toISOString();
+		const user = await env.luma_db.prepare("SELECT id FROM users WHERE username = ?")
+			.bind("weekly_recovery").first<{ id: string }>();
+		expect(user).toBeTruthy();
+
+		await env.luma_db.prepare(
+			"INSERT INTO weekly_summaries (id, user_id, week_start, week_end, context_hash, prompt_version, status, content, generated_at, requested_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'generating', NULL, NULL, ?, ?)"
+		).bind(crypto.randomUUID(), user!.id,
+			"2026-11-09", "2026-11-15", "stale-context-hash", "weekly-home-summary-v3", now, staleAt).run();
+
+		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		const context = createExecutionContext();
+		const response = await worker.fetch(request, env, context);
+		const responseBody = await response.json() as {
+			status: string;
+			contextHash: string;
+		};
+		await waitOnExecutionContext(context);
+
+		expect(response.status).toBe(200);
+		expect(responseBody.status).toBe("generating");
+		expect(responseBody.contextHash).toMatch(/^[a-f0-9]{64}$/);
+
+		const status = await SELF.fetch(
+			`https://example.com/api/reviews/weekly-summary/status?date=2026-11-13&contextHash=${responseBody.contextHash}`,
+			{ headers: { Cookie: cookie } },
+		);
+		expect(status.status).toBe(200);
+		await expect(status.json()).resolves.toMatchObject({
+			status: "completed",
+			isCurrent: true,
+			content: expect.any(String),
+		});
 	});
 
 	it("persists the first weekly summary and reuses it when the data has not changed", async () => {
@@ -311,7 +353,7 @@ describe("Weekly AI home summary", () => {
 		});
 		expect(first.status).toBe(200);
 		const firstBody = await first.json() as {
-			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean;
+			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean; contextHash: string;
 		};
 		expect(firstBody).toMatchObject({
 			status: "completed",
@@ -328,6 +370,20 @@ describe("Weekly AI home summary", () => {
 		};
 		expect(secondBody.content).toBe(firstBody.content);
 		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
+
+		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13&contextHash=" + firstBody.contextHash, {
+			headers: { Cookie: cookie },
+		});
+		expect(status.status).toBe(200);
+		await expect(status.json()).resolves.toEqual({
+			weekStart: "2026-11-09",
+			weekEnd: "2026-11-15",
+			status: "completed",
+			content: firstBody.content,
+			generatedAt: firstBody.generatedAt,
+			isCurrent: true,
+			contextHash: firstBody.contextHash,
+		});
 		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
 	});
 });

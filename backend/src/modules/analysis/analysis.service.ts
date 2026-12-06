@@ -1,5 +1,8 @@
+import { DAILY_ANALYSIS_PROMPT_V6 } from "./analysis-prompts";
+import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
+
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v5-warm";
+const PROMPT_VERSION = "daily-reflection-v6-grounded";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -33,20 +36,30 @@ interface ContextAnswer {
 	detail: string | null;
 }
 
+function hasMeaningfulAnswer(row: ContextAnswer): boolean {
+	const value = JSON.parse(row.value_json) as unknown;
+	const hasValue = typeof value === "string" ? value.trim().length > 0 : value !== null;
+	return hasValue || Boolean(row.detail?.trim());
+}
+
 export function buildDailyAnalysisContext(
 	rows: ContextAnswer[],
 	targetReviewId: string,
 	targetDate: string,
 ) {
-	const serializeAnswer = (row: ContextAnswer) => ({
-		question_key: row.question_key,
-		question: row.wording,
-		answer: JSON.parse(row.value_json) as unknown,
-		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
-	});
-	const targetDay = rows.filter((row) => row.review_id === targetReviewId);
+	const serializeAnswer = (row: ContextAnswer) => {
+		const value = JSON.parse(row.value_json) as unknown;
+		return {
+			question_key: row.question_key,
+			question: row.wording,
+			answer: typeof value === "string" ? value.trim() || null : value,
+			...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
+		};
+	};
+	const meaningfulRows = rows.filter(hasMeaningfulAnswer);
+	const targetDay = meaningfulRows.filter((row) => row.review_id === targetReviewId);
 	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
-	for (const row of rows) {
+	for (const row of meaningfulRows) {
 		if (row.review_id === targetReviewId || row.review_date >= targetDate) continue;
 		const dayAnswers = previousDays.get(row.review_date) ?? [];
 		dayAnswers.push(serializeAnswer(row));
@@ -163,12 +176,11 @@ export async function createCompletedReview(
 	const reviewId = crypto.randomUUID();
 	const analysisId = crypto.randomUUID();
 
-	for (const [position, answer] of answers.entries()) {
-		await database
-			.prepare(
+	const statements: D1PreparedStatement[] = [
+		...answers.flatMap((answer, position) => [
+			database.prepare(
 				"INSERT OR IGNORE INTO questions (id, user_id, question_key, question_type, section, is_base, is_active, position, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, ?, 1, ?, ?, ?)",
-			)
-			.bind(
+			).bind(
 				answer.questionId,
 				answer.questionId,
 				answer.questionType,
@@ -177,17 +189,11 @@ export async function createCompletedReview(
 				position,
 				now,
 				now,
-			)
-			.run();
-		await database
-			.prepare(
+			),
+			database.prepare(
 				"INSERT OR IGNORE INTO question_versions (id, question_id, version, wording, config_json, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
-			)
-			.bind(answer.questionId + ":v" + answer.questionVersion, answer.questionId, answer.questionVersion, answer.questionText, now)
-			.run();
-	}
-
-	const statements: D1PreparedStatement[] = [
+			).bind(answer.questionId + ":v" + answer.questionVersion, answer.questionId, answer.questionVersion, answer.questionText, now),
+		]),
 		database
 			.prepare(
 				"INSERT INTO daily_reviews (id, user_id, review_date, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, ?)",
@@ -217,8 +223,79 @@ export async function createCompletedReview(
 			.bind(crypto.randomUUID(), analysisId, now),
 	];
 
-	await database.batch(statements);
-	return { reviewId, analysisId, existing: false };
+	try {
+		await database.batch(statements);
+		return { reviewId, analysisId, existing: false };
+	} catch (error) {
+		// A concurrent submission may win the unique (user_id, review_date) constraint.
+		// The D1 batch rolls back all question/review/answer writes; return that saved review.
+		const concurrentExisting = await database
+			.prepare(
+				`SELECT daily_reviews.id AS review_id, daily_analyses.id AS analysis_id
+				 FROM daily_reviews
+				 INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+				 WHERE daily_reviews.user_id = ? AND daily_reviews.review_date = ?
+				 LIMIT 1`,
+			)
+			.bind(userId, date)
+			.first<{ review_id: string; analysis_id: string }>();
+		if (concurrentExisting) {
+			return {
+				reviewId: concurrentExisting.review_id,
+				analysisId: concurrentExisting.analysis_id,
+				existing: true,
+			};
+		}
+		throw error;
+	}
+}
+
+/**
+ * Requeues a generation whose lease has been running for at least ten minutes.
+ * The guarded UPDATE is the atomic recovery decision; started_at is also used
+ * as a fencing token so the previous worker cannot commit a late result.
+ */
+export async function recoverStaleAnalysisGeneration(
+	database: D1Database,
+	userId: string,
+	analysisId: string,
+): Promise<boolean> {
+	const staleCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+	const recovered = await database
+		.prepare(
+			`UPDATE analysis_generations
+			 SET status = 'pending', started_at = NULL
+			 WHERE id = (
+			   SELECT analysis_generations.id
+			   FROM analysis_generations
+			   INNER JOIN daily_analyses ON daily_analyses.id = analysis_generations.analysis_id
+			   INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			   WHERE analysis_generations.analysis_id = ?
+			     AND daily_analyses.user_id = ?
+			     AND daily_reviews.status = 'completed'
+			     AND analysis_generations.status = 'running'
+			     AND analysis_generations.started_at IS NOT NULL
+			     AND analysis_generations.started_at <= ?
+			   ORDER BY analysis_generations.started_at ASC
+			   LIMIT 1
+			 )
+			 AND status = 'running'
+			 AND started_at IS NOT NULL
+			 AND started_at <= ?
+			 RETURNING id`,
+		)
+		.bind(analysisId, userId, staleCutoff, staleCutoff)
+		.first<{ id: string }>();
+
+	if (recovered) {
+		await database
+			.prepare("UPDATE daily_analyses SET status = 'pending', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'generating'")
+			.bind(new Date().toISOString(), analysisId, userId)
+			.run();
+		return true;
+	}
+
+	return false;
 }
 
 export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
@@ -232,6 +309,9 @@ export async function requestAnalysisRegeneration(
 	userId: string,
 	analysisId: string,
 ): Promise<AnalysisRegenerationRequestResult> {
+	if (await recoverStaleAnalysisGeneration(database, userId, analysisId)) return "queued";
+
+
 	const analysis = await database
 		.prepare(
 			`SELECT daily_analyses.status
@@ -276,19 +356,28 @@ export async function generateDailyAnalysis(
 	userId: string,
 	analysisId: string,
 ): Promise<void> {
+	const startedAt = new Date().toISOString();
 	const generation = await database
-		.prepare("SELECT id FROM analysis_generations WHERE analysis_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
-		.bind(analysisId)
+		.prepare(
+			`UPDATE analysis_generations
+			 SET status = 'running', started_at = ?
+			 WHERE id = (
+			   SELECT id FROM analysis_generations
+			   WHERE analysis_id = ? AND status = 'pending'
+			   ORDER BY created_at DESC
+			   LIMIT 1
+			 )
+			 AND status = 'pending'
+			 RETURNING id`,
+		)
+		.bind(startedAt, analysisId)
 		.first<{ id: string }>();
 	if (!generation) return;
 
-	const startedAt = new Date().toISOString();
-	await database.batch([
-		database.prepare("UPDATE daily_analyses SET status = 'generating', updated_at = ? WHERE id = ? AND user_id = ?")
-			.bind(startedAt, analysisId, userId),
-		database.prepare("UPDATE analysis_generations SET status = 'running', started_at = ? WHERE id = ?")
-			.bind(startedAt, generation.id),
-	]);
+	await database
+		.prepare("UPDATE daily_analyses SET status = 'generating', updated_at = ? WHERE id = ? AND user_id = ?")
+		.bind(startedAt, analysisId, userId)
+		.run();
 
 	try {
 		// La fecha objetivo se obtiene de la relación persistida analysis -> review.
@@ -325,21 +414,18 @@ export async function generateDailyAnalysis(
 			.bind(userId, fromDate, reviewDate, targetReview.review_id, reviewDate)
 			.all<ContextAnswer>();
 
-		const contextRows = rows.results ?? [];
+		const contextRows = (rows.results ?? []).filter(hasMeaningfulAnswer);
 		const contextReviewIds = [...new Set(contextRows.map((row) => row.review_id))];
-		const currentAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
-		const meaningfulAnswers = currentAnswers.filter((row) => {
-			const value = JSON.parse(row.value_json) as unknown;
-			return (value !== null && value !== "") || Boolean(row.detail?.trim());
-		});
+		const meaningfulAnswers = contextRows.filter((row) => row.review_id === targetReview.review_id);
 
 		if (meaningfulAnswers.length < 2) {
 			const finishedAt = new Date().toISOString();
 			await database.batch([
-				database.prepare("UPDATE daily_analyses SET status = 'insufficient_data', updated_at = ? WHERE id = ?")
-					.bind(finishedAt, analysisId),
-				database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ?")
-					.bind(finishedAt, generation.id),
+				database.prepare(
+					"UPDATE daily_analyses SET status = 'insufficient_data', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+				).bind(finishedAt, analysisId, generation.id, startedAt),
+				database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ? AND status = 'running' AND started_at = ?")
+					.bind(finishedAt, generation.id, startedAt),
 			]);
 			return;
 		}
@@ -347,27 +433,7 @@ export async function generateDailyAnalysis(
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = [
-			"Eres la voz reflexiva y editorial de Luma, un diario personal. Escribes como alguien que acompaña con sensibilidad y atención, no como un sistema que evalúa respuestas. Tu voz es cálida, cercana, íntima, serena y honesta; en español natural de España.",
-			"El objetivo no es resumir un formulario, sino ayudar a la persona a volver a mirar su día, reconocer lo que ha vivido y encontrar sentido en los pequeños momentos. El texto debe sentirse escrito para una persona concreta, a partir de sus palabras, no como una plantilla intercambiable.",
-			"Escribe con humanidad y sensibilidad emocional, sin sentimentalismo, dramatismo, frases grandilocuentes ni optimismo automático. Puedes transmitir afecto y reconocimiento con sencillez. Evita la voz clínica, distante, burocrática, de coach o de terapeuta.",
-			"El campo headline es un título editorial de 3 a 9 palabras que condense la esencia emocional y concreta del día. Debe ser evocador, humano y personal; puede recoger un contraste, una emoción o un pequeño avance. No uses títulos administrativos, fechas ni fórmulas genéricas.",
-			"El objeto JSON separa target_day de previous_days. target_date es la fecha persistida de la revisión que se analiza; respétala y no la confundas con la fecha de generación.",
-			"Construye los hechos y el contenido del análisis exclusivamente a partir de target_day. previous_days sirve únicamente para comprender contexto temporal, continuidad o contraste cuando ayude a interpretar con prudencia; nunca atribuyas al día objetivo experiencias que solo aparecen en días anteriores.",
-			"Lee target_day como un relato conjunto. Puedes relacionar respuestas de distintas preguntas cuando la conexión esté claramente respaldada por lo que la persona ha contado. No te limites a buscar una respuesta aislada para cada apartado: una emoción, un logro, una experiencia y su valoración pueden iluminarse entre sí.",
-			"Asigna las respuestas por question_key: memory orienta best_moment, improvement orienta improvement y tomorrow orienta intention. Usa detail cuando answer sea null. Estas claves orientan la lectura, pero no impiden aprovechar otras respuestas relevantes del mismo día.",
-			"Para overview, ofrece una mirada global del día que recoja su tono, sus contrastes y aquello que parece haber tenido importancia. No enumeres respuestas ni repitas el titular.",
-			"Para best_moment, recupera aquello que la persona quiso recordar o el logro/momento significativo mejor respaldado por el conjunto de respuestas. Dale valor humano: explica brevemente por qué merece quedarse con la persona, sin inventar detalles ni convertir cualquier actividad en un gran acontecimiento.",
-			"Para reflection, escribe la parte más personal y valiosa: una observación que ayude a la persona a mirar lo vivido desde otra perspectiva. Puedes señalar contrastes, esfuerzos, pequeños avances o necesidades que se desprendan de sus respuestas. Formula interpretaciones con prudencia, sin presentar suposiciones como certezas.",
-			"Para improvement, menciona una dificultad, preocupación o cambio que la persona haya expresado y trátalo con comprensión, sin reproches ni consejos automáticos. Si no existe una dificultad expresada o una oportunidad clara respaldada por sus respuestas, deja el campo vacío.",
-			"Para intention, reformula lo que la persona quiere hacer mañana con naturalidad y cercanía. Conserva su intención y su alcance: no añadas tareas, prioridades, plazos ni exigencias.",
-			"No copies mecánicamente las respuestas ni las conviertas en una lista. Sintetiza con tus propias palabras, conservando expresiones personales cuando aporten emoción o significado.",
-			"No inventes acontecimientos, emociones, motivos, relaciones, causas ni progresos. No diagnostiques ni hagas afirmaciones clínicas. Puedes interpretar, pero distingue con claridad lo que la persona ha contado de lo que solo podría ser una lectura posible.",
-			"No fuerces que todos los apartados tengan contenido. Es mejor dejar vacío un campo que rellenarlo con generalidades; pero no confundas prudencia con frialdad: cuando las respuestas ofrecen señales suficientes, desarrolla una reflexión cálida y concreta en lugar de refugiarte en frases neutras.",
-			"Evita expresiones impersonales como 'el día ha sido productivo' si puedes expresar de forma más cercana qué ha significado para la persona. Evita también elogios vacíos, moralejas, consejos genéricos y fórmulas repetidas.",
-			"Redacta aproximadamente 150-210 palabras entre todos los campos, con espacio para desarrollar las ideas importantes sin repetirlas. Si hay poca información, sé más breve sin perder calidez.",
-			"headline: título evocador; overview: mirada global y emocional; best_moment: momento que merece recordarse; reflection: interpretación personal, cálida y prudente; improvement: dificultad u oportunidad expresada; intention: intención para mañana.",
-		].join(" ");
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V6;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
@@ -397,7 +463,9 @@ export async function generateDailyAnalysis(
 		const versionId = crypto.randomUUID();
 		await database.batch([
 			database.prepare(
-				"INSERT INTO analysis_versions (id, analysis_id, version, content, provider, model, prompt_version, context_review_ids_json, context_hash, generated_at) VALUES (?, ?, COALESCE((SELECT MAX(version) + 1 FROM analysis_versions WHERE analysis_id = ?), 1), ?, 'cloudflare-workers-ai', ?, ?, ?, ?, ?)",
+				`INSERT INTO analysis_versions (id, analysis_id, version, content, provider, model, prompt_version, context_review_ids_json, context_hash, generated_at)
+				 SELECT ?, ?, COALESCE((SELECT MAX(version) + 1 FROM analysis_versions WHERE analysis_id = ?), 1), ?, 'cloudflare-workers-ai', ?, ?, ?, ?, ?
+				 WHERE EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)`,
 			).bind(
 				versionId,
 				analysisId,
@@ -408,19 +476,23 @@ export async function generateDailyAnalysis(
 				JSON.stringify(contextReviewIds),
 				contextHash,
 				generatedAt,
+				generation.id,
+				startedAt,
 			),
-			database.prepare("UPDATE daily_analyses SET status = 'completed', updated_at = ? WHERE id = ?")
-				.bind(generatedAt, analysisId),
-			database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ?")
-				.bind(generatedAt, generation.id),
+			database.prepare(
+				"UPDATE daily_analyses SET status = 'completed', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+			).bind(generatedAt, analysisId, generation.id, startedAt),
+			database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ? AND status = 'running' AND started_at = ?")
+				.bind(generatedAt, generation.id, startedAt),
 		]);
 	} catch {
 		const finishedAt = new Date().toISOString();
 		await database.batch([
-			database.prepare("UPDATE daily_analyses SET status = 'error', updated_at = ? WHERE id = ?")
-				.bind(finishedAt, analysisId),
-			database.prepare("UPDATE analysis_generations SET status = 'failed', finished_at = ?, error_code = 'generation_failed' WHERE id = ?")
-				.bind(finishedAt, generation.id),
+			database.prepare(
+				"UPDATE daily_analyses SET status = 'error', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+			).bind(finishedAt, analysisId, generation.id, startedAt),
+			database.prepare("UPDATE analysis_generations SET status = 'failed', finished_at = ?, error_code = 'generation_failed' WHERE id = ? AND status = 'running' AND started_at = ?")
+				.bind(finishedAt, generation.id, startedAt),
 		]);
 	}
 }
@@ -530,7 +602,62 @@ export interface ReviewHistoryEntry {
   content: string | null;
 }
 
-export async function getReviewHistory(database: D1Database, userId: string, limit = 90): Promise<ReviewHistoryEntry[]> {
+export interface ReviewCalendarEntry {
+  reviewDate: string;
+  analysisId: string;
+  status: string;
+  headline: string | null;
+}
+
+export async function getReviewCalendar(
+  database: D1Database,
+  userId: string,
+  fromDate: string,
+  toDateExclusive: string,
+): Promise<ReviewCalendarEntry[]> {
+  const rows = await database.prepare(
+    `SELECT daily_reviews.review_date AS reviewDate,
+            daily_analyses.id AS analysisId,
+            daily_analyses.status AS status,
+            analysis_versions.content AS content
+     FROM daily_reviews
+     INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+     LEFT JOIN analysis_versions ON analysis_versions.analysis_id = daily_analyses.id
+       AND analysis_versions.version = (
+         SELECT MAX(version) FROM analysis_versions WHERE analysis_id = daily_analyses.id
+       )
+     WHERE daily_reviews.user_id = ?
+       AND daily_reviews.status = 'completed'
+       AND daily_reviews.review_date >= ?
+       AND daily_reviews.review_date < ?
+     ORDER BY daily_reviews.review_date ASC`
+  ).bind(userId, fromDate, toDateExclusive).all<{
+    reviewDate: string;
+    analysisId: string;
+    status: string;
+    content: string | null;
+  }>();
+
+  return (rows.results ?? []).map((row) => {
+    let headline: string | null = null;
+    if (typeof row.content === "string") {
+      try {
+        const content = JSON.parse(row.content) as { headline?: unknown };
+        if (typeof content.headline === "string") headline = content.headline;
+      } catch {
+        headline = null;
+      }
+    }
+    return {
+      reviewDate: row.reviewDate,
+      analysisId: row.analysisId,
+      status: row.status,
+      headline,
+    };
+  });
+}
+
+export async function getReviewHistory(database: D1Database, userId: string): Promise<ReviewHistoryEntry[]> {
   const rows = await database.prepare(
     `SELECT daily_reviews.review_date AS reviewDate, daily_analyses.id AS analysisId,
             daily_analyses.status AS status, analysis_versions.content AS content
@@ -541,22 +668,49 @@ export async function getReviewHistory(database: D1Database, userId: string, lim
          SELECT MAX(version) FROM analysis_versions WHERE analysis_id = daily_analyses.id
        )
      WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
-     ORDER BY daily_reviews.review_date DESC
-     LIMIT ?`
-  ).bind(userId, limit).all<ReviewHistoryEntry>();
+     ORDER BY daily_reviews.review_date DESC`
+  ).bind(userId).all<ReviewHistoryEntry>();
   return rows.results ?? [];
 }
 
 
-const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v1";
+const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v3";
 
-interface WeeklyContextRow {
+export interface WeeklyContextRow {
 	review_id: string;
 	review_date: string;
 	question_key: string;
 	wording: string;
 	value_json: string;
 	detail: string | null;
+}
+
+export function buildWeeklySummaryContext(
+	rows: WeeklyContextRow[],
+	weekStart: string,
+	weekEnd: string,
+) {
+	const reviewIds = new Set(rows.map((row) => row.review_id));
+	const reviews = rows.flatMap((row) => {
+		const parsedAnswer = JSON.parse(row.value_json) as unknown;
+		const answer = typeof parsedAnswer === "string" ? parsedAnswer.trim() : parsedAnswer;
+		const detail = row.detail?.trim() || undefined;
+		if ((answer === null || answer === "") && !detail) return [];
+		return [{
+			date: row.review_date,
+			questionKey: row.question_key,
+			question: row.wording,
+			answer,
+			...(detail ? { detail } : {}),
+		}];
+	});
+
+	return {
+		weekStart,
+		weekEnd,
+		daysRecorded: reviewIds.size,
+		reviews,
+	};
 }
 
 interface WeeklySummaryRecord {
@@ -576,6 +730,39 @@ export interface WeeklySummaryResult {
 	content: string | null;
 	generatedAt: string | null;
 	isCurrent: boolean;
+	contextHash: string | null;
+}
+
+export interface WeeklySummaryStatusResult {
+	weekStart: string;
+	weekEnd: string;
+	status: "pending" | "generating" | "completed" | "error";
+	content: string | null;
+	generatedAt: string | null;
+	isCurrent: boolean;
+	contextHash: string | null;
+}
+
+export async function getWeeklySummaryStatus(
+	database: D1Database,
+	userId: string,
+	weekStart: string,
+	weekEnd: string,
+	expectedContextHash: string | null,
+): Promise<WeeklySummaryStatusResult> {
+	const record = await database.prepare(
+		"SELECT status, content, generated_at, context_hash FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+	).bind(userId, weekStart).first<Pick<WeeklySummaryRecord, "status" | "content" | "generated_at" | "context_hash">>();
+
+	return {
+		weekStart,
+		weekEnd,
+		status: record?.status ?? "pending",
+		content: record?.content ?? null,
+		generatedAt: record?.generated_at ?? null,
+		isCurrent: record?.context_hash === expectedContextHash && record?.status === "completed",
+		contextHash: record?.context_hash ?? null,
+	};
 }
 
 export async function requestWeeklySummary(
@@ -596,26 +783,32 @@ export async function requestWeeklySummary(
 		 INNER JOIN question_versions ON question_versions.id = answers.question_version_id
 		 WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
 		   AND daily_reviews.review_date BETWEEN ? AND ?
-		   AND questions.question_key IN ('day-rating', 'main-emotion', 'energy', 'rest', 'physical-activity', 'social-time', 'learning', 'goals', 'progress', 'self-care', 'important-event')
 		 ORDER BY daily_reviews.review_date ASC, questions.position ASC`
 	).bind(userId, weekStart, weekEnd).all<WeeklyContextRow>();
 
 	const rows = rowsResult.results ?? [];
-	const reviewIds = [...new Set(rows.map(row => row.review_id))];
-	const contextData = rows.map(row => ({
-		date: row.review_date,
-		questionKey: row.question_key,
-		question: row.wording,
-		answer: JSON.parse(row.value_json) as unknown,
-		detail: row.detail?.trim() || undefined
-	}));
-	const contextJson = JSON.stringify({ weekStart, weekEnd, daysRecorded: reviewIds.length, reviews: contextData });
+	const weeklyContext = buildWeeklySummaryContext(rows, weekStart, weekEnd);
+	const contextJson = JSON.stringify(weeklyContext);
 	const contextHash = await sha256(WEEKLY_SUMMARY_PROMPT_VERSION + ":" + contextJson);
 	const now = new Date().toISOString();
 
 	let record = await database.prepare(
 		"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
 	).bind(userId, weekStart).first<WeeklySummaryRecord>();
+
+	// Recover a generation that likely exceeded waitUntil's execution window or was interrupted.
+	// updated_at acts as a lease token so an older worker cannot overwrite a newer attempt.
+	if (record?.status === "generating") {
+		const lastStartedAt = Date.parse(record.updated_at);
+		if (Number.isFinite(lastStartedAt) && Date.now() - lastStartedAt >= 2 * 60 * 1000) {
+			await database.prepare(
+				"UPDATE weekly_summaries SET status = 'pending', updated_at = ? WHERE user_id = ? AND week_start = ? AND status = 'generating' AND updated_at = ?"
+			).bind(now, userId, weekStart, record.updated_at).run();
+			record = await database.prepare(
+				"SELECT id, context_hash, prompt_version, status, content, generated_at, updated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+			).bind(userId, weekStart).first<WeeklySummaryRecord>();
+		}
+	}
 
 	if (!record) {
 		await database.prepare(
@@ -648,7 +841,7 @@ export async function requestWeeklySummary(
 			"UPDATE weekly_summaries SET status = 'generating', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'pending'"
 		).bind(now, userId, weekStart, contextHash).run();
 		if (claim.meta.changes > 0) {
-			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson));
+			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson, now));
 			record = { ...record, status: "generating", updated_at: now };
 		} else {
 			record = await database.prepare(
@@ -663,7 +856,8 @@ export async function requestWeeklySummary(
 		status: record?.status ?? "error",
 		content: record?.content ?? null,
 		generatedAt: record?.generated_at ?? null,
-		isCurrent: record?.context_hash === contextHash && record?.status === "completed"
+		isCurrent: record?.context_hash === contextHash && record?.status === "completed",
+		contextHash: record?.context_hash ?? null
 	};
 }
 
@@ -675,6 +869,7 @@ async function generateWeeklySummary(
 	weekEnd: string,
 	contextHash: string,
 	contextJson: string,
+	generationStartedAt: string,
 ): Promise<void> {
 	try {
 		const parsedContext = JSON.parse(contextJson) as {
@@ -683,21 +878,12 @@ async function generateWeeklySummary(
 		};
 		if (parsedContext.daysRecorded === 0) {
 			await database.prepare(
-				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash).run();
+				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash, generationStartedAt).run();
 			return;
 		}
 
-		const systemPrompt = [
-			"Eres la voz editorial de Luma, un diario personal cálido, sereno y honesto. Redactas un único texto breve para el inicio de la aplicación que ayude a la persona a entender cómo está transcurriendo su semana.",
-			"Escribe en español natural de España, en segunda persona, con un tono humano, cercano y reflexivo. El resultado debe tener entre 70 y 120 palabras, en un solo párrafo, sin título, listas, viñetas, emojis ni recomendaciones genéricas.",
-			"Utiliza exclusivamente los registros incluidos en el contexto. Integra de forma natural la valoración del día, energía, descanso, emociones, relaciones, actividad física, aprendizaje, objetivos y autocuidado cuando existan datos relevantes.",
-			"Empieza situando la semana según el número real de días registrados. Con un solo día, habla únicamente de ese día y deja claro que todavía es pronto para hablar de tendencias. Con dos o tres días, habla de primeras impresiones, nunca de patrones consolidados. Solo describe evolución o tendencias si hay suficientes registros que realmente las respalden.",
-			"No inventes experiencias, motivos, relaciones, causas, estados emocionales ni progresos. No conviertas valores aislados en diagnósticos ni afirmes que una variable ha mejorado o empeorado sin comparación temporal válida.",
-			"Reconoce aspectos positivos con naturalidad, sin elogios vacíos. Si aparecen dificultades, menciónalas con tacto y sin dramatizar. No fuerces un aspecto negativo si los datos no lo sugieren, ni una conclusión optimista si no está respaldada.",
-			"Si faltan datos de un área, sencillamente no la menciones. Si hay pocos registros, prioriza una observación prudente sobre el momento actual y evita rellenar para alcanzar una extensión artificial.",
-			"Devuelve exclusivamente un objeto JSON con una propiedad 'summary' de tipo string."
-		].join(" ");
+		const systemPrompt = WEEKLY_SUMMARY_SYSTEM_PROMPT;
 
 		const result = await ai.run(MODEL, {
 			messages: [
@@ -726,12 +912,12 @@ async function generateWeeklySummary(
 
 		const generatedAt = new Date().toISOString();
 		await database.prepare(
-			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash).run();
+			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash, generationStartedAt).run();
 	} catch {
 		const failedAt = new Date().toISOString();
 		await database.prepare(
-			"UPDATE weekly_summaries SET status = 'error', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating'"
-		).bind(failedAt, userId, weekStart, contextHash).run();
+			"UPDATE weekly_summaries SET status = 'error', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
+		).bind(failedAt, userId, weekStart, contextHash, generationStartedAt).run();
 	}
 }

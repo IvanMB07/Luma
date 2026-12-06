@@ -75,4 +75,31 @@ describe("buildDailyAnalysisContext", () => {
 			{ question_key: "energía", question: "Energía", answer: 4 },
 		]);
 	});
+	it("omits blank answers from the target and historical context but keeps details and numeric zero", () => {
+		const context = buildDailyAnalysisContext(
+			[
+				row("target-review", "2026-11-17", "Texto vacío", "   "),
+				row("target-review", "2026-11-17", "Respuesta con detalle", null, "  Algo importante  ", "important-event"),
+				row("target-review", "2026-11-17", "Valor cero", 0),
+				row("previous-review", "2026-11-16", "Nota vacía", ""),
+				row("previous-review", "2026-11-16", "Preocupación", "   ", "  Me preocupa un examen  ", "worries"),
+			],
+			"target-review",
+			"2026-11-17",
+		);
+
+		expect(context.target_day).toEqual([
+			{ question_key: "important-event", question: "Respuesta con detalle", answer: null, detail: "Algo importante" },
+			{ question_key: "valor-cero", question: "Valor cero", answer: 0 },
+		]);
+		expect(context.previous_days).toEqual([
+			{
+				date: "2026-11-16",
+				answers: [
+					{ question_key: "worries", question: "Preocupación", answer: null, detail: "Me preocupa un examen" },
+				],
+			},
+		]);
+	});
+
 });
