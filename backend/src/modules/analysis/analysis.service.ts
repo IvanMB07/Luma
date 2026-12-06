@@ -676,6 +676,7 @@ export interface WeeklySummaryResult {
 	content: string | null;
 	generatedAt: string | null;
 	isCurrent: boolean;
+	contextHash: string | null;
 }
 
 export interface WeeklySummaryStatusResult {
@@ -684,6 +685,8 @@ export interface WeeklySummaryStatusResult {
 	status: "pending" | "generating" | "completed" | "error";
 	content: string | null;
 	generatedAt: string | null;
+	isCurrent: boolean;
+	contextHash: string | null;
 }
 
 export async function getWeeklySummaryStatus(
@@ -691,10 +694,11 @@ export async function getWeeklySummaryStatus(
 	userId: string,
 	weekStart: string,
 	weekEnd: string,
+	expectedContextHash: string | null,
 ): Promise<WeeklySummaryStatusResult> {
 	const record = await database.prepare(
-		"SELECT status, content, generated_at FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
-	).bind(userId, weekStart).first<Pick<WeeklySummaryRecord, "status" | "content" | "generated_at">>();
+		"SELECT status, content, generated_at, context_hash FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
+	).bind(userId, weekStart).first<Pick<WeeklySummaryRecord, "status" | "content" | "generated_at" | "context_hash">>();
 
 	return {
 		weekStart,
@@ -702,6 +706,8 @@ export async function getWeeklySummaryStatus(
 		status: record?.status ?? "pending",
 		content: record?.content ?? null,
 		generatedAt: record?.generated_at ?? null,
+		isCurrent: record?.context_hash === expectedContextHash && record?.status === "completed",
+		contextHash: record?.context_hash ?? null,
 	};
 }
 
@@ -796,7 +802,8 @@ export async function requestWeeklySummary(
 		status: record?.status ?? "error",
 		content: record?.content ?? null,
 		generatedAt: record?.generated_at ?? null,
-		isCurrent: record?.context_hash === contextHash && record?.status === "completed"
+		isCurrent: record?.context_hash === contextHash && record?.status === "completed",
+		contextHash: record?.context_hash ?? null
 	};
 }
 
