@@ -602,7 +602,62 @@ export interface ReviewHistoryEntry {
   content: string | null;
 }
 
-export async function getReviewHistory(database: D1Database, userId: string, limit = 90): Promise<ReviewHistoryEntry[]> {
+export interface ReviewCalendarEntry {
+  reviewDate: string;
+  analysisId: string;
+  status: string;
+  headline: string | null;
+}
+
+export async function getReviewCalendar(
+  database: D1Database,
+  userId: string,
+  fromDate: string,
+  toDateExclusive: string,
+): Promise<ReviewCalendarEntry[]> {
+  const rows = await database.prepare(
+    `SELECT daily_reviews.review_date AS reviewDate,
+            daily_analyses.id AS analysisId,
+            daily_analyses.status AS status,
+            analysis_versions.content AS content
+     FROM daily_reviews
+     INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+     LEFT JOIN analysis_versions ON analysis_versions.analysis_id = daily_analyses.id
+       AND analysis_versions.version = (
+         SELECT MAX(version) FROM analysis_versions WHERE analysis_id = daily_analyses.id
+       )
+     WHERE daily_reviews.user_id = ?
+       AND daily_reviews.status = 'completed'
+       AND daily_reviews.review_date >= ?
+       AND daily_reviews.review_date < ?
+     ORDER BY daily_reviews.review_date ASC`
+  ).bind(userId, fromDate, toDateExclusive).all<{
+    reviewDate: string;
+    analysisId: string;
+    status: string;
+    content: string | null;
+  }>();
+
+  return (rows.results ?? []).map((row) => {
+    let headline: string | null = null;
+    if (typeof row.content === "string") {
+      try {
+        const content = JSON.parse(row.content) as { headline?: unknown };
+        if (typeof content.headline === "string") headline = content.headline;
+      } catch {
+        headline = null;
+      }
+    }
+    return {
+      reviewDate: row.reviewDate,
+      analysisId: row.analysisId,
+      status: row.status,
+      headline,
+    };
+  });
+}
+
+export async function getReviewHistory(database: D1Database, userId: string): Promise<ReviewHistoryEntry[]> {
   const rows = await database.prepare(
     `SELECT daily_reviews.review_date AS reviewDate, daily_analyses.id AS analysisId,
             daily_analyses.status AS status, analysis_versions.content AS content
@@ -613,9 +668,8 @@ export async function getReviewHistory(database: D1Database, userId: string, lim
          SELECT MAX(version) FROM analysis_versions WHERE analysis_id = daily_analyses.id
        )
      WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
-     ORDER BY daily_reviews.review_date DESC
-     LIMIT ?`
-  ).bind(userId, limit).all<ReviewHistoryEntry>();
+     ORDER BY daily_reviews.review_date DESC`
+  ).bind(userId).all<ReviewHistoryEntry>();
   return rows.results ?? [];
 }
 
