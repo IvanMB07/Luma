@@ -88,6 +88,14 @@ function createDatabaseFixture() {
         question_key: "learning",
         wording: "Aprendizaje",
         value_json: JSON.stringify("Terminé una práctica"),
+        detail: "La práctica incluía una parte que me había costado y por fin la terminé.",
+      },
+      {
+        review_id: "review-target",
+        review_date: "2026-11-17",
+        question_key: "additional-notes",
+        wording: "¿Hay algo más que quieras contar?",
+        value_json: JSON.stringify("Después salí a caminar con un amigo y hablamos de los planes del fin de semana."),
         detail: null,
       },
       {
@@ -152,6 +160,8 @@ describe("generateDailyAnalysis", () => {
     const userMessage = request.messages.find((message) => message.role === "user");
     expect(userMessage).toBeDefined();
     const systemMessage = request.messages.find((message) => message.role === "system");
+    expect(systemMessage?.content).toContain("Lee las respuestas como un conjunto coherente");
+    expect(systemMessage?.content).toContain("Los campos detail son información contextual relevante incluso cuando answer también contiene un valor.");
     expect(systemMessage?.content).toContain("Construye el análisis a partir de target_day.");
     expect(systemMessage?.content).toContain("No mezcles acontecimientos de distintos días");
     expect(systemMessage?.content).toContain("No inventes emociones, motivaciones");
@@ -166,7 +176,7 @@ describe("generateDailyAnalysis", () => {
     const context = JSON.parse(contextText) as {
       target_date: string;
       target_review_id: string;
-      target_day: Array<{ question_key: string; question: string; answer: unknown }>;
+      target_day: Array<{ question_key: string; question: string; answer: unknown; detail?: string }>;
       previous_days: Array<{ date: string; answers: Array<{ answer: unknown; detail?: string }> }>;
     };
 
@@ -174,7 +184,17 @@ describe("generateDailyAnalysis", () => {
     expect(context.target_review_id).toBe("review-target");
     expect(context.target_day).toEqual([
       { question_key: "main-emotion", question: "Estado emocional", answer: "tranquilo" },
-      { question_key: "learning", question: "Aprendizaje", answer: "Terminé una práctica" },
+      {
+        question_key: "learning",
+        question: "Aprendizaje",
+        answer: "Terminé una práctica",
+        detail: "La práctica incluía una parte que me había costado y por fin la terminé.",
+      },
+      {
+        question_key: "additional-notes",
+        question: "¿Hay algo más que quieras contar?",
+        answer: "Después salí a caminar con un amigo y hablamos de los planes del fin de semana.",
+      },
     ]);
     expect(context.previous_days).toEqual([
       {
@@ -190,12 +210,14 @@ describe("generateDailyAnalysis", () => {
       },
     ]);
     expect(JSON.stringify(context.target_day)).not.toContain("agotado");
-    expect(context.target_day.map(answer => answer.question_key)).toEqual(["main-emotion", "learning"]);
+    expect(context.target_day.map(answer => answer.question_key)).toEqual(["main-emotion", "learning", "additional-notes"]);
+    expect(context.target_day[1].detail).toContain("me había costado");
+    expect(context.target_day[2].answer).toContain("salí a caminar");
     expect(JSON.stringify(context)).not.toContain("No debe aparecer");
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v6-grounded");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v7-holistic-grounded");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
