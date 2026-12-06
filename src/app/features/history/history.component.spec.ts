@@ -1,25 +1,49 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { DailyReviewApiService, ReviewHistoryEntry } from '../../core/services/daily-review-api.service';
+import {
+  AnalysisResponse,
+  DailyReviewApiService,
+  ReviewCalendarEntry
+} from '../../core/services/daily-review-api.service';
 import { HistoryComponent } from './history.component';
 
 describe('HistoryComponent', () => {
-  let api: { getReviewHistory: ReturnType<typeof vi.fn> };
+  let api: {
+    getReviewCalendar: ReturnType<typeof vi.fn>;
+    getAnalysis: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
 
-  const entries: ReviewHistoryEntry[] = [
-    {
-      reviewDate: '2026-12-05', analysisId: 'analysis-1', status: 'completed',
-      headline: 'Un día tranquilo', content: null
-    },
-    {
-      reviewDate: '2026-12-04', analysisId: 'analysis-2', status: 'pending',
-      headline: null, content: null
-    }
+  const now = new Date();
+  const dateKey = (day: number): string =>
+    now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
+      + '-' + String(day).padStart(2, '0');
+  const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+
+  const entries: ReviewCalendarEntry[] = [
+    { reviewDate: dateKey(5), analysisId: 'analysis-1', status: 'completed', headline: 'Un día tranquilo' },
+    { reviewDate: dateKey(4), analysisId: 'analysis-2', status: 'pending', headline: null }
   ];
 
+  const analysis: AnalysisResponse = {
+    id: 'analysis-1',
+    status: 'completed',
+    review_date: dateKey(5),
+    content: {
+      headline: 'Un día tranquilo',
+      overview: 'Hoy has encontrado un momento de calma.',
+      best_moment: 'Un paseo al aire libre.',
+      reflection: 'Has podido bajar el ritmo.',
+      improvement: '',
+      intention: ''
+    }
+  };
+
   beforeEach(async () => {
-    api = { getReviewHistory: vi.fn().mockResolvedValue(entries) };
+    api = {
+      getReviewCalendar: vi.fn().mockResolvedValue(entries),
+      getAnalysis: vi.fn().mockResolvedValue(analysis)
+    };
 
     await TestBed.configureTestingModule({
       imports: [HistoryComponent],
@@ -28,24 +52,25 @@ describe('HistoryComponent', () => {
         provideRouter([])
       ]
     }).compileComponents();
+
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   });
 
-  it('loads the saved history and exits the loading state', async () => {
+  it('loads the current month calendar', async () => {
     const fixture = TestBed.createComponent(HistoryComponent);
     const component = fixture.componentInstance;
 
     await vi.waitFor(() => expect(component.loading()).toBe(false));
 
+    expect(api.getReviewCalendar).toHaveBeenCalledWith(monthKey);
     expect(component.entries()).toEqual(entries);
     expect(component.error()).toBe(false);
-    expect(api.getReviewHistory).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an error state when history cannot be loaded', async () => {
-    api.getReviewHistory.mockRejectedValue(new Error('offline'));
+  it('shows an error state when the calendar cannot be loaded', async () => {
+    api.getReviewCalendar.mockRejectedValue(new Error('offline'));
     const component = TestBed.createComponent(HistoryComponent).componentInstance;
 
     await vi.waitFor(() => expect(component.loading()).toBe(false));
@@ -54,26 +79,61 @@ describe('HistoryComponent', () => {
     expect(component.entries()).toEqual([]);
   });
 
-  it('allows retrying after a failed history request', async () => {
-    api.getReviewHistory.mockRejectedValueOnce(new Error('offline'));
+  it('allows retrying after a failed calendar request', async () => {
+    api.getReviewCalendar.mockRejectedValueOnce(new Error('offline'));
     const component = TestBed.createComponent(HistoryComponent).componentInstance;
     await vi.waitFor(() => expect(component.error()).toBe(true));
 
-    api.getReviewHistory.mockResolvedValue(entries);
-    await component.load();
+    await component.loadMonth();
 
     expect(component.error()).toBe(false);
     expect(component.entries()).toEqual(entries);
-    expect(api.getReviewHistory).toHaveBeenCalledTimes(2);
+    expect(api.getReviewCalendar).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the selected analysis without changing its identifier', () => {
+  it('loads the selected day detail without changing the analysis identifier', async () => {
+    const component = TestBed.createComponent(HistoryComponent).componentInstance;
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+
+    await component.selectDay(entries[0]);
+
+    expect(api.getAnalysis).toHaveBeenCalledWith('analysis-1');
+    expect(component.selectedEntry()).toEqual(entries[0]);
+    expect(component.selectedAnalysis()).toEqual(analysis);
+    expect(component.selectedLoading()).toBe(false);
+  });
+
+  it('moves to the previous month and requests only that month', async () => {
+    const component = TestBed.createComponent(HistoryComponent).componentInstance;
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+
+    const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const expectedMonth = previous.getFullYear() + '-'
+      + String(previous.getMonth() + 1).padStart(2, '0');
+
+    component.changeMonth(-1);
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+
+    expect(api.getReviewCalendar).toHaveBeenLastCalledWith(expectedMonth);
+    expect(component.entries()).toEqual(entries);
+  });
+
+  it('opens the selected analysis using its existing identifier', () => {
     const component = TestBed.createComponent(HistoryComponent).componentInstance;
     component.openAnalysis('analysis-2');
 
     expect(router.navigate).toHaveBeenCalledWith(['/review'], {
       queryParams: { analysisId: 'analysis-2' }
     });
+  });
+
+  it('builds a Monday-first calendar and marks dates with saved reviews', async () => {
+    const component = TestBed.createComponent(HistoryComponent).componentInstance;
+    await vi.waitFor(() => expect(component.loading()).toBe(false));
+
+    const dayCells = component.calendarCells.filter(cell => cell !== null);
+    expect(dayCells).toHaveLength(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate());
+    expect(dayCells.find(cell => cell?.date === dateKey(5))?.entry).toEqual(entries[0]);
   });
 
   it('formats a review date as a Spanish calendar date', () => {
