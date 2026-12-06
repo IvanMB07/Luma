@@ -172,12 +172,11 @@ export async function createCompletedReview(
 	const reviewId = crypto.randomUUID();
 	const analysisId = crypto.randomUUID();
 
-	for (const [position, answer] of answers.entries()) {
-		await database
-			.prepare(
+	const statements: D1PreparedStatement[] = [
+		...answers.flatMap((answer, position) => [
+			database.prepare(
 				"INSERT OR IGNORE INTO questions (id, user_id, question_key, question_type, section, is_base, is_active, position, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, ?, 1, ?, ?, ?)",
-			)
-			.bind(
+			).bind(
 				answer.questionId,
 				answer.questionId,
 				answer.questionType,
@@ -186,17 +185,11 @@ export async function createCompletedReview(
 				position,
 				now,
 				now,
-			)
-			.run();
-		await database
-			.prepare(
+			),
+			database.prepare(
 				"INSERT OR IGNORE INTO question_versions (id, question_id, version, wording, config_json, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
-			)
-			.bind(answer.questionId + ":v" + answer.questionVersion, answer.questionId, answer.questionVersion, answer.questionText, now)
-			.run();
-	}
-
-	const statements: D1PreparedStatement[] = [
+			).bind(answer.questionId + ":v" + answer.questionVersion, answer.questionId, answer.questionVersion, answer.questionText, now),
+		]),
 		database
 			.prepare(
 				"INSERT INTO daily_reviews (id, user_id, review_date, status, started_at, completed_at, created_at, updated_at) VALUES (?, ?, ?, 'completed', ?, ?, ?, ?)",
@@ -226,8 +219,31 @@ export async function createCompletedReview(
 			.bind(crypto.randomUUID(), analysisId, now),
 	];
 
-	await database.batch(statements);
-	return { reviewId, analysisId, existing: false };
+	try {
+		await database.batch(statements);
+		return { reviewId, analysisId, existing: false };
+	} catch (error) {
+		// A concurrent submission may win the unique (user_id, review_date) constraint.
+		// The D1 batch rolls back all question/review/answer writes; return that saved review.
+		const concurrentExisting = await database
+			.prepare(
+				`SELECT daily_reviews.id AS review_id, daily_analyses.id AS analysis_id
+				 FROM daily_reviews
+				 INNER JOIN daily_analyses ON daily_analyses.review_id = daily_reviews.id
+				 WHERE daily_reviews.user_id = ? AND daily_reviews.review_date = ?
+				 LIMIT 1`,
+			)
+			.bind(userId, date)
+			.first<{ review_id: string; analysis_id: string }>();
+		if (concurrentExisting) {
+			return {
+				reviewId: concurrentExisting.review_id,
+				analysisId: concurrentExisting.analysis_id,
+				existing: true,
+			};
+		}
+		throw error;
+	}
 }
 
 export type AnalysisRegenerationRequestResult = "queued" | "not_found" | "conflict";
@@ -241,6 +257,41 @@ export async function requestAnalysisRegeneration(
 	userId: string,
 	analysisId: string,
 ): Promise<AnalysisRegenerationRequestResult> {
+	const staleCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+	const recovered = await database
+		.prepare(
+			`UPDATE analysis_generations
+			 SET status = 'pending', started_at = NULL
+			 WHERE id = (
+			   SELECT analysis_generations.id
+			   FROM analysis_generations
+			   INNER JOIN daily_analyses ON daily_analyses.id = analysis_generations.analysis_id
+			   INNER JOIN daily_reviews ON daily_reviews.id = daily_analyses.review_id
+			   WHERE analysis_generations.analysis_id = ?
+			     AND daily_analyses.user_id = ?
+			     AND daily_reviews.status = 'completed'
+			     AND analysis_generations.status = 'running'
+			     AND analysis_generations.started_at IS NOT NULL
+			     AND analysis_generations.started_at <= ?
+			   ORDER BY analysis_generations.started_at ASC
+			   LIMIT 1
+			 )
+			 AND status = 'running'
+			 AND started_at IS NOT NULL
+			 AND started_at <= ?
+			 RETURNING id`,
+		)
+		.bind(analysisId, userId, staleCutoff, staleCutoff)
+		.first<{ id: string }>();
+
+	if (recovered) {
+		await database
+			.prepare("UPDATE daily_analyses SET status = 'pending', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'generating'")
+			.bind(new Date().toISOString(), analysisId, userId)
+			.run();
+		return "queued";
+	}
+
 	const analysis = await database
 		.prepare(
 			`SELECT daily_analyses.status
@@ -285,19 +336,28 @@ export async function generateDailyAnalysis(
 	userId: string,
 	analysisId: string,
 ): Promise<void> {
+	const startedAt = new Date().toISOString();
 	const generation = await database
-		.prepare("SELECT id FROM analysis_generations WHERE analysis_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1")
-		.bind(analysisId)
+		.prepare(
+			`UPDATE analysis_generations
+			 SET status = 'running', started_at = ?
+			 WHERE id = (
+			   SELECT id FROM analysis_generations
+			   WHERE analysis_id = ? AND status = 'pending'
+			   ORDER BY created_at DESC
+			   LIMIT 1
+			 )
+			 AND status = 'pending'
+			 RETURNING id`,
+		)
+		.bind(startedAt, analysisId)
 		.first<{ id: string }>();
 	if (!generation) return;
 
-	const startedAt = new Date().toISOString();
-	await database.batch([
-		database.prepare("UPDATE daily_analyses SET status = 'generating', updated_at = ? WHERE id = ? AND user_id = ?")
-			.bind(startedAt, analysisId, userId),
-		database.prepare("UPDATE analysis_generations SET status = 'running', started_at = ? WHERE id = ?")
-			.bind(startedAt, generation.id),
-	]);
+	await database
+		.prepare("UPDATE daily_analyses SET status = 'generating', updated_at = ? WHERE id = ? AND user_id = ?")
+		.bind(startedAt, analysisId, userId)
+		.run();
 
 	try {
 		// La fecha objetivo se obtiene de la relación persistida analysis -> review.
@@ -341,10 +401,11 @@ export async function generateDailyAnalysis(
 		if (meaningfulAnswers.length < 2) {
 			const finishedAt = new Date().toISOString();
 			await database.batch([
-				database.prepare("UPDATE daily_analyses SET status = 'insufficient_data', updated_at = ? WHERE id = ?")
-					.bind(finishedAt, analysisId),
-				database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ?")
-					.bind(finishedAt, generation.id),
+				database.prepare(
+					"UPDATE daily_analyses SET status = 'insufficient_data', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+				).bind(finishedAt, analysisId, generation.id, startedAt),
+				database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ? AND status = 'running' AND started_at = ?")
+					.bind(finishedAt, generation.id, startedAt),
 			]);
 			return;
 		}
@@ -382,7 +443,9 @@ export async function generateDailyAnalysis(
 		const versionId = crypto.randomUUID();
 		await database.batch([
 			database.prepare(
-				"INSERT INTO analysis_versions (id, analysis_id, version, content, provider, model, prompt_version, context_review_ids_json, context_hash, generated_at) VALUES (?, ?, COALESCE((SELECT MAX(version) + 1 FROM analysis_versions WHERE analysis_id = ?), 1), ?, 'cloudflare-workers-ai', ?, ?, ?, ?, ?)",
+				`INSERT INTO analysis_versions (id, analysis_id, version, content, provider, model, prompt_version, context_review_ids_json, context_hash, generated_at)
+				 SELECT ?, ?, COALESCE((SELECT MAX(version) + 1 FROM analysis_versions WHERE analysis_id = ?), 1), ?, 'cloudflare-workers-ai', ?, ?, ?, ?, ?
+				 WHERE EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)`,
 			).bind(
 				versionId,
 				analysisId,
@@ -393,19 +456,23 @@ export async function generateDailyAnalysis(
 				JSON.stringify(contextReviewIds),
 				contextHash,
 				generatedAt,
+				generation.id,
+				startedAt,
 			),
-			database.prepare("UPDATE daily_analyses SET status = 'completed', updated_at = ? WHERE id = ?")
-				.bind(generatedAt, analysisId),
-			database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ?")
-				.bind(generatedAt, generation.id),
+			database.prepare(
+				"UPDATE daily_analyses SET status = 'completed', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+			).bind(generatedAt, analysisId, generation.id, startedAt),
+			database.prepare("UPDATE analysis_generations SET status = 'succeeded', finished_at = ? WHERE id = ? AND status = 'running' AND started_at = ?")
+				.bind(generatedAt, generation.id, startedAt),
 		]);
 	} catch {
 		const finishedAt = new Date().toISOString();
 		await database.batch([
-			database.prepare("UPDATE daily_analyses SET status = 'error', updated_at = ? WHERE id = ?")
-				.bind(finishedAt, analysisId),
-			database.prepare("UPDATE analysis_generations SET status = 'failed', finished_at = ?, error_code = 'generation_failed' WHERE id = ?")
-				.bind(finishedAt, generation.id),
+			database.prepare(
+				"UPDATE daily_analyses SET status = 'error', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM analysis_generations WHERE id = ? AND status = 'running' AND started_at = ?)",
+			).bind(finishedAt, analysisId, generation.id, startedAt),
+			database.prepare("UPDATE analysis_generations SET status = 'failed', finished_at = ?, error_code = 'generation_failed' WHERE id = ? AND status = 'running' AND started_at = ?")
+				.bind(finishedAt, generation.id, startedAt),
 		]);
 	}
 }
