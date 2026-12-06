@@ -433,7 +433,7 @@ export async function generateDailyAnalysis(
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = DAILY_ANALYSIS_PROMPT_V6;
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V7;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
