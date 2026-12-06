@@ -291,6 +291,34 @@ describe("Weekly AI home summary", () => {
 		await resetUsers();
 	});
 
+	it("recovers a stale weekly generation when the summary is requested again", async () => {
+		const registration = await postJson("/api/auth/register", {
+			username: "weekly_recovery",
+			password: "correct horse battery staple",
+		});
+		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const staleAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+		const now = new Date().toISOString();
+
+		await env.luma_db.prepare(
+			"INSERT INTO weekly_summaries (id, user_id, week_start, week_end, context_hash, prompt_version, status, content, generated_at, requested_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'generating', NULL, NULL, ?, ?)"
+		).bind(crypto.randomUUID(), (await env.luma_db.prepare("SELECT id FROM users WHERE username = ?").bind("weekly_recovery").first<{ id: string }>())!.id,
+			"2026-11-09", "2026-11-15", "stale-context-hash", "weekly-home-summary-v3", now, staleAt).run();
+
+		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		const context = createExecutionContext();
+		const response = await worker.fetch(request, env, context);
+		await waitOnExecutionContext(context);
+
+		expect(response.status).toBe(200);
+		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13", {
+			headers: { Cookie: cookie },
+		});
+		await expect(status.json()).resolves.toMatchObject({ status: "completed" });
+	});
+
 	it("persists the first weekly summary and reuses it when the data has not changed", async () => {
 		const registration = await postJson("/api/auth/register", {
 			username: "weekly",
