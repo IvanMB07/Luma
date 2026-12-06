@@ -419,6 +419,7 @@ export class QuestionnaireComponent {
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
     const updated = [...this.customEmotions(), emotion];
     this.customEmotions.set(updated);
+    try { localStorage.setItem('luma:custom-emotions', JSON.stringify(updated)); } catch { /* Best effort fallback. */ }
     try {
       const saved = await this.reviewApi.saveCustomEmotions(updated);
       this.customEmotions.set(saved.customEmotions);
