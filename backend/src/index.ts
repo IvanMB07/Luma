@@ -47,6 +47,7 @@ export default {
     if (
       url.pathname === "/api/reviews" ||
       url.pathname.startsWith("/api/reviews/") ||
+      url.pathname === "/api/settings/custom-emotions" ||
       url.pathname.startsWith("/api/analyses/")
     ) {
       try {
