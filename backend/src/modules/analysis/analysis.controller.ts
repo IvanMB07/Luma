@@ -101,7 +101,7 @@ export async function handleAnalysisRequest(
 	if (url.pathname === "/api/reviews/history/calendar") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		const month = url.searchParams.get("month");
-		if (!month || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+		if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
 			return json({ error: "El mes del historial no es válido." }, 400, session.responseHeaders);
 		}
 		const [yearText, monthText] = month.split("-");
