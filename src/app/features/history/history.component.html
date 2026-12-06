@@ -1,8 +1,8 @@
 <main class="page-shell">
   <header class="page-header">
-    <p class="eyebrow">TUS DÍAS, GUARDADOS</p>
-    <h1>Historial</h1>
-    <p class="intro">Vuelve a los días que has querido recordar.</p>
+    <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> TU HISTORIA, A TU RITMO</p>
+    <h1>Un día a la vez.</h1>
+    <p class="intro">Un pequeño espacio para volver a lo que has vivido.</p>
   </header>
 
   <section class="calendar-panel" aria-label="Calendario del historial">
@@ -10,7 +10,10 @@
       <button type="button" class="month-nav" aria-label="Mes anterior" (click)="changeMonth(-1)">
         <span aria-hidden="true">‹</span>
       </button>
-      <h2>{{ monthLabel }}</h2>
+      <div class="month-title">
+        <h2>{{ monthLabel }}</h2>
+        <span class="month-subtitle">TU CALENDARIO PERSONAL</span>
+      </div>
       <button
         type="button"
         class="month-nav"
@@ -56,9 +59,12 @@
           }
         }
       </div>
-      <div class="calendar-legend">
-        <span class="legend-dot" aria-hidden="true"></span>
-        <span>Día con revisión guardada</span>
+      <div class="calendar-footer">
+        <div class="calendar-legend">
+          <span class="legend-dot" aria-hidden="true"></span>
+          <span>Día con revisión</span>
+        </div>
+        <span class="saved-count">{{ savedDaysCount }} {{ savedDaysCount === 1 ? 'día guardado' : 'días guardados' }}</span>
       </div>
       @if (!entries().length) {
         <p class="month-empty">No hay revisiones guardadas en este mes.</p>
