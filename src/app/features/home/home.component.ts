@@ -114,16 +114,9 @@ export class HomeComponent {
     for (const delay of delays) {
       await new Promise(resolve => setTimeout(resolve, delay));
       try {
-        const updated = await this.reviewApi.getWeeklySummaryStatus(date);
-        const current = this.weeklySummary();
-        this.weeklySummary.set({
-          weekStart: updated.weekStart,
-          weekEnd: updated.weekEnd,
-          status: updated.status,
-          content: updated.content,
-          generatedAt: updated.generatedAt,
-          isCurrent: current?.isCurrent ?? false
-        });
+        const contextHash = this.weeklySummary()?.contextHash ?? null;
+        const updated = await this.reviewApi.getWeeklySummaryStatus(date, contextHash);
+        this.weeklySummary.set(updated);
         if (updated.status !== 'pending' && updated.status !== 'generating') return;
       } catch {
         this.weeklySummaryLoadError.set(true);
