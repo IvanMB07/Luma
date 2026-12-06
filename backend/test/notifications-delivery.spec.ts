@@ -90,6 +90,26 @@ describe("Scheduled push reminder delivery", () => {
     expect(error).toHaveBeenCalledWith("[notifications] vapid_configuration_missing");
   });
 
+  it("continues processing other users when one user's stored timezone is invalid", async () => {
+    const invalidUserId = await createSubscribedUser("12:00");
+    const validUserId = await createSubscribedUser("12:00");
+    await env.luma_db.prepare(
+      "UPDATE user_settings SET timezone = 'Invalid/Timezone' WHERE user_id = ?"
+    ).bind(invalidUserId).run();
+    const dependencies = makeDependencies();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await sendDueReminders(env.luma_db, vapid, scheduledAt, dependencies);
+
+    expect(dependencies.fetch).toHaveBeenCalledOnce();
+    expect(await countRows("notification_deliveries", invalidUserId)).toBe(0);
+    expect(await countRows("notification_deliveries", validUserId)).toBe(1);
+    expect(error).toHaveBeenCalledWith(
+      "[notifications] user_processing_failed",
+      expect.stringContaining('"reason":"RangeError"'),
+    );
+  });
+
   it("records a network error and schedules a retry when fetch rejects", async () => {
     const userId = await createSubscribedUser("12:00");
     const dependencies = makeDependencies(async () => { throw new Error("network unavailable"); });
