@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse, WeeklySummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -29,7 +30,7 @@ export class HomeComponent {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC'
-  }).format(new Date(`${this.todayKey()}T12:00:00Z`));
+  }).format(new Date(`${getActiveReviewDateKey()}T12:00:00Z`));
   readonly state = signal<HomeState>('loading');
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
@@ -54,7 +55,7 @@ export class HomeComponent {
     this.state.set('loading');
     this.weeklySummaryLoadError.set(false);
 
-    const date = this.todayKey();
+    const date = getActiveReviewDateKey();
     void this.loadWeeklySummary(date);
 
     try {
@@ -79,13 +80,13 @@ export class HomeComponent {
   }
 
   weekdayLetter(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    const date = new Date((this.summary()?.from ?? getActiveReviewDateKey()) + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() + index);
     return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow', timeZone: 'UTC' }).format(date);
   }
 
   dateAtWeekIndex(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    const date = new Date((this.summary()?.from ?? getActiveReviewDateKey()) + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() + index);
     return date.toISOString().slice(0, 10);
   }
@@ -131,23 +132,4 @@ export class HomeComponent {
     else void this.router.navigateByUrl('/history');
   }
 
-  private todayKey(): string {
-    // Keep the home screen aligned with the questionnaire: before 06:00 in Madrid,
-    // the active review date is the previous calendar day.
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: this.appTimeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
-    const year = Number(part('year'));
-    const month = Number(part('month'));
-    const day = Number(part('day'));
-    const hour = Number(part('hour'));
-    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
-    return reviewDate.toISOString().slice(0, 10);
-  }
 }
