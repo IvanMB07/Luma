@@ -160,13 +160,13 @@ describe("generateDailyAnalysis", () => {
     const userMessage = request.messages.find((message) => message.role === "user");
     expect(userMessage).toBeDefined();
     const systemMessage = request.messages.find((message) => message.role === "system");
-    expect(systemMessage?.content).toContain("Lee las respuestas como un conjunto coherente");
-    expect(systemMessage?.content).toContain("Los campos detail son información contextual relevante incluso cuando answer también contiene un valor.");
-    expect(systemMessage?.content).toContain("target_day contiene exclusivamente las respuestas del día");
+    expect(systemMessage?.content).toContain("Eres la voz reflexiva y editorial de Luma, un diario personal.");
+    expect(systemMessage?.content).toContain("Asigna las respuestas por question_key: memory orienta best_moment");
+    expect(systemMessage?.content).toContain("Construye los hechos y el contenido del análisis exclusivamente a partir de target_day.");
     expect(systemMessage?.content).toContain("No mezcles acontecimientos de distintos días");
     expect(systemMessage?.content).toContain("No inventes emociones, motivaciones");
-    expect(systemMessage?.content).toContain("memory orienta best_moment, pero no es su única fuente posible.");
-    expect(systemMessage?.content).toContain("Si no hay ninguna intención expresada para el día siguiente, devuelve intention como una cadena vacía.");
+    expect(systemMessage?.content).toContain("memory orienta best_moment, improvement orienta improvement y tomorrow orienta intention.");
+    expect(systemMessage?.content).toContain("Si no hay ninguna intención expresada, devuelve intention como una cadena vacía.");
     expect(aiRun.mock.calls[0][0]).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     const aiOptions = aiRun.mock.calls[0][1] as { temperature: number; max_tokens: number };
     expect(aiOptions.temperature).toBe(0.55);
@@ -217,7 +217,7 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v7-holistic-grounded");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v5-warm");
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
