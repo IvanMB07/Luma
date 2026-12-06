@@ -46,12 +46,15 @@ export function buildDailyAnalysisContext(
 	targetReviewId: string,
 	targetDate: string,
 ) {
-	const serializeAnswer = (row: ContextAnswer) => ({
-		question_key: row.question_key,
-		question: row.wording,
-		answer: JSON.parse(row.value_json) as unknown,
-		...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
-	});
+	const serializeAnswer = (row: ContextAnswer) => {
+		const value = JSON.parse(row.value_json) as unknown;
+		return {
+			question_key: row.question_key,
+			question: row.wording,
+			answer: typeof value === "string" ? value.trim() || null : value,
+			...(row.detail?.trim() ? { detail: row.detail.trim() } : {}),
+		};
+	};
 	const meaningfulRows = rows.filter(hasMeaningfulAnswer);
 	const targetDay = meaningfulRows.filter((row) => row.review_id === targetReviewId);
 	const previousDays = new Map<string, ReturnType<typeof serializeAnswer>[]>();
