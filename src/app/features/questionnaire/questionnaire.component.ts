@@ -2,6 +2,7 @@ import { Component, computed, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
@@ -32,7 +33,7 @@ export class QuestionnaireComponent {
       month: 'long',
       year: 'numeric',
       timeZone: 'Europe/Madrid'
-    }).format(new Date(`${this.getTodayKey()}T12:00:00+01:00`));
+    }).format(new Date(`${getActiveReviewDateKey()}T12:00:00+01:00`));
   }
   readonly screen = signal<Screen>('welcome');
   readonly isTransitioning = signal(false);
@@ -69,7 +70,7 @@ export class QuestionnaireComponent {
   private activeReviewDate: string | null = null;
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
-    this.restoreCustomEmotions();
+    void this.loadCustomEmotions();
     this.restoreDraft();
     const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
     if (analysisId) void this.openHistoricalAnalysis(analysisId);
@@ -138,7 +139,7 @@ export class QuestionnaireComponent {
 
     try {
       // Keep the review date stable for the whole questionnaire, even if it crosses 06:00.
-      this.activeReviewDate = this.getTodayKey();
+      this.activeReviewDate = getActiveReviewDateKey();
       const existing = await this.reviewApi.getTodayReview(this.activeReviewDate);
       if (existing) {
         this.analysisStatus.set('pending');
@@ -184,9 +185,12 @@ export class QuestionnaireComponent {
   optionsFor(question: QuestionDefinition) {
     const defaults = question.options ?? [];
     if (question.id !== 'main-emotion') return defaults;
+    const otherOption = defaults.find(option => option.value === 'otra');
+    const emotionOptions = defaults.filter(option => option.value !== 'otra');
     return [
-      ...defaults,
-      ...this.customEmotions().map(emotion => ({ value: `custom:${emotion}`, label: emotion }))
+      ...emotionOptions,
+      ...this.customEmotions().map(emotion => ({ value: `custom:${emotion}`, label: emotion })),
+      ...(otherOption ? [otherOption] : [])
     ];
   }
 
@@ -219,7 +223,7 @@ export class QuestionnaireComponent {
       this.returnToReview();
       return;
     }
-    this.saveCustomEmotionIfNeeded();
+    void this.saveCustomEmotionIfNeeded();
     if (this.currentIndex() < this.questions().length - 1) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index + 1);
@@ -292,7 +296,7 @@ export class QuestionnaireComponent {
     this.analysisMessage.set('');
     this.transitionTimer = setTimeout(async () => {
       const completedAt = new Date().toISOString();
-      const reviewDate = this.activeReviewDate ?? this.getTodayKey();
+      const reviewDate = this.activeReviewDate ?? getActiveReviewDateKey();
       const questions = this.questions();
       const answers: DailyAnswer[] = questions.map(question => {
         const draft = this.answers()[question.id];
@@ -399,7 +403,7 @@ export class QuestionnaireComponent {
   private saveDraft(): void {
     try {
       localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
-        date: this.activeReviewDate ?? this.getTodayKey(),
+        date: this.activeReviewDate ?? getActiveReviewDateKey(),
         currentIndex: this.currentIndex(),
         includeComplementary: this.includeComplementary(),
         answers: this.answers()
@@ -409,24 +413,57 @@ export class QuestionnaireComponent {
     }
   }
 
-  private saveCustomEmotionIfNeeded(): void {
+  private async saveCustomEmotionIfNeeded(): Promise<void> {
     if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
-    this.customEmotions.update(items => [...items, emotion]);
+    const updated = [...this.customEmotions(), emotion];
+    this.customEmotions.set(updated);
+    try { localStorage.setItem('luma:custom-emotions', JSON.stringify(updated)); } catch { /* Best effort fallback. */ }
     try {
-      localStorage.setItem('luma:custom-emotions', JSON.stringify(this.customEmotions()));
+      const saved = await this.reviewApi.saveCustomEmotions(updated);
+      this.customEmotions.set(saved.customEmotions);
+      localStorage.setItem('luma:custom-emotions', JSON.stringify(saved.customEmotions));
     } catch {
-      // Custom options remain available for the current session.
+      try { localStorage.setItem('luma:custom-emotions', JSON.stringify(updated)); } catch { /* Best effort fallback. */ }
     }
   }
 
-  private restoreCustomEmotions(): void {
+  private async loadCustomEmotions(): Promise<void> {
+    let legacy: string[] = [];
     try {
       const stored = localStorage.getItem('luma:custom-emotions');
-      if (stored) this.customEmotions.set(JSON.parse(stored) as string[]);
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      if (Array.isArray(parsed)) {
+        legacy = parsed.filter((item): item is string => typeof item === 'string' && !!item.trim()).map(item => item.trim());
+      }
     } catch {
-      this.customEmotions.set([]);
+      legacy = [];
+    }
+
+    try {
+      const remote = await this.reviewApi.getCustomEmotions();
+      const merged: string[] = [];
+      const seen = new Set<string>();
+      for (const item of [...remote.customEmotions, ...legacy, 'Pereza', 'Satisfacción']) {
+        const emotion = item.trim();
+        const key = emotion.toLocaleLowerCase();
+        if (emotion && !seen.has(key)) {
+          seen.add(key);
+          merged.push(emotion);
+        }
+      }
+      const changed = JSON.stringify(merged) !== JSON.stringify(remote.customEmotions);
+      if (changed) {
+        const saved = await this.reviewApi.saveCustomEmotions(merged);
+        this.customEmotions.set(saved.customEmotions);
+        localStorage.setItem('luma:custom-emotions', JSON.stringify(saved.customEmotions));
+      } else {
+        this.customEmotions.set(remote.customEmotions);
+      }
+      localStorage.removeItem('luma:custom-emotions');
+    } catch {
+      this.customEmotions.set(legacy);
     }
   }
 
@@ -440,7 +477,7 @@ export class QuestionnaireComponent {
         includeComplementary: boolean;
         answers: Record<string, AnswerDraft>;
       };
-      if (draft.date !== this.getTodayKey()) return;
+      if (draft.date !== getActiveReviewDateKey()) return;
       this.activeReviewDate = draft.date;
       this.includeComplementary.set(draft.includeComplementary);
       this.answers.set(draft.answers ?? {});
@@ -450,20 +487,4 @@ export class QuestionnaireComponent {
     }
   }
 
-  private getTodayKey(): string {
-    // A nightly review belongs to the previous calendar day until 06:00 in Madrid.
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Madrid',
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(now);
-    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
-    const year = Number(part('year'));
-    const month = Number(part('month'));
-    const day = Number(part('day'));
-    const hour = Number(part('hour'));
-    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
-    return reviewDate.toISOString().slice(0, 10);
-  }
 }

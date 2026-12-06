@@ -42,12 +42,20 @@ export interface WeeklySummaryResponse {
   content: string | null;
   generatedAt: string | null;
   isCurrent: boolean;
+  contextHash: string | null;
 }
 
 export interface ReviewSummaryResponse {
   from: string;
   to: string;
   reviews: ReviewSummaryEntry[];
+}
+
+export interface ReviewCalendarEntry {
+  reviewDate: string;
+  analysisId: string;
+  status: AnalysisStatus;
+  headline: string | null;
 }
 
 export interface ReviewHistoryEntry {
@@ -73,6 +81,21 @@ interface CompleteReviewResponse {
 export class DailyReviewApiService {
   constructor(private readonly http: HttpClient) {}
 
+  getCustomEmotions(): Promise<{ customEmotions: string[] }> {
+    return firstValueFrom(this.http.get<{ customEmotions: string[] }>(
+      '/api/settings/custom-emotions',
+      { withCredentials: true }
+    ));
+  }
+
+  saveCustomEmotions(customEmotions: string[]): Promise<{ customEmotions: string[] }> {
+    return firstValueFrom(this.http.put<{ customEmotions: string[] }>(
+      '/api/settings/custom-emotions',
+      { customEmotions },
+      { withCredentials: true }
+    ));
+  }
+
   completeReview(
     date: string,
     answers: Array<DailyAnswer & { questionType: string; section: string }>
@@ -96,6 +119,22 @@ export class DailyReviewApiService {
 
   getWeeklySummary(date: string): Promise<WeeklySummaryResponse> {
     return firstValueFrom(this.http.get<WeeklySummaryResponse>(`/api/reviews/weekly-summary?date=${encodeURIComponent(date)}`, { withCredentials: true }));
+  }
+
+  getWeeklySummaryStatus(date: string, contextHash: string | null): Promise<WeeklySummaryResponse> {
+    const params = new URLSearchParams({ date });
+    if (contextHash) params.set('contextHash', contextHash);
+    return firstValueFrom(this.http.get<WeeklySummaryResponse>(
+      `/api/reviews/weekly-summary/status?${params.toString()}`,
+      { withCredentials: true }
+    ));
+  }
+
+  getReviewCalendar(month: string): Promise<ReviewCalendarEntry[]> {
+    return firstValueFrom(this.http.get<ReviewCalendarEntry[]>(
+      `/api/reviews/history/calendar?month=${encodeURIComponent(month)}`,
+      { withCredentials: true }
+    ));
   }
 
   getReviewHistory(): Promise<ReviewHistoryEntry[]> {

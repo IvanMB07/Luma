@@ -153,6 +153,36 @@ describe("Daily review creation and persistence", () => {
     expect(storedAnswer?.value_json).toBe('"Primera respuesta"');
   });
 
+
+  it("returns the winning review when two submissions race for the same user and date", async () => {
+    const account = await registerAccount("review_concurrent");
+    const firstQuestion = `first-${crypto.randomUUID()}`;
+    const secondQuestion = `second-${crypto.randomUUID()}`;
+
+    const [first, second] = await Promise.all([
+      submitReview(account.cookie, "2026-12-02", [answer(firstQuestion, "Primera solicitud")]),
+      submitReview(account.cookie, "2026-12-02", [answer(secondQuestion, "Segunda solicitud")]),
+    ]);
+
+    expect([first.status, second.status].sort()).toEqual([200, 202]);
+    const [firstBody, secondBody] = await Promise.all([
+      first.json() as Promise<{ reviewId: string; analysisId: string }>,
+      second.json() as Promise<{ reviewId: string; analysisId: string }>,
+    ]);
+    expect(firstBody.reviewId).toBe(secondBody.reviewId);
+    expect(firstBody.analysisId).toBe(secondBody.analysisId);
+
+    const counts = await env.luma_db.prepare(
+      "SELECT (SELECT COUNT(*) FROM daily_reviews WHERE user_id = ? AND review_date = ?) AS reviews, (SELECT COUNT(*) FROM answers WHERE review_id = ?) AS answers",
+    ).bind(account.userId, "2026-12-02", firstBody.reviewId).first<{ reviews: number; answers: number }>();
+    expect(counts).toEqual({ reviews: 1, answers: 1 });
+
+    const orphanQuestion = await env.luma_db.prepare(
+      "SELECT id FROM questions WHERE id IN (?, ?)",
+    ).bind(firstQuestion, secondQuestion).all<{ id: string }>();
+    expect(orphanQuestion.results).toHaveLength(1);
+  });
+
   it("keeps reviews on the same date independent between accounts", async () => {
     const firstAccount = await registerAccount("review_owner_one");
     const secondAccount = await registerAccount("review_owner_two");

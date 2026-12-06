@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse, WeeklySummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -29,12 +30,13 @@ export class HomeComponent {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC'
-  }).format(new Date(`${this.todayKey()}T12:00:00Z`));
+  }).format(new Date(`${getActiveReviewDateKey()}T12:00:00Z`));
   readonly state = signal<HomeState>('loading');
   readonly username = computed(() => this.auth.user()?.username ?? '');
   readonly analysis = signal<AnalysisResponse | null>(null);
   readonly summary = signal<ReviewSummaryResponse | null>(null);
   readonly weeklySummary = signal<WeeklySummaryResponse | null>(null);
+  readonly weeklySummaryLoadError = signal(false);
   readonly weeklyNarrative = computed(() => this.weeklySummary()?.content ?? null);
   readonly weeklySummaryStatus = computed(() => this.weeklySummary()?.status ?? 'pending');
   readonly weeklySummaryIsCurrent = computed(() => this.weeklySummary()?.isCurrent ?? false);
@@ -51,19 +53,24 @@ export class HomeComponent {
 
   async loadToday(): Promise<void> {
     this.state.set('loading');
+    this.weeklySummaryLoadError.set(false);
+
+    const date = getActiveReviewDateKey();
+    void this.loadWeeklySummary(date);
+
     try {
-      const date = this.todayKey();
-      const [review, summary, weeklySummary] = await Promise.all([this.reviewApi.getTodayReview(date), this.reviewApi.getReviewSummary(date), this.reviewApi.getWeeklySummary(date)]);
+      const [review, summary] = await Promise.all([
+        this.reviewApi.getTodayReview(date),
+        this.reviewApi.getReviewSummary(date)
+      ]);
       this.summary.set(summary);
-      this.weeklySummary.set(weeklySummary);
-      if (weeklySummary.status === 'pending' || weeklySummary.status === 'generating') {
-        await this.waitForWeeklySummary(date);
-      }
+
       if (!review) {
         this.analysis.set(null);
         this.state.set('empty');
         return;
       }
+
       const analysis = await this.reviewApi.getAnalysis(review.analysisId);
       this.analysis.set(analysis);
       this.state.set('reviewed');
@@ -73,13 +80,13 @@ export class HomeComponent {
   }
 
   weekdayLetter(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    const date = new Date((this.summary()?.from ?? getActiveReviewDateKey()) + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() + index);
     return new Intl.DateTimeFormat('es-ES', { weekday: 'narrow', timeZone: 'UTC' }).format(date);
   }
 
   dateAtWeekIndex(index: number): string {
-    const date = new Date((this.summary()?.from ?? this.todayKey()) + 'T12:00:00Z');
+    const date = new Date((this.summary()?.from ?? getActiveReviewDateKey()) + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() + index);
     return date.toISOString().slice(0, 10);
   }
@@ -88,14 +95,31 @@ export class HomeComponent {
     return (this.summary()?.reviews ?? []).some(review => review.date === this.dateAtWeekIndex(index));
   }
 
+  private async loadWeeklySummary(date: string): Promise<void> {
+    try {
+      const weeklySummary = await this.reviewApi.getWeeklySummary(date);
+      this.weeklySummary.set(weeklySummary);
+
+      if (weeklySummary.status === 'pending' || weeklySummary.status === 'generating') {
+        await this.waitForWeeklySummary(date);
+      }
+    } catch {
+      this.weeklySummaryLoadError.set(true);
+    }
+  }
+
   private async waitForWeeklySummary(date: string): Promise<void> {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+    const delays = [1000, 2000, 4000, 8000, 12000];
+
+    for (const delay of delays) {
+      await new Promise(resolve => setTimeout(resolve, delay));
       try {
-        const updated = await this.reviewApi.getWeeklySummary(date);
+        const contextHash = this.weeklySummary()?.contextHash ?? null;
+        const updated = await this.reviewApi.getWeeklySummaryStatus(date, contextHash);
         this.weeklySummary.set(updated);
         if (updated.status !== 'pending' && updated.status !== 'generating') return;
       } catch {
+        this.weeklySummaryLoadError.set(true);
         return;
       }
     }
@@ -111,23 +135,4 @@ export class HomeComponent {
     else void this.router.navigateByUrl('/history');
   }
 
-  private todayKey(): string {
-    // Keep the home screen aligned with the questionnaire: before 06:00 in Madrid,
-    // the active review date is the previous calendar day.
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: this.appTimeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
-    const year = Number(part('year'));
-    const month = Number(part('month'));
-    const day = Number(part('day'));
-    const hour = Number(part('hour'));
-    const reviewDate = new Date(Date.UTC(year, month - 1, day - (hour < 6 ? 1 : 0)));
-    return reviewDate.toISOString().slice(0, 10);
-  }
 }
