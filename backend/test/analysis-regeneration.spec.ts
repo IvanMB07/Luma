@@ -209,6 +209,64 @@ describe("POST /api/analyses/:id/regenerate", () => {
   });
 
 
+
+  it("recovers a stale generation automatically when the analysis is polled", async () => {
+    const owner = await register("analysis-poll-recovery");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+    const staleStartedAt = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+
+    await env.luma_db.batch([
+      env.luma_db.prepare("UPDATE daily_analyses SET status = 'generating' WHERE id = ?").bind(analysisId),
+      env.luma_db.prepare(
+        "INSERT INTO analysis_generations (id, analysis_id, requested_by, status, started_at, created_at) VALUES (?, ?, 'system', 'running', ?, ?)",
+      ).bind(crypto.randomUUID(), analysisId, staleStartedAt, staleStartedAt),
+    ]);
+
+    const scheduled: Promise<unknown>[] = [];
+    const context = {
+      waitUntil(promise: Promise<unknown>) {
+        scheduled.push(promise);
+      },
+    } as unknown as ExecutionContext;
+    const testEnv = {
+      ...env,
+      AI: {
+        run: async () => ({
+          response: JSON.stringify({
+            headline: "Un día tranquilo",
+            overview: "Has terminado una práctica y te has sentido tranquilo.",
+            best_moment: "Terminar una práctica.",
+            reflection: "El día combina calma y avance.",
+            improvement: "",
+            intention: "",
+          }),
+        }),
+      },
+    } as unknown as Env;
+
+    const response = await worker.fetch(
+      new Request(`https://example.com/api/analyses/${analysisId}`, {
+        method: "GET",
+        headers: { Cookie: owner.cookie },
+      }),
+      testEnv,
+      context,
+    );
+
+    expect(response.status).toBe(200);
+    expect(scheduled).toHaveLength(1);
+    await scheduled[0];
+
+    const analysis = await env.luma_db.prepare(
+      "SELECT status FROM daily_analyses WHERE id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(analysis?.status).toBe("completed");
+    const generation = await env.luma_db.prepare(
+      "SELECT status FROM analysis_generations WHERE analysis_id = ?",
+    ).bind(analysisId).first<{ status: string }>();
+    expect(generation?.status).toBe("succeeded");
+  });
+
   it("atomically allows only one worker to claim a pending generation", async () => {
     const owner = await register("analysis-atomic-claim");
     const analysisId = await seedCompletedAnalysis(owner.userId);
