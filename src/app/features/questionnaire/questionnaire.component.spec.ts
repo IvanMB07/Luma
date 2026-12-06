@@ -49,6 +49,35 @@ describe('QuestionnaireComponent', () => {
     expect(component.reviewProgress()).toBe(0);
   });
 
+  it('migrates legacy local emotions to the account and adds Pereza and Satisfacción once', async () => {
+    localStorage.setItem('luma:custom-emotions', JSON.stringify(['Pereza', 'Esperanzado']));
+    const component = createComponent();
+
+    await vi.waitFor(() => {
+      expect(api['saveCustomEmotions']).toHaveBeenCalledOnce();
+    });
+
+    expect(api['saveCustomEmotions']).toHaveBeenCalledWith([
+      'Pereza', 'Esperanzado', 'Satisfacción'
+    ]);
+    expect(component.customEmotions()).toEqual([
+      'Pereza', 'Esperanzado', 'Satisfacción'
+    ]);
+    expect(localStorage.getItem('luma:custom-emotions')).toBeNull();
+  });
+
+  it('loads custom emotions from the authenticated account', async () => {
+    api['getCustomEmotions'].mockResolvedValue({
+      customEmotions: ['Pereza', 'Satisfacción']
+    });
+    const component = createComponent();
+
+    await vi.waitFor(() => {
+      expect(component.customEmotions()).toEqual(['Pereza', 'Satisfacción']);
+    });
+    expect(api['saveCustomEmotions']).not.toHaveBeenCalled();
+  });
+
   it('counts an answer only when it contains a value or non-empty detail', () => {
     const component = createComponent();
     const question = component.questions()[0];
