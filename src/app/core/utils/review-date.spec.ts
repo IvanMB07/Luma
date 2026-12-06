@@ -19,7 +19,7 @@ describe('getActiveReviewDateKey', () => {
   });
 
   it('keeps the cutoff correct across the spring daylight-saving transition', () => {
-    expect(getActiveReviewDateKey(new Date('2026-03-29T03:59:59.000Z'))).toBe('2026-03-29');
+    expect(getActiveReviewDateKey(new Date('2026-03-29T03:59:59.000Z'))).toBe('2026-03-28');
     expect(getActiveReviewDateKey(new Date('2026-03-29T04:00:00.000Z'))).toBe('2026-03-29');
   });
 
