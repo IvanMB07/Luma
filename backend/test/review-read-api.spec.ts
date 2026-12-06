@@ -101,14 +101,15 @@ describe("Daily review read APIs", () => {
       { headers: { Cookie: cookie } },
     );
     expect(calendar.status).toBe(200);
-    await expect(calendar.json()).resolves.toMatchObject([
+    const calendarEntries = await calendar.json() as Array<Record<string, unknown>>;
+    expect(calendarEntries).toMatchObject([
       {
         reviewDate: "2026-12-01",
         analysisId: created.analysisId,
         status: expect.any(String),
       },
     ]);
-    expect((await calendar.clone().json() as Array<Record<string, unknown>>)[0]).toHaveProperty("headline");
+    expect(calendarEntries[0]).toHaveProperty("headline");
 
     const emptyMonth = await SELF.fetch(
       "https://example.com/api/reviews/history/calendar?month=2026-11",
