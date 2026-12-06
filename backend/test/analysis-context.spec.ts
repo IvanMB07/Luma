@@ -96,7 +96,7 @@ describe("buildDailyAnalysisContext", () => {
 			{
 				date: "2026-11-16",
 				answers: [
-					{ question_key: "worries", question: "Preocupación", answer: "   ", detail: "Me preocupa un examen" },
+					{ question_key: "worries", question: "Preocupación", answer: null, detail: "Me preocupa un examen" },
 				],
 			},
 		]);
