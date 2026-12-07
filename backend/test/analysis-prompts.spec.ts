@@ -18,4 +18,12 @@ describe("DAILY_ANALYSIS_PROMPT_V5", () => {
       expect(prompt).toContain(field);
     }
   });
+
+  it("keeps concrete details from every relevant answer without turning the reflection into a list", () => {
+    expect(prompt).toContain("considera todas las respuestas de target_day");
+    expect(prompt).toContain("Los campos detail aportan contexto aunque answer también tenga contenido");
+    expect(prompt).toContain("No descartes un detalle concreto o una respuesta abierta");
+    expect(prompt).toContain("Conserva nombres, actividades, obras o temas concretos");
+    expect(prompt).toContain("No copies mecánicamente las respuestas ni las conviertas en una lista.");
+  });
 });
