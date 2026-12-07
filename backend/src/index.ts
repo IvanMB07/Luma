@@ -64,7 +64,15 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_controller, env): Promise<void> {
-    await sendDueReminders(env.luma_db, env);
+  async scheduled(controller, env): Promise<void> {
+    try {
+      await sendDueReminders(env.luma_db, env);
+    } catch (error) {
+      console.error("[notifications] scheduled_run_failed", JSON.stringify({
+        scheduledTime: new Date(controller.scheduledTime).toISOString(),
+        reason: error instanceof Error ? error.name : "unknown_error",
+      }));
+      throw error;
+    }
   },
 } satisfies ExportedHandler<Env>;

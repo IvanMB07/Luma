@@ -33,3 +33,41 @@ self.addEventListener('notificationclick', event => {
     return self.clients.openWindow(target.href);
   })());
 });
+
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => {
+    let subscription = event.newSubscription;
+
+    if (!subscription) {
+      const keyResponse = await fetch('/api/notifications/public-key', {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      if (!keyResponse.ok) {
+        throw new Error(`Unable to refresh push key: ${keyResponse.status}`);
+      }
+
+      const { publicKey } = await keyResponse.json();
+      const base64 = publicKey.replace(/-/g, '+').replace(/_/g, '/')
+        + '='.repeat((4 - publicKey.length % 4) % 4);
+      const applicationServerKey = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+
+      subscription = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+    }
+
+    const response = await fetch('/api/notifications/subscriptions', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(subscription)
+    });
+    if (!response.ok) {
+      throw new Error(`Unable to save renewed push subscription: ${response.status}`);
+    }
+  })().catch(error => {
+    console.error('[Luma] Push subscription renewal failed', error);
+  }));
+});

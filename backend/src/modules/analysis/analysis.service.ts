@@ -1,8 +1,8 @@
-import { DAILY_ANALYSIS_PROMPT_V6 } from "./analysis-prompts";
+import { DAILY_ANALYSIS_PROMPT_V5 } from "./daily-analysis-prompt-v5";
 import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v6-grounded";
+const PROMPT_VERSION = "daily-reflection-v5-warm";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -433,7 +433,7 @@ export async function generateDailyAnalysis(
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = DAILY_ANALYSIS_PROMPT_V6;
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V5;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },

@@ -231,7 +231,8 @@ export async function sendDueReminders(
   let removedSubscriptions = 0;
 
   for (const user of settings.results ?? []) {
-    const local = getLocalParts(now, user.timezone);
+    try {
+      const local = getLocalParts(now, user.timezone);
 
     // Process a reminder any time after its scheduled minute, but only on that local day.
     // The local-date key prevents yesterday's reminder from being delivered the next morning.
@@ -317,6 +318,13 @@ export async function sendDueReminders(
       console.error("[notifications] delivery_failed", JSON.stringify({
         localDate: local.date,
         reason: lastError,
+      }));
+    }
+    } catch (error) {
+      failedUsers++;
+      console.error("[notifications] user_processing_failed", JSON.stringify({
+        userId: user.user_id.slice(0, 8),
+        reason: error instanceof Error ? error.name : "unknown_error",
       }));
     }
   }
