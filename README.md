@@ -166,6 +166,48 @@ npm run deploy
 
 Before deploying schema-dependent changes, inspect and apply the required D1 migrations for the intended environment. Configure the Cloudflare account and required secrets/bindings before deployment. The deploy command publishes the Worker and the frontend assets found in `dist/luma/browser`.
 
+## Automated deployment (GitHub Actions)
+
+A GitHub Actions workflow (`.github/workflows/deploy.yml`) deploys automatically when changes are pushed to `main`. It can also be triggered manually from the Actions tab.
+
+### How it works
+
+1. On push to `main` (or manual trigger), the workflow runs on Ubuntu.
+2. Installs Node.js 24 and caches npm dependencies.
+3. Runs `npm ci` and `npm run build` from the repository root.
+4. Runs `npm ci` in `backend/`.
+5. Executes `npm run deploy` (Wrangler) from `backend/` using Cloudflare credentials from GitHub Secrets.
+
+The deploy step runs **only if the build succeeds**.
+
+### Required GitHub Secrets
+
+Configure these in **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Description | How to obtain |
+|--------|-------------|---------------|
+| `CLOUDFLARE_API_TOKEN` | API token with Workers Scripts:Edit and Account:Read permissions | See below |
+| `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID (string) | Dashboard → Workers & Pages → Overview |
+
+#### Creating the Cloudflare API Token
+
+1. Go to **My Profile → API Tokens → Create Token**.
+2. Choose **Custom token**.
+3. Name it (e.g., "GitHub Actions Luma Deploy").
+4. Set permissions:
+   - **Account** → **Workers Scripts** → **Edit**
+   - **Account** → **Account Settings** → **Read**
+5. Account Resources: **Include → Specific account** → select the Cloudflare account used by Luma.
+6. Continue to summary, create token, **copy it immediately**.
+
+### Manual execution
+
+Go to **Actions → Deploy to Cloudflare Workers → Run workflow** and select `main`.
+
+### Viewing results
+
+Open the **Actions** tab in GitHub to see workflow runs, logs, and deployment status.
+
 ---
 
 Luma is a personal project focused on reflection, continuity, and learning from everyday experiences.
