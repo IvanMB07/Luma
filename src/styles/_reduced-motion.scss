@@ -1,0 +1,18 @@
+// Reduced motion universal mixin
+// Applies the standard reduced motion overrides for all animations and transitions.
+// Usage: @include reduced-motion-universal(); or @include reduced-motion-universal(true); to include scroll-behavior
+
+@mixin reduced-motion-universal($include-scroll: false) {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      @if $include-scroll {
+        scroll-behavior: auto !important;
+      }
+    }
+  }
+}
