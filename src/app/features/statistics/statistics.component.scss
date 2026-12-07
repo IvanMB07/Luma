@@ -1,3 +1,5 @@
+@use '../../../styles/desktop-card' as *;
+
 :host {
   display: block;
   width: 100%;
@@ -81,7 +83,7 @@
   padding: 12px 13px 11px;
   border: 1px solid rgba(190, 145, 112, .19);
   border-radius: 14px;
-  background: linear-gradient(145deg, rgba(43, 35, 29, .97), rgba(31, 26, 22, .98));
+  background: var(--luma-card-surface-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .018);
 }
 .metric-card span {
@@ -115,7 +117,7 @@
   padding: 10px 13px;
   border: 1px solid rgba(190, 145, 112, .14);
   border-radius: 12px;
-  background: linear-gradient(100deg, rgba(40, 33, 28, .94), rgba(29, 25, 22, .96));
+  background: var(--luma-card-surface-alt);
 }
 .detail-card span {
   min-width: 0;
@@ -136,7 +138,7 @@
   padding: 22px 19px;
   border: 1px solid rgba(190, 123, 76, .2);
   border-radius: 17px;
-  background: linear-gradient(145deg, rgba(39, 31, 26, .96), rgba(27, 23, 20, .98));
+  background: var(--luma-card-surface);
 }
 .empty-state p {
   margin: 0 0 8px;
@@ -169,12 +171,5 @@
   .metric-card span, .detail-card span { font-size: 10px; }
   .metric-card strong { font-size: 27px; }
 }
-@media (min-width: 600px) {
-  .page-shell {
-    height: min(900px, calc(100dvh - 48px));
-    margin: auto;
-    border: 1px solid #40352d;
-    border-radius: 28px;
-    box-shadow: 0 18px 70px rgba(0, 0, 0, .45);
-  }
-}
+
+@include desktop-card();

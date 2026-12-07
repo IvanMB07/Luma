@@ -1,3 +1,6 @@
+@use '../../../styles/desktop-card' as *;
+@use '../../../styles/reduced-motion' as *;
+
 :host {
   display: flex;
   width: 100%;
@@ -79,7 +82,7 @@
   background:
     radial-gradient(ellipse 125px 88px at 88% 0%, rgba(190, 112, 57, .32), transparent 76%),
     radial-gradient(ellipse at 100% 100%, rgba(107, 44, 17, .25), transparent 58%),
-    linear-gradient(145deg, rgba(42, 30, 23, .96), rgba(27, 21, 18, .98));
+    var(--luma-daily-card-surface);
   box-shadow: 0 12px 30px rgba(0, 0, 0, .17);
 }
 .daily-card h2 {
@@ -151,7 +154,7 @@
   padding: 18px 19px 17px;
   border: 1px solid rgba(190, 123, 76, .18);
   border-radius: 18px;
-  background: linear-gradient(145deg, rgba(35, 27, 22, .96), rgba(26, 22, 19, .94));
+  background: var(--luma-weekly-card-surface);
   scroll-margin-top: 20px;
 }
 .section-heading { margin: 0 0 10px; }
@@ -212,14 +215,9 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@include desktop-card('.home-shell');
+
 @media (min-width: 600px) {
-  .home-shell {
-    height: min(900px, calc(100dvh - 48px));
-    margin: auto;
-    border: 1px solid #40352d;
-    border-radius: 28px;
-    box-shadow: 0 18px 70px rgba(0, 0, 0, .45);
-  }
   .bottom-nav { bottom: 24px; border-radius: 0 0 28px 28px; }
 }
 @media (max-width: 380px) {
@@ -234,11 +232,4 @@
   .welcome-copy h1 { font-size: clamp(35px, 9vw, 44px); }
   .weekly-summary { margin-top: 10px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
+@include reduced-motion-universal(true);

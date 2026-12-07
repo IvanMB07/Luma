@@ -28,6 +28,27 @@
   --luma-text-small: 13px;
   --luma-text-body: 15px;
   --luma-ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Card surface gradients (Statistics) */
+  --luma-card-surface: linear-gradient(145deg, rgba(39, 31, 26, .96), rgba(27, 23, 20, .98));
+  --luma-card-surface-strong: linear-gradient(145deg, rgba(43, 35, 29, .97), rgba(31, 26, 22, .98));
+  --luma-card-surface-alt: linear-gradient(100deg, rgba(40, 33, 28, .94), rgba(29, 25, 22, .96));
+
+  /* Card surface gradients (Home) */
+  --luma-daily-card-surface: linear-gradient(145deg, rgba(42, 30, 23, .96), rgba(27, 21, 18, .98));
+  --luma-weekly-card-surface: linear-gradient(145deg, rgba(35, 27, 22, .96), rgba(26, 22, 19, .94));
+
+  /* Card surface gradients (Profile) */
+  --luma-settings-card-surface: linear-gradient(145deg, rgba(40, 31, 25, .97), rgba(28, 23, 20, .98));
+
+  /* Card surface gradients (Auth) */
+  --luma-auth-card-surface: linear-gradient(145deg, rgba(36, 29, 24, .98), rgba(24, 21, 19, .99));
+
+  /* Control surface gradients (Questionnaire) */
+  --luma-textarea-surface: linear-gradient(145deg, #201b17, #191614);
+  --luma-choice-surface: linear-gradient(145deg, #211e1b, #1b1816);
+  --luma-choice-surface-selected: linear-gradient(110deg, rgba(255, 150, 63, .15), rgba(255, 150, 63, .045));
+
   font-family: var(--luma-font);
   font-synthesis: none;
   text-rendering: optimizeLegibility;

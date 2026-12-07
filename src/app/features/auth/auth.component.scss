@@ -36,7 +36,7 @@
   border-radius: 22px;
   background:
     radial-gradient(ellipse at 100% 0%, rgba(113, 54, 25, .16), transparent 48%),
-    linear-gradient(145deg, rgba(36, 29, 24, .98), rgba(24, 21, 19, .99));
+    var(--luma-auth-card-surface);
   box-shadow: 0 22px 65px rgba(0, 0, 0, .28);
 }
 
