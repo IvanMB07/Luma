@@ -1,0 +1,331 @@
+# Luma v2 — Checklist de mejoras
+
+> Documento vivo para Ivan y para agentes (Claude, OpenCode u otros).
+> Origen: auditoría de producto realizada el 2026-12-27 usando la app pública
+> con la cuenta de prueba `prueba`, más el feedback de Ivan sobre esa auditoría.
+> Esto es una auditoría de **producto** (idea, propósito, estética y experiencia),
+> no una reescritura de la arquitectura. Angular + Cloudflare se quedan.
+
+## Cómo usar este documento (agentes)
+
+- Trabaja **una fase por rama y por PR**. No mezcles fases en un mismo cambio.
+- Rama de integración: `feature/luma-v2`, creada desde `main`
+  (verificado el 2026-12-27: `main` es la rama con los cambios reales más
+  recientes; contiene todo `develop` más el workflow de despliegue y el README).
+  Rama de cada fase: `feature/luma-v2-fNN-<slug>`, PR contra `feature/luma-v2`.
+  La PR final de la versión va de `feature/luma-v2` a `main`, y al fusionarla
+  se despliega (ver F10).
+- Antes de tocar código: lee esta fase entera, el código afectado y los tests
+  existentes. Si el código contradice este documento, dilo antes de cambiar nada.
+- Cada fase debe poder fusionarse y desplegarse **sin depender de las siguientes**.
+  Si una fase necesita algo de otra, está mal cortada: avisa y propón el corte.
+- No cambies la semántica de datos ya guardados sin migración explícita y
+  reversible. Las entradas existentes de Ivan deben seguir leyéndose igual.
+- Marca casillas solo cuando el criterio esté **verificado** (test, captura o
+  prueba manual descrita), no cuando el código esté escrito.
+- Al cerrar una fase: actualiza su estado en la tabla, deja evidencia en la PR
+  (qué se probó y cómo) y no marques la fase siguiente como empezada.
+- Nada de secretos en el repo ni en este documento. Las credenciales de
+  despliegue viven en los secretos de GitHub/Cloudflare.
+- Decisiones de producto marcadas como **[Ivan]** no las resuelve el agente:
+  se le preguntan antes de implementar esa parte.
+
+## Principios de producto (no negociables sin hablarlo con Ivan)
+
+1. Luma es un **ritual nocturno** para ordenar el día antes de dormir.
+   Todo se juzga con esa luz: cansado, en la cama, con el móvil.
+2. La **esfera/orbe es el núcleo visual** de Luma. Se mejora, no se retira.
+   A Ivan no le molesta su presencia; el problema es solo de acabado
+   (texto tapado, fogonazo de transición).
+3. El tono escrito actual es un activo: cálido, adulto, sin culpa ni
+   gamificación agresiva. No reescribir textos que ya funcionan.
+4. **Día lógico**: una revisión hecha antes de las 06:00 cuenta para el día
+   anterior. Es intencionado (a la 01:00 sigues cerrando el día vivido).
+   No "arreglarlo" como si fuera un bug de zona horaria.
+5. Reducir fricción no puede significar perder información: la revisión baja
+   de 13 a 10 pantallas **conservando todos los datos** que hoy se guardan.
+6. La IA no amplifica emociones ni inventa intensidad. Si el día fue normal,
+   dice que fue normal.
+
+## Estado general
+
+| Fase | Mejora | Tamaño | Estado |
+|---|---|---|---|
+| F0 | Rama, checklist y verificación del despliegue actual | Pequeña | En curso |
+| F1 | Día lógico, saludo y calendario alineados | Pequeña | Pendiente |
+| F2 | Esfera y modo noche visual | Mediana | Pendiente |
+| F3 | Revisión en 10 preguntas | Grande | Pendiente |
+| F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
+| F5 | Textos, ortografía y privacidad en la puerta | Pequeña | Pendiente |
+| F6 | Cambiar contraseña en Perfil | Pequeña | Pendiente |
+| F7 | IA diaria: una mirada, no un espejo | Grande | Pendiente |
+| F8 | IA semanal y recomendaciones | Grande | Pendiente |
+| F9 | Estadísticas que responden a algo | Grande | Pendiente |
+| F10 | Despliegue continuo al fusionar en `main` | Mediana | Pendiente |
+| F11 | QA final nocturna y de accesibilidad | Pequeña | Pendiente |
+
+Estados posibles: Pendiente · En curso · En revisión · Hecha · Descartada (con motivo).
+
+---
+
+## F0 · Rama, checklist y verificación del despliegue actual
+
+Objetivo: dejar el terreno preparado sin tocar la app.
+
+- [x] Crear `feature/luma-v2` desde `main` (base confirmada por Ivan el 2026-12-27:
+      la última rama con cambios reales).
+- [x] Añadir este documento como `docs/roadmap/luma-v2-checklist.md`.
+- [ ] Verificar qué hace hoy `.github/workflows/deploy.yml` en `main`
+      (existe un commit "ci: automate Cloudflare deployment" del 2026-12-07):
+      cuándo se dispara, qué despliega y si funciona. Anotar el resultado aquí.
+- [ ] Confirmar cómo se despliega hoy en la práctica y qué parte sigue manual.
+
+Aceptación: rama creada, documento en el repo y estado real del despliegue
+descrito con evidencia, sin suposiciones.
+
+## F1 · Día lógico, saludo y calendario alineados
+
+Objetivo: que la regla del día lógico se entienda sin explicarla.
+
+Contexto: a las 04:13 del domingo 27, Inicio decía "Buenos días / Sábado,
+26 de diciembre" y la entrada se guardó como 26 (correcto por la regla),
+pero el calendario de Historial marcaba el 27 como hoy.
+
+- [ ] Saludo según hora real: "buenas noches" hasta las 08:00.
+      **[Ivan: confirmar franjas de mañana/tarde/noche]**
+- [ ] El calendario marca como "hoy" el **día lógico** de la revisión,
+      no el día del reloj.
+- [ ] Inicio, entrada guardada e Historial coinciden siempre en la fecha.
+- [ ] Tests de la regla: 23:59, 00:30, 05:59 y 06:00 caen en el día esperado.
+
+Fuera de alcance: cambiar la hora de corte de las 06:00.
+
+Aceptación: de madrugada, saludo, fecha mostrada, fecha guardada y calendario
+cuentan la misma historia.
+
+## F2 · Esfera y modo noche visual
+
+Objetivo: que abrir Luma en la cama no despierte, manteniendo la esfera como núcleo.
+
+- [ ] La esfera nunca se superpone a texto: máscara/degradado o reordenar capas
+      donde haya titulares (Inicio, Historial, Estadísticas).
+- [ ] Bajar un punto la saturación del naranja sin perder identidad.
+- [ ] Eliminar el fogonazo naranja a pantalla completa al empezar la revisión;
+      transición corta y suave, respetando "reducir movimiento" del sistema.
+- [ ] Contraste mínimo garantizado en textos secundarios sobre marrón/naranja.
+- [ ] La barra inferior fija no tapa contenido al hacer scroll
+      (Inicio, Estadísticas y resumen previo a guardar).
+
+Aceptación: capturas antes/después de Inicio, Historial, Estadísticas y
+arranque de la revisión, revisadas por Ivan. Sin texto ilegible en ninguna.
+
+## F3 · Revisión en 10 preguntas
+
+Objetivo: bajar de 13 a 10 pantallas conservando todos los datos actuales,
+con progreso visible y salida clara. Es la fase que más afecta al hábito.
+
+Diseño acordado (10 pantallas):
+
+1. ¿Qué tal hoy? 1-10 + "¿y eso?" opcional
+2. Emociones, varias a la vez (máximo 3)
+3. ¿Cómo te has visto?: energía 1-10, descanso de anoche 1-10, actividad física
+4. Tiempo con otras personas 1-10
+5. ¿Has aprendido algo hoy?
+6. Objetivo del día: sí/no, cuál, y sensación de avance 1-10
+7. ¿Crees que podrías haber hecho algo mejor?
+8. ¿Qué momento te gustaría recordar?
+9. ¿Qué planes tienes para mañana?
+10. ¿Algo más antes de cerrar el día?
+
+### F3.1 · Marco de la revisión (sin tocar preguntas)
+
+- [ ] Barra de progreso fina con "N de 10".
+- [ ] "Omitir" visible abajo junto a "Siguiente" en cada paso.
+- [ ] Botón de salir abajo (hoy está arriba), alcanzable con el pulgar.
+- [ ] Resumen previo a guardar sin filas ocultas tras el pie fijo.
+
+### F3.2 · Agrupado de preguntas y escalas
+
+- [ ] Reordenar/agrupar a las 10 pantallas del diseño, sin perder campos.
+- [ ] Todas las escalas 1-10 (progreso deja de ser 1-5), extremos etiquetados.
+- [ ] "¿Cómo has descansado hoy?" pasa a "¿Cómo dormiste anoche?".
+- [ ] Las entradas antiguas se siguen mostrando igual en Historial.
+
+### F3.3 · Emociones múltiples
+
+- [ ] Permitir seleccionar varias emociones (máximo acordado), orden = orden de toque.
+- [ ] Compatibilidad con entradas antiguas de emoción única.
+- [ ] Estadísticas e IA consumen el nuevo formato sin romperse
+      (si F7/F9 aún no están, al menos no deben fallar).
+
+### F3.4 · Escribir cómodo
+
+- [ ] Cajas de texto que crecen según se escribe; nunca se recorta lo escrito.
+- [ ] Botones fijos abajo por encima del teclado en móvil.
+- [ ] Objetivos táctiles de las escalas ≥ 44 px.
+
+Aceptación de F3: recorrido completo en móvil real, cronometrado, con una
+entrada ficticia; todos los campos actuales presentes en lo guardado;
+se puede omitir, salir y volver sin perder lo respondido en la sesión.
+
+## F4 · Estado "revisión hecha", salir y editar
+
+Objetivo: que la app nunca te deje empezar algo para avisarte después de que ya estaba hecho.
+
+- [ ] Si la revisión del día lógico ya existe, la esfera cambia de estado
+      (más calmada, con check) y al tocarla abre la reflexión guardada.
+- [ ] Nunca aparece "La revisión de hoy ya está guardada" tras intentar empezar.
+- [ ] Editar respuestas tras guardar, con el análisis marcado como desactualizado
+      hasta regenerarlo. **[Ivan: confirmar si edición entra en v2 o se aplaza]**
+- [ ] Borrador automático si se sale a mitad, con "seguir luego" sin culpa.
+      **[Ivan: confirmar si entra en v2 o se aplaza]**
+
+Aceptación: con revisión hecha, ningún camino lleva a un callejón;
+con revisión a medias, salir y volver no pierde respuestas.
+
+## F5 · Textos, ortografía y privacidad en la puerta
+
+Objetivo: acabado y confianza, sin reescribir lo que ya funciona.
+
+- [ ] Barrido ortográfico: "sí" con tilde en el resumen, "26 de diciembre"
+      en minúscula, y que la mirada semanal no hable de hoy en pasado.
+- [ ] Línea de privacidad en login/registro: qué pasa con las entradas y
+      que la IA las procesa para generar el análisis. **[Ivan: aprobar texto]**
+- [ ] Login/registro comunican qué es Luma a quien llega sin contexto:
+      revisión nocturna breve con una mirada de la IA al final.
+
+Aceptación: lista de textos cambiados en la PR, antes/después, aprobada por Ivan.
+
+## F6 · Cambiar contraseña en Perfil
+
+Objetivo: control mínimo de cuenta para un uso hoy personal.
+
+- [ ] Cambiar contraseña desde Perfil pidiendo la actual.
+- [ ] Mensajes de error claros (actual incorrecta, nueva demasiado corta).
+- [ ] Anotar como deuda futura: recuperación de contraseña, exportar y borrar
+      datos, para cuando Luma se abra a más usuarios. No implementar ahora
+      sin decisión de Ivan.
+
+Aceptación: cambio de contraseña probado con la cuenta `prueba`,
+incluyendo el error con contraseña actual incorrecta.
+
+## F7 · IA diaria: una mirada, no un espejo
+
+Objetivo: sustituir las cinco secciones que se repiten por una sola tarjeta
+que aporte algo que Ivan no escribió ya.
+
+Formato acordado:
+
+- **Título** breve del día.
+- **Lo que noto:** 2-3 frases que conectan cosas, con las palabras de Ivan
+  y sin amplificar. Día normal = se dice que fue normal.
+- **Para mañana:** la intención devuelta como pregunta breve o gesto pequeño,
+  solo si encaja. Sin recomendación forzada diaria.
+
+### F7.1 · Contrato y reglas de generación
+
+- [ ] Definir la salida estructurada (título, mirada, para mañana) y sus límites
+      de longitud.
+- [ ] Reglas en el prompt: no amplificar, no diagnosticar, no repetir las
+      respuestas en orden, distinguir hecho de interpretación.
+- [ ] Casos de prueba con entradas ficticias: día normal cansado, día bueno,
+      día malo, entrada casi vacía. Salidas revisadas por Ivan antes de seguir.
+
+### F7.2 · Presentación y regeneración
+
+- [ ] UI de una sola tarjeta con el nuevo formato.
+- [ ] "Regenerar análisis" con estado de carga y resultado visible.
+- [ ] Las entradas antiguas con el formato de cinco secciones se siguen leyendo.
+
+Aceptación: con la entrada de prueba, la IA ya no convierte un mensaje
+pequeño en "inquietud"; Ivan aprueba las salidas de los casos de prueba.
+
+## F8 · IA semanal y recomendaciones
+
+Objetivo: patrones solo cuando hay datos, y recomendaciones con criterio.
+
+- [ ] Mirada semanal solo con ≥ 3 días registrados; con menos, estado honesto
+      de "aún es pronto" en vez de texto genérico.
+- [ ] Cada patrón cita su evidencia (días y cifras) y no afirma causas.
+- [ ] Recomendaciones de actividades: como máximo una, concreta y de bajo
+      esfuerzo, ligada a energía/intención, descartable.
+      **[Ivan: decidir si van en la tarjeta diaria, en la semanal o en ninguna]**
+- [ ] La mirada semanal no duplica lo que ya dice Estadísticas (F9):
+      la IA interpreta, Estadísticas muestra.
+
+Aceptación: con 1 día no hay mirada semanal inventada; con una semana
+ficticia de datos, el patrón mostrado se puede comprobar en Historial.
+
+## F9 · Estadísticas que responden a algo
+
+Objetivo: pasar de medias sueltas a tres preguntas: cómo vengo, qué me
+sienta bien y qué he vivido.
+
+### F9.1 · Datos y estados vacíos
+
+- [ ] Eliminar "Autocuidado" (no se pregunta en la revisión) o medirlo de verdad.
+- [ ] Con pocos datos: "aún es pronto", sin medias de un solo día.
+- [ ] Cada cifra muestra sobre cuántos días se calcula.
+
+### F9.2 · Tendencias
+
+- [ ] Evolución 7/28 días de día, energía, descanso y social,
+      comparada con el periodo anterior.
+- [ ] Visualización serena, sin rachas punitivas ni semáforos agresivos.
+
+### F9.3 · Relaciones y emociones
+
+- [ ] Relaciones descanso→energía, actividad y social, solo con muestra
+      suficiente y sin lenguaje causal.
+- [ ] Emociones más frecuentes (formato múltiple de F3.3) y momentos guardados.
+
+Aceptación: con datos ficticios de varias semanas, cada afirmación de la
+pantalla se puede rastrear hasta las entradas que la sostienen.
+
+## F10 · Despliegue continuo al fusionar en `main`
+
+Objetivo: que Ivan deje de desplegar a mano.
+
+Contexto: en `main` ya existe `.github/workflows/deploy.yml`
+(commit del 2026-12-07). Primero verificar (F0) si ya despliega y por qué
+Ivan sigue haciéndolo a mano; no duplicar workflows.
+
+- [ ] PRs con checks automáticos (build y tests) antes de fusionar.
+- [ ] Al fusionar en `main`, despliegue automático a Cloudflare.
+- [ ] Secretos solo en GitHub/Cloudflare, nunca en el repo.
+- [ ] Procedimiento de rollback escrito aquí: cómo volver a la versión anterior.
+- [ ] Prueba real: una PR pequeña fusionada en `main` despliega sin intervención.
+
+Aceptación: despliegue verificado de principio a fin con una PR real,
+y rollback descrito y, si es posible, probado.
+
+## F11 · QA final nocturna y de accesibilidad
+
+Objetivo: cerrar la versión usándola como se usa de verdad.
+
+- [ ] Recorrido completo en móvil real, de noche, con la cuenta `prueba`:
+      registro, revisión, análisis, historial, estadísticas, perfil, reingreso.
+- [ ] Teclado, tamaños táctiles, contraste y "reducir movimiento" comprobados.
+- [ ] Error de login con contraseña incorrecta comprobado sin bloquear la cuenta.
+- [ ] Notificaciones push: funcionan o la app ofrece alternativa honesta.
+- [ ] Checklist actualizada y versión etiquetada. **[Ivan: número de versión]**
+
+Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrada.
+
+---
+
+## Decisiones abiertas para Ivan
+
+- [ ] Franjas exactas del saludo (mañana/tarde/noche).
+- [ ] Máximo de emociones seleccionables (propuesto: 3).
+- [ ] Edición de respuestas y borrador: ¿en v2 o aplazados?
+- [ ] Texto de privacidad en login/registro.
+- [ ] Dónde viven las recomendaciones de actividades, si viven.
+- [ ] Número de versión al cerrar.
+
+## Fuera de alcance de esta versión
+
+- Cambiar de framework, backend o proveedor de IA.
+- Abrir Luma a más usuarios (hoy capado a 5) y todo lo que eso exigiría:
+  recuperación de contraseña, exportar/borrar datos, términos.
+- Gamificación, rachas o notificaciones insistentes.
