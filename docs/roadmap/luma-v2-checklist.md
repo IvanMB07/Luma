@@ -9,12 +9,14 @@
 ## Cómo usar este documento (agentes)
 
 - Trabaja **una fase por rama y por PR**. No mezcles fases en un mismo cambio.
-- Rama de integración: `feature/luma-v2`, creada desde `main`
-  (verificado el 2026-12-27: `main` es la rama con los cambios reales más
-  recientes; contiene todo `develop` más el workflow de despliegue y el README).
-  Rama de cada fase: `feature/luma-v2-fNN-<slug>`, PR contra `feature/luma-v2`.
-  La PR final de la versión va de `feature/luma-v2` a `main`, y al fusionarla
-  se despliega (ver F10).
+- Flujo de ramas (confirmado por Ivan el 2026-12-27): cada fase va en su
+  rama `feature/luma-v2-fNN-<slug>` con PR contra **`develop`**. Cuando todas
+  las fases estén en `develop` y el conjunto esté bien y estable, se pasa
+  `develop` a `main` y ese es el momento del despliegue (ver F10).
+- `feature/luma-v2` es solo la rama inicial de esta checklist, creada desde
+  `main` porque era la rama con los cambios reales más recientes (contiene
+  todo `develop` más el workflow de despliegue y el README). Su PR contra
+  `develop` alinea `develop` con `main` y deja la checklist donde se trabaja.
 - Antes de tocar código: lee esta fase entera, el código afectado y los tests
   existentes. Si el código contradice este documento, dilo antes de cambiar nada.
 - Cada fase debe poder fusionarse y desplegarse **sin depender de las siguientes**.
@@ -75,10 +77,16 @@ Objetivo: dejar el terreno preparado sin tocar la app.
 - [x] Crear `feature/luma-v2` desde `main` (base confirmada por Ivan el 2026-12-27:
       la última rama con cambios reales).
 - [x] Añadir este documento como `docs/roadmap/luma-v2-checklist.md`.
-- [ ] Verificar qué hace hoy `.github/workflows/deploy.yml` en `main`
-      (existe un commit "ci: automate Cloudflare deployment" del 2026-12-07):
-      cuándo se dispara, qué despliega y si funciona. Anotar el resultado aquí.
-- [ ] Confirmar cómo se despliega hoy en la práctica y qué parte sigue manual.
+- [x] Verificar qué hace hoy `.github/workflows/deploy.yml` en `main`
+      (revisado el 2026-12-27): se dispara en push a `main` y a mano solo
+      desde `main`; instala raíz, compila el frontend, instala `backend/`
+      y despliega con Wrangler. No ejecuta tests, no aplica migraciones D1,
+      no hay CI en PRs ni en `develop`, la caché npm solo cubre el lockfile
+      raíz y un cambio solo de documentación también despliega.
+- [ ] PR de `feature/luma-v2` contra `develop` para alinear `develop` con
+      `main` (checklist, workflow y README) antes de abrir ramas de fase.
+- [ ] Confirmar con Ivan si el despliegue automático ha funcionado alguna vez
+      o si sigue desplegando a mano, y por qué.
 
 Aceptación: rama creada, documento en el repo y estado real del despliegue
 descrito con evidencia, sin suposiciones.
@@ -286,15 +294,31 @@ pantalla se puede rastrear hasta las entradas que la sostienen.
 
 Objetivo: que Ivan deje de desplegar a mano.
 
-Contexto: en `main` ya existe `.github/workflows/deploy.yml`
-(commit del 2026-12-07). Primero verificar (F0) si ya despliega y por qué
-Ivan sigue haciéndolo a mano; no duplicar workflows.
+Contexto (revisado el 2026-12-27): ya existe `.github/workflows/deploy.yml`
+en `main`. Despliega en push a `main`, pero sin tests previos, sin aplicar
+migraciones D1, sin CI en PRs/`develop`, con caché npm solo para el lockfile
+raíz y desplegando también con cambios solo de documentación. No duplicar
+workflows: mejorar este y añadir CI ligera, como se hizo en Stemal.
 
-- [ ] PRs con checks automáticos (build y tests) antes de fusionar.
-- [ ] Al fusionar en `main`, despliegue automático a Cloudflare.
+Diseño propuesto:
+
+- **CI ligera** en PRs contra `develop` y push a `develop`: jobs en paralelo
+  de frontend (test + build) y backend (test), caché npm con los dos
+  lockfiles, cancelación de ejecuciones superadas y sin ejecutar nada
+  pesado que no aporte a la PR.
+- **Despliegue** solo al pasar `develop` a `main`: reutiliza la CI como
+  puerta, compila una vez, aplica migraciones D1 pendientes antes de
+  desplegar el Worker y comprueba `/api/health` después.
+- Cambios solo de documentación no despliegan.
+- Concurrencia de despliegue sin cancelar uno en curso.
+
+- [ ] CI en PRs contra `develop` y push a `develop` (frontend y backend en paralelo).
+- [ ] Caché npm con `package-lock.json` y `backend/package-lock.json`.
+- [ ] El despliegue exige tests en verde y aplica migraciones D1 antes del Worker.
+- [ ] Comprobación de `/api/health` tras desplegar; si falla, el job falla.
 - [ ] Secretos solo en GitHub/Cloudflare, nunca en el repo.
 - [ ] Procedimiento de rollback escrito aquí: cómo volver a la versión anterior.
-- [ ] Prueba real: una PR pequeña fusionada en `main` despliega sin intervención.
+- [ ] Prueba real: pasar `develop` a `main` despliega sin intervención.
 
 Aceptación: despliegue verificado de principio a fin con una PR real,
 y rollback descrito y, si es posible, probado.
