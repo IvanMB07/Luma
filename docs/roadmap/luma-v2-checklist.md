@@ -84,9 +84,9 @@ Objetivo: dejar el terreno preparado sin tocar la app.
       no hay CI en PRs ni en `develop`, la caché npm solo cubre el lockfile
       raíz y un cambio solo de documentación también despliega.
 - [ ] PR de `feature/luma-v2` contra `develop` para alinear `develop` con
-      `main` (checklist, workflow y README) antes de abrir ramas de fase.
-- [ ] Confirmar con Ivan si el despliegue automático ha funcionado alguna vez
-      o si sigue desplegando a mano, y por qué.
+      `main` (checklist, workflows y README) antes de abrir ramas de fase.
+- [x] Ivan no recuerda si el despliegue automático le ha funcionado alguna vez
+      (2026-12-27); aprobó mejorar CI y despliegue según la propuesta de F10.
 
 Aceptación: rama creada, documento en el repo y estado real del despliegue
 descrito con evidencia, sin suposiciones.
@@ -312,10 +312,15 @@ Diseño propuesto:
 - Cambios solo de documentación no despliegan.
 - Concurrencia de despliegue sin cancelar uno en curso.
 
-- [ ] CI en PRs contra `develop` y push a `develop` (frontend y backend en paralelo).
-- [ ] Caché npm con `package-lock.json` y `backend/package-lock.json`.
-- [ ] El despliegue exige tests en verde y aplica migraciones D1 antes del Worker.
-- [ ] Comprobación de `/api/health` tras desplegar; si falla, el job falla.
+- [x] CI en PRs contra `develop`/`main` y push a `develop`
+      (`.github/workflows/ci.yml`: frontend test+build y backend test en
+      paralelo; verificada en local el 2026-12-27: 82 tests frontend,
+      125 backend y build en verde, con aviso de presupuesto SCSS).
+- [x] Caché npm con `package-lock.json` y `backend/package-lock.json`.
+- [x] El despliegue exige la CI en verde y aplica migraciones D1 antes del Worker.
+- [x] Comprobación de `/api/health` tras desplegar; si falla, el job falla.
+- [ ] Ivan comprueba que el token de Cloudflare de GitHub tiene permiso
+      D1 Edit (sin él, el paso de migraciones fallará antes de desplegar).
 - [ ] Secretos solo en GitHub/Cloudflare, nunca en el repo.
 - [ ] Procedimiento de rollback escrito aquí: cómo volver a la versión anterior.
 - [ ] Prueba real: pasar `develop` a `main` despliega sin intervención.

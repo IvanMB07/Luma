@@ -168,17 +168,16 @@ Before deploying schema-dependent changes, inspect and apply the required D1 mig
 
 ## Automated deployment (GitHub Actions)
 
-A GitHub Actions workflow (`.github/workflows/deploy.yml`) deploys automatically when changes are pushed to `main`. It can also be triggered manually from the Actions tab.
+Pull requests against `develop` (and pushes to `develop`) run the CI workflow
+(`.github/workflows/ci.yml`): frontend tests and production build, and backend
+tests, in parallel. Documentation-only changes skip CI.
 
-### How it works
-
-1. On push to `main` (or manual trigger), the workflow runs on Ubuntu.
-2. Installs Node.js 24 and caches npm dependencies.
-3. Runs `npm ci` and `npm run build` from the repository root.
-4. Runs `npm ci` in `backend/`.
-5. Executes `npm run deploy` (Wrangler) from `backend/` using Cloudflare credentials from GitHub Secrets.
-
-The deploy step runs **only if the build succeeds**.
+When `develop` is merged into `main`, the deploy workflow
+(`.github/workflows/deploy.yml`) runs the same CI as a gate and, only if it
+passes, builds the frontend, applies pending D1 migrations, deploys the Worker
+with Wrangler and checks `/api/health` in production. It can also be triggered
+manually from the Actions tab, only from `main`. Documentation-only changes
+do not deploy.
 
 ### Required GitHub Secrets
 
@@ -186,7 +185,7 @@ Configure these in **Settings → Secrets and variables → Actions → New repo
 
 | Secret | Description | How to obtain |
 |--------|-------------|---------------|
-| `CLOUDFLARE_API_TOKEN` | API token with Workers Scripts:Edit and Account:Read permissions | See below |
+| `CLOUDFLARE_API_TOKEN` | API token with Workers Scripts:Edit, D1:Edit and Account:Read permissions | See below |
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID (string) | Dashboard → Workers & Pages → Overview |
 
 #### Creating the Cloudflare API Token
@@ -196,6 +195,7 @@ Configure these in **Settings → Secrets and variables → Actions → New repo
 3. Name it (e.g., "GitHub Actions Luma Deploy").
 4. Set permissions:
    - **Account** → **Workers Scripts** → **Edit**
+   - **Account** → **D1** → **Edit** (to apply migrations during deployment)
    - **Account** → **Account Settings** → **Read**
 5. Account Resources: **Include → Specific account** → select the Cloudflare account used by Luma.
 6. Continue to summary, create token, **copy it immediately**.
