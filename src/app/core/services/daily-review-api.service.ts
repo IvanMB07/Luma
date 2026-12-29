@@ -111,9 +111,11 @@ export class DailyReviewApiService {
     );
   }
 
-  getReviewSummary(date: string): Promise<ReviewSummaryResponse> {
+  getReviewSummary(date: string, days?: number): Promise<ReviewSummaryResponse> {
+    const params = new URLSearchParams({ date });
+    if (days !== undefined) params.set('days', String(days));
     return firstValueFrom(
-      this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?date=${encodeURIComponent(date)}`, { withCredentials: true })
+      this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?${params.toString()}`, { withCredentials: true })
     );
   }
 

@@ -3,24 +3,55 @@
   @if (loading()) { <p class="muted">Reuniendo tus datos…</p> }
   @else if (error()) { <section class="empty-state"><p>No hemos podido cargar tus estadísticas.</p><button type="button" (click)="load()">Intentar de nuevo</button></section> }
   @else if (!count()) { <section class="empty-state"><p>Tu evolución empieza con una revisión.</p><span>Cuando registres tus primeros días, aparecerán aquí tus valoraciones, energía, descanso y otros aspectos.</span></section> }
+  @else if (!hasEnoughData()) {
+    <section class="empty-state">
+      <p>Aún es pronto</p>
+      <span>Llevas {{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }}. Con al menos {{ minDays }} días verás medias y tendencias calculadas sobre varios días.</span>
+    </section>
+  }
   @else {
-    <p class="period-label">{{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }} esta semana</p>
+    <p class="period-label">{{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }} en las últimas 8 semanas</p>
     <section class="metric-section"><h2>Cómo te has sentido</h2>
       <div class="metric-grid">
-        <article class="metric-card"><span>Valoración del día</span><strong>{{ average('dayRating') }}<small>/10</small></strong></article>
-        <article class="metric-card"><span>Nivel de energía</span><strong>{{ average('energy') }}<small>/10</small></strong></article>
-        <article class="metric-card"><span>Calidad del descanso</span><strong>{{ average('rest') }}<small>/10</small></strong></article>
-        <article class="metric-card"><span>Tiempo compartido</span><strong>{{ average('socialTime') }}<small>/10</small></strong></article>
-        <article class="metric-card"><span>Progreso personal</span><strong>{{ average('progress') }}<small>/5</small></strong></article>
-        <article class="metric-card"><span>Autocuidado</span><strong>{{ average('selfCare') }}<small>/10</small></strong></article>
+        @for (metric of metrics; track metric.key) {
+          <article class="metric-card">
+            <span>{{ metric.label }}</span>
+            @if (averageDays(metric.key) >= minDays) {
+              <strong>{{ average(metric.key) }}<small>/{{ metric.max }} · {{ averageDays(metric.key) }} {{ averageDays(metric.key) === 1 ? 'día' : 'días' }}</small></strong>
+            } @else {
+              <strong>—</strong>
+              <span>Aún es pronto · {{ averageDays(metric.key) }} {{ averageDays(metric.key) === 1 ? 'día' : 'días' }}</span>
+            }
+          </article>
+        }
       </div>
     </section>
     <section class="metric-section"><h2>Lo que ha formado parte de tus días</h2>
       <article class="detail-card"><span>Emoción más repetida</span><strong>{{ emotionSummary() }}</strong></article>
-      <article class="detail-card"><span>Actividad física</span><strong>{{ countWhere('physicalActivity', ['si','algo']) }} de {{ count() }} días</strong></article>
-      <article class="detail-card"><span>Aprendizajes registrados</span><strong>{{ countWhere('learning', ['si','sí']) }} de {{ count() }} días</strong></article>
-      <article class="detail-card"><span>Objetivos cumplidos</span><strong>{{ countWhere('goals', ['si','sí']) }} de {{ count() }} días</strong></article>
+      <article class="detail-card"><span>Actividad física</span><strong>{{ categoricalSummary('physicalActivity', ['si','algo']) }}</strong></article>
+      <article class="detail-card"><span>Aprendizajes registrados</span><strong>{{ categoricalSummary('learning', ['si','sí']) }}</strong></article>
+      <article class="detail-card"><span>Objetivos cumplidos</span><strong>{{ categoricalSummary('goals', ['si','sí']) }}</strong></article>
     </section>
+    @for (section of trendSections(); track section.days) {
+      <section class="metric-section">
+        <h2>Últimos {{ section.days }} días</h2>
+        <p class="period-label">Comparado con los {{ section.days }} días anteriores</p>
+        <div class="metric-grid">
+          @for (row of section.rows; track row.key) {
+            <article class="metric-card">
+              <span>{{ row.label }}</span>
+              @if (row.current.average) {
+                <strong>{{ row.current.average }}<small>/{{ row.max }} · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }}</small></strong>
+                <span>{{ row.comparison }}</span>
+              } @else {
+                <strong>—</strong>
+                <span>Aún es pronto · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }} registrados</span>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
   }
 </main>
 <app-navigation />

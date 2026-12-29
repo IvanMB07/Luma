@@ -162,4 +162,27 @@ describe("Daily review read APIs", () => {
       reviews: [],
     });
   });
+
+  it("returns a bounded day range for trend summaries and rejects invalid ranges", async () => {
+    const cookie = await registerAccount();
+
+    const summary = await SELF.fetch(
+      "https://example.com/api/reviews/summary?date=2026-12-06&days=56",
+      { headers: { Cookie: cookie } },
+    );
+    expect(summary.status).toBe(200);
+    await expect(summary.json()).resolves.toEqual({
+      from: "2026-10-12",
+      to: "2026-12-06",
+      reviews: [],
+    });
+
+    for (const days of ["0", "57", "abc"]) {
+      const invalid = await SELF.fetch(
+        `https://example.com/api/reviews/summary?date=2026-12-06&days=${days}`,
+        { headers: { Cookie: cookie } },
+      );
+      expect(invalid.status, days).toBe(400);
+    }
+  });
 });
