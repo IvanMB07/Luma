@@ -30,9 +30,9 @@ const FICTIONAL_CASES = [
       caseRow("tomorrow", "¿Qué planes tienes para mañana?", "Descansar un poco"),
     ],
     modelResponse: {
-      headline: "Normal y cansado",
-      notice: "Hoy ha sido un día normal, con cansancio de fondo. Mencionas la comida con tu hermana y las ganas de descansar mañana; no hace falta sacar más conclusiones.",
-      tomorrow: "¿Te vendría bien reservar un rato tranquilo para descansar?",
+      headline: "Comida con tu hermana",
+      notice: "Hoy ha sido un día normal, con cansancio de fondo. Lo que te ha quedado es la comida con tu hermana; el mensaje pendiente lo mencionas de pasada, sin darle más peso.",
+      tomorrow: "Mencionas que mañana quieres descansar un poco. ¿Te sirve guardar un rato sin planes?",
     },
   },
   {
@@ -46,9 +46,9 @@ const FICTIONAL_CASES = [
       caseRow("tomorrow", "¿Qué planes tienes para mañana?", "Empiezo el curso"),
     ],
     modelResponse: {
-      headline: "Informe y paseo",
-      notice: "Hoy has terminado el informe y has paseado con tu amiga. Lo cuentas con contento y energía alta; da la sensación de que ha sido un día que te ha sentado bien.",
-      tomorrow: "¿Te apetece empezar el curso mañana con calma?",
+      headline: "El informe y el paseo",
+      notice: "Has terminado el informe y te quedas con el paseo con tu amiga. Lo cuentas con contento; parece que ha sido un día que te ha sentado bien.",
+      tomorrow: "Empiezas el curso mañana. ¿Cómo te apetece arrancarlo?",
     },
   },
   {
@@ -61,9 +61,9 @@ const FICTIONAL_CASES = [
       caseRow("tomorrow", "¿Qué planes tienes para mañana?", "Solo quiero descansar"),
     ],
     modelResponse: {
-      headline: "Discusión y cansancio",
-      notice: "Hoy ha sido un día duro, con poca energía y tristeza. Has contado la discusión en el trabajo; solo con eso ya se entiende que el día te haya pesado.",
-      tomorrow: "¿Te sirve reservar un rato de calma mañana?",
+      headline: "Discusión en el trabajo",
+      notice: "Hoy ha pesado la discusión en el trabajo, con tristeza de fondo. No hace falta buscarle más vuelta: fue un día duro.",
+      tomorrow: "Dices que mañana solo quieres descansar. ¿Cómo te gustaría que fuera ese descanso?",
     },
   },
   {
@@ -73,14 +73,41 @@ const FICTIONAL_CASES = [
       caseRow("main-emotion", "Emoción principal", "cansado"),
     ],
     modelResponse: {
-      headline: "Normal y cansado",
-      notice: "Hoy ha sido un día normal y te has sentido cansado. No hay muchos más detalles, y está bien dejarlo así.",
+      headline: "Día normal y cansado",
+      notice: "Hoy ha sido un día normal y has sentido cansancio. Con tan pocos detalles, prefiero no sacar más conclusiones.",
       tomorrow: "",
+    },
+  },
+  {
+    name: "entrada ficticia de Ivan (cansancio y momento tranquilo)",
+    rows: [
+      caseRow("day-rating", "¿Qué tal hoy?", 5),
+      caseRow("main-emotion", "Emoción principal", "cansancio y tranquilidad"),
+      caseRow("energy", "¿Cómo te has visto?", 4),
+      caseRow("rest", "¿Cómo has descansado?", 5),
+      caseRow("physical-activity", "Actividad física", "algo"),
+      caseRow("social-time", "Tiempo social", 6),
+      caseRow("additional-notes", "¿Algo más?", "Tengo un mensaje pendiente"),
+      caseRow("memory", "¿Qué momento quieres recordar?", "El momento tranquilo al final del día"),
+      caseRow("tomorrow", "¿Qué planes tienes para mañana?", "Descansar"),
+    ],
+    modelResponse: {
+      headline: "El rato tranquilo del final",
+      notice: "Hoy ha habido cansancio, pero te llevas ese rato tranquilo al final del día; es el momento que has querido guardar. El mensaje pendiente lo mencionas de pasada, sin darle más peso.",
+      tomorrow: "Mañana quieres descansar. ¿Te apetece dejar un rato del día sin nada que hacer?",
     },
   },
 ] as const;
 
 describe("nuevo contrato del análisis diario", () => {
+  it("aplica los límites nuevos del análisis diario", () => {
+    expect(DAILY_ANALYSIS_LIMITS).toEqual({
+      headline: 60,
+      notice: 420,
+      tomorrow: 160,
+    });
+  });
+
   it.each(FICTIONAL_CASES)("parsea la salida simulada para $name y mantiene compatibilidad", (testCase) => {
     const context = buildDailyAnalysisContext(testCase.rows, "review-case", "2026-12-29");
     expect(context.target_day).toHaveLength(testCase.rows.length);

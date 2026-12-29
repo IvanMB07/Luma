@@ -1,8 +1,8 @@
-import { DAILY_ANALYSIS_PROMPT_V6 } from "./daily-analysis-prompt-v6";
+import { DAILY_ANALYSIS_PROMPT_V7 } from "./daily-analysis-prompt-v7";
 import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v6-mirada";
+const PROMPT_VERSION = "daily-reflection-v7-mirada";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -20,8 +20,8 @@ export interface SubmittedAnswer {
 
 export const DAILY_ANALYSIS_LIMITS = {
 	headline: 60,
-	notice: 600,
-	tomorrow: 200,
+	notice: 420,
+	tomorrow: 160,
 } as const;
 
 export interface DailyAnalysisContent {
@@ -473,14 +473,14 @@ export async function generateDailyAnalysis(
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = DAILY_ANALYSIS_PROMPT_V6;
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V7;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
 				{ role: "user", content: "Analiza exclusivamente el día objetivo indicado en este contexto estructurado. Los días anteriores son solo referencia histórica y no deben mezclarse con el día objetivo.\n" + contextJson },
 			],
-			temperature: 0.45,
-			max_tokens: 450,
+			temperature: 0.55,
+			max_tokens: 300,
 			response_format: {
 				type: "json_schema",
 				json_schema: {
