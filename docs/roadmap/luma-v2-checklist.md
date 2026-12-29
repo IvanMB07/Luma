@@ -322,7 +322,9 @@ Diseño propuesto:
 - [x] Ivan comprueba que el token de Cloudflare de GitHub tiene permiso
       D1 Edit (añadido el 2026-12-29 al token «GitHub Actions Luma Deploy»,
       junto a Workers Scripts Edit y Account Settings Read).
-- [ ] Secretos solo en GitHub/Cloudflare, nunca en el repo.
+- [x] Secretos solo en GitHub/Cloudflare, nunca en el repo (verificado el
+      2026-12-29: existen `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`
+      en los secretos de Actions).
 - [x] Procedimiento de rollback escrito aquí (2026-12-29), ver «Rollback» abajo.
 - [ ] Prueba real: pasar `develop` a `main` despliega sin intervención.
 
