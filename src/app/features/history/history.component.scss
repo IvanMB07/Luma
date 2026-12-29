@@ -1,3 +1,4 @@
+@use '../../../styles/ambient-glow' as *;
 @use '../../../styles/desktop-card' as *;
 
 :host {
@@ -11,18 +12,20 @@
 .page-shell {
   width: 100%;
   max-width: 600px;
+  position: relative;
   height: 100%;
   min-height: 0;
   margin: 0 auto;
+  isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(112px, calc(92px + env(safe-area-inset-bottom)));
-  background:
-    radial-gradient(ellipse at 82% 4%, rgba(255, 150, 63, .055), transparent 34%),
-    var(--luma-bg);
+  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
+  background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+.page-shell::before { @include ambient-glow(); }
+.page-shell > * { position: relative; z-index: 1; }
 .page-shell::-webkit-scrollbar { display: none; }
 
 .page-header { margin: 0 0 27px; }
@@ -41,7 +44,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--luma-accent);
-  box-shadow: 0 0 12px rgba(255, 150, 63, .55);
+  box-shadow: 0 0 12px rgba(246, 152, 76, .55);
 }
 .page-header h1 {
   margin: 0;
@@ -107,7 +110,7 @@
   text-transform: capitalize;
 }
 .month-subtitle {
-  color: rgba(205, 184, 166, .55);
+  color: rgba(205, 184, 166, .8);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: .17em;
@@ -144,7 +147,7 @@
   display: grid;
   height: 28px;
   place-items: center;
-  color: rgba(205, 184, 166, .56);
+  color: rgba(205, 184, 166, .8);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -224,7 +227,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: rgba(205, 184, 166, .66);
+  color: rgba(205, 184, 166, .8);
   font-size: 10px;
 }
 .legend-dot { flex: 0 0 auto; }

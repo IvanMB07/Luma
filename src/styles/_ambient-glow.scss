@@ -1,0 +1,14 @@
+// Soft orange corner glow, masked away from the text column.
+@mixin ambient-glow($size: 200px) {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 0;
+  width: $size;
+  height: $size;
+  pointer-events: none;
+  background: radial-gradient(circle at 78% 18%, rgba(246, 152, 76, .14), transparent 66%);
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0 24%, transparent 68%);
+  mask-image: radial-gradient(circle at 100% 0%, #000 0 24%, transparent 68%);
+}
