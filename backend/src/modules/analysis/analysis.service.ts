@@ -496,20 +496,23 @@ export async function generateDailyAnalysis(
 		});
 
 		let analysis = parseDailyAnalysisResponse(result);
-		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos"];
-		const weak =
-			meaningfulAnswers.length >= 6 &&
-			(analysis.notice.length < 380 ||
-				banned.some((phrase) => analysis.notice.toLowerCase().includes(phrase)) ||
-				/d[ií]a normal/i.test(analysis.headline));
-		if (weak) {
+		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos", "ritmo estable"];
+		const score = (candidate: typeof analysis) => {
+			const text = `${candidate.headline} ${candidate.notice} ${candidate.tomorrow}`.toLowerCase();
+			let value = Math.min(candidate.notice.length, 650);
+			if (candidate.notice.length < 380) value -= 250;
+			for (const phrase of banned) if (text.includes(phrase)) value -= 300;
+			if (/d[ií]a normal/i.test(candidate.headline)) value -= 200;
+			return value;
+		};
+		for (let attempt = 0; attempt < 2 && meaningfulAnswers.length >= 6 && score(analysis) < 380; attempt++) {
 			const retry = await ai.run(MODEL, {
 				messages: [
 					{ role: "system", content: systemPrompt },
 					{
 						role: "user",
 						content:
-							"Tu respuesta anterior se quedó corta o genérica. Reescríbela con más sustancia: notice de 3 o 4 frases y 450-700 caracteres conectando dos o tres detalles concretos del día, titular con un detalle concreto (nada de «día normal»), sin muletillas como «bajar el ritmo» o «equilibrio» y tomorrow como frase completa. Contexto:\n" +
+							"Tu respuesta anterior se quedó corta o genérica. Reescríbela con más sustancia: notice de 3 o 4 frases y 450-700 caracteres conectando dos o tres detalles concretos del día, titular con un detalle concreto (nada de «día normal»), prohibidas las expresiones «bajar el ritmo», «equilibrio» y «ritmo estable» aunque la persona las haya escrito, y tomorrow como frase completa en segunda persona. Contexto:\n" +
 							contextJson,
 					},
 				],
@@ -529,7 +532,7 @@ export async function generateDailyAnalysis(
 				},
 			});
 			const retried = parseDailyAnalysisResponse(retry);
-			if (retried.notice.length > analysis.notice.length) analysis = retried;
+			if (score(retried) > score(analysis)) analysis = retried;
 		}
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
