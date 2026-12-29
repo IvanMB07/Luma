@@ -55,14 +55,14 @@
                   <span>{{ scale.minLabel }}</span>
                   <span>{{ scale.maxLabel }}</span>
                 </div>
-                @if (question.id === 'day-rating') {
+                @if (question.id === 'day-rating' || question.id === 'rest' || question.id === 'social-time') {
                   <div class="scale-explanation">
                     <textarea class="luma-textarea scale-textarea" appAutoResize
                       [value]="answerDetail(question.id)"
                       (input)="setDetail(question, $any($event.target).value)"
                       rows="2"
                       maxlength="240"
-                      [placeholder]="question.id === 'day-rating' ? '¿y eso? (opcional)' : 'Añade una explicación (opcional)'"
+                      [placeholder]="question.id === 'day-rating' ? '¿y eso? (opcional)' : question.id === 'rest' ? '¿Algo sobre tu energía o tu descanso? (opcional)' : 'Añade una explicación (opcional)'"
                       [attr.aria-label]="question.id === 'day-rating' ? '¿y eso? (opcional)' : 'Explicación opcional: ' + question.text"
                     ></textarea>
                   </div>

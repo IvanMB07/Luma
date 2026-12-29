@@ -1573,3 +1573,10 @@
   opacity: .65;
 }
 .question-screen .exit-button:hover, .question-screen .exit-button:active { opacity: 1; }
+
+/* Separador también entre el título y el primer subtítulo agrupado. */
+.question-content:has(> .question-field + .question-field) > .question-field:first-of-type {
+  margin-top: 32px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(218, 170, 137, .18);
+}
