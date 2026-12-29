@@ -52,7 +52,7 @@
                   <span>{{ scale.minLabel }}</span>
                   <span>{{ scale.maxLabel }}</span>
                 </div>
-                @if (question.id === 'day-rating' || question.id === 'energy' || question.id === 'rest' || question.id === 'social-time') {
+                @if (question.id === 'day-rating') {
                   <div class="scale-explanation">
                     <textarea class="luma-textarea scale-textarea" appAutoResize
                       [value]="answerDetail(question.id)"
@@ -116,7 +116,7 @@
       <footer class="question-actions">
         <div class="question-actions-row">
           <button class="back-button" type="button" (click)="previous()">
-            {{ editingFromReview() ? 'Cancelar' : currentIndex() === 0 ? 'Inicio' : 'Volver' }}
+            {{ editingFromReview() ? 'Cancelar' : currentIndex() === 0 ? 'Inicio' : 'Anterior' }}
           </button>
           <button class="skip-button" type="button" (click)="skip()">Omitir</button>
           <button class="primary-button next-button" type="button" (click)="next()">

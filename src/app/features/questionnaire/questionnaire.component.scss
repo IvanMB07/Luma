@@ -1543,3 +1543,15 @@
 }
 
 .question-screen .scale-explanation { margin-top: 24px; }
+
+/* Ajustes tras la prueba manual: círculos con aire, Omitir discreto y
+   pantalla agrupada menos cargada. */
+.question-screen .scale-options { gap: 6px; }
+.question-screen .scale-value { width: 32px; height: 32px; }
+.skip-button { opacity: .55; }
+.skip-button:hover, .skip-button:active { opacity: 1; }
+.question-field + .question-field { margin-top: 32px; padding-top: 26px; }
+@media (max-width: 380px) {
+  .question-screen .scale-options { gap: 4px; }
+  .question-screen .scale-value { width: 28px; height: 28px; }
+}
