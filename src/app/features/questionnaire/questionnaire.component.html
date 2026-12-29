@@ -217,7 +217,7 @@
           <div class="analysis-reading">
             @if (analysis.overview.trim()) {
               <article class="analysis-section">
-                <h2>UNA MIRADA GENERAL</h2>
+                <h2>LO QUE NOTO</h2>
                 <p>{{ analysis.overview }}</p>
               </article>
             }
@@ -253,6 +253,7 @@
           <button
             class="primary-button"
             type="button"
+            [attr.aria-busy]="isRegeneratingAnalysis()"
             [disabled]="isRegeneratingAnalysis() || analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating'"
             (click)="regenerateHistoricalAnalysis()"
           >
