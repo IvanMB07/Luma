@@ -106,4 +106,14 @@ describe('RegisterComponent', () => {
     component.toggleConfirmPasswordVisibility();
     expect(component.confirmPasswordVisible()).toBe(true);
   });
+
+  it('explains Luma and its privacy terms and shows the password hint', () => {
+    const fixture = TestBed.createComponent(RegisterComponent);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+
+    expect(text).toContain('Unos minutos cada noche para cerrar el día y ordenarlo, con una mirada de la IA al final.');
+    expect(text).toContain('Tu diario es tuyo: tus revisiones se guardan en tu cuenta para tu historial y tus estadísticas, y una IA de Cloudflare las procesa para generar tu análisis. Luma no usa publicidad ni analítica.');
+    expect(fixture.nativeElement.querySelector('#password').getAttribute('placeholder')).toBe('Mínimo 12 caracteres');
+  });
 });
