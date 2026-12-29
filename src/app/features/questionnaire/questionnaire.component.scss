@@ -1542,47 +1542,4 @@
   overflow-y: hidden;
 }
 
-/* Escala num?rica: diez opciones en una sola fila. */
-.scale-response .scale-options {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 2px;
-  margin-top: clamp(24px, 4.5svh, 40px);
-}
-.scale-option {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 7px 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #d0bcae;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 30px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.scale-option::before {
-  content: "";
-  position: absolute;
-}
-.scale-option.selected {
-  background: #ff9a43;
-  color: #211e1b;
-  box-shadow: 0 0 0 2px rgba(255, 154, 67, .2);
-}
-.scale-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 8px;
-  color: #bfa994;
-  font-size: 11px;
-}
-
-/* Reducir el presupuesto SCSS: las reglas antiguas de .scale-option/.scale-value
-   se han sustituido por .scale-track/.scale-thumb que son más compactas. */
 .question-screen .scale-explanation { margin-top: 24px; }

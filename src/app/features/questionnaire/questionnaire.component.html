@@ -45,7 +45,7 @@
                       role="radio"
                       [attr.aria-checked]="answerValue(question.id) === value"
                       (click)="setValue(question, value)"
-                    >{{ value }}</button>
+                    ><span class="scale-value">{{ value }}</span></button>
                   }
                 </div>
                 <div class="scale-labels">
