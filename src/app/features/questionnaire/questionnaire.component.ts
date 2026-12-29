@@ -204,6 +204,54 @@ export class QuestionnaireComponent {
     return Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index);
   }
 
+  /** Obtiene el entero más cercano al clic en la pista */
+  getNearestValue(event: MouseEvent, scale: { min: number; max: number }): number {
+    const slider = event.currentTarget as HTMLElement;
+    const rect = slider.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+    const trackWidth = rect.width || 1;
+    const ratio = Math.max(0, Math.min(1, clickX / trackWidth));
+    // Mapea 0-1 al rango min-max, redondeando al entero más cercano
+    return Math.round(ratio * (scale.max - scale.min) + scale.min);
+  }
+
+  /** Inicia el arrastre del thumb en el slider */
+  onSliderDragStart(event: PointerEvent, questionId: string): void {
+    const question = this.currentScreen()?.questions.find(q => q.id === questionId);
+    const scale = question?.scale;
+    if (!scale) return;
+    const slider = event.currentTarget as HTMLElement;
+    const rect = slider.getBoundingClientRect();
+    const pointerX = event.clientX - rect.left;
+    const trackWidth = Math.max(rect.width, 1);
+    const ratio = Math.max(0, Math.min(1, pointerX / trackWidth));
+    const value = Math.round(ratio * 9 + 1);
+    // Guardar el valor arrastreado para esta pregunta
+    const dragValues = this.dragValues ?? new Map<string, number | null>();
+    dragValues.set(questionId, Math.max(scale.min, Math.min(scale.max, value)));
+    this.dragValues = dragValues;
+    event.preventDefault();
+  }
+
+  /** Finaliza el arrastre y guarda el valor */
+  private dragValues: Map<string, number | null> | undefined = new Map();
+
+  /** Porcentaje horizontal del thumb (0-100) para el valor de una pregunta */
+  valuePercentage(questionId: string): string {
+    const value = this.answerValue(questionId) as number | undefined;
+    const scale = this.currentScreen()?.questions.find(q => q.id === questionId)?.scale;
+    if (value === undefined || !scale) return '0%';
+    const min = scale.min;
+    const max = scale.max;
+    const percent = ((value - min) / (max - min)) * 100;
+    return `${Math.max(0, Math.min(100, percent))}%`;
+  }
+
+  /** Obtiene si la pregunta actual tiene un valor seleccionado */
+  hasValue(questionId: string): boolean {
+    return this.answerValue(questionId) !== null;
+  }
+
   optionsFor(question: QuestionDefinition) {
     const defaults = question.options ?? [];
     if (question.id !== 'main-emotion') return defaults;

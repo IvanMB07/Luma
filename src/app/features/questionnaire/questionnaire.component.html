@@ -36,17 +36,33 @@
 
             @if (question.type === 'scale' && question.scale; as scale) {
               <div class="scale-response">
-                <div class="scale-options" [class.scale-five]="scale.max - scale.min === 4">
-                  @for (tick of ticks(scale); track tick) {
-                    <button
-                      type="button"
-                      class="scale-option"
-                      [class.selected]="answerValue(question.id) === tick"
-                      (click)="setValue(question, tick)"
-                      [attr.aria-label]="'Valorar con ' + tick"
-                      [attr.aria-pressed]="answerValue(question.id) === tick"
-                    ><span class="scale-value">{{ tick }}</span></button>
-                  }
+                <div
+                  class="scale-slider"
+                  role="slider"
+                  aria-orientation="horizontal"
+                  aria-valuemin="1"
+                  aria-valuemax="10"
+                  [attr.aria-valuenow]="answerValue(question.id) ?? ''"
+                  aria-label="Puntuación: {{ scale.minLabel }} a {{ scale.maxLabel }}, {{ question.text }}"
+                  tabindex="0"
+                  (click)="setValue(question, getNearestValue($event, scale))"
+                  (pointerdown)="onSliderDragStart($event, question.id)"
+                  [class.no-selection]="answerValue(question.id) === null"
+                >
+                  <div class="scale-track">
+                    <div class="scale-marks">
+                      @for (tick of ticks(scale); track tick) {
+                        <span class="scale-mark" style="left: {{ (tick - scale.min) / (scale.max - scale.min) * 100 }}%">
+                          @if (tick === scale.min) { {{ scale.minLabel }} }
+                          @else if (tick === scale.max) { {{ scale.maxLabel }} }
+                          @else { {{ tick }} }
+                        </span>
+                      }
+                    </div>
+                    @if (answerValue(question.id) !== null) {
+                      <div class="scale-thumb" [style.left]="valuePercentage(question.id)"></div>
+                    }
+                  </div>
                 </div>
                 <div class="scale-labels">
                   <span>{{ scale.minLabel }}</span>
