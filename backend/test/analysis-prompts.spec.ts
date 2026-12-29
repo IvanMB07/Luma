@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DAILY_ANALYSIS_PROMPT_V7 } from "../src/modules/analysis/daily-analysis-prompt-v7";
+import { DAILY_ANALYSIS_PROMPT_V8 } from "../src/modules/analysis/daily-analysis-prompt-v8";
 
-describe("DAILY_ANALYSIS_PROMPT_V7", () => {
-  const prompt = DAILY_ANALYSIS_PROMPT_V7;
+describe("DAILY_ANALYSIS_PROMPT_V8", () => {
+  const prompt = DAILY_ANALYSIS_PROMPT_V8;
 
   it("preserves the warm adult editorial voice", () => {
     expect(prompt).toContain("Eres la voz reflexiva y editorial de Luma, un diario personal.");
@@ -13,8 +13,8 @@ describe("DAILY_ANALYSIS_PROMPT_V7", () => {
   it("defines the single-look output contract and the tighter length limits", () => {
     expect(prompt).toContain("exactamente tres campos: headline, notice y tomorrow");
     expect(prompt).toContain("headline: título breve de 2 a 5 palabras (máximo 60 caracteres)");
-    expect(prompt).toContain("notice: «Lo que noto», 2 o 3 frases reales, no un párrafo (máximo 420 caracteres)");
-    expect(prompt).toContain("tomorrow: «Para mañana», como máximo 160 caracteres");
+    expect(prompt).toContain("notice: «Lo que noto», 2 o 3 frases reales, no un párrafo (700 caracteres)");
+    expect(prompt).toContain("tomorrow: «Para mañana», como máximo 260 caracteres");
     expect(prompt).toContain("deja tomorrow como cadena vacía");
     expect(prompt).not.toContain("best_moment");
     expect(prompt).not.toContain("reflection");
