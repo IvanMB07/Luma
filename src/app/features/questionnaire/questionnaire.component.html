@@ -54,7 +54,7 @@
                 </div>
                 @if (question.id === 'day-rating' || question.id === 'energy' || question.id === 'rest' || question.id === 'social-time') {
                   <div class="scale-explanation">
-                    <textarea class="luma-textarea scale-textarea"
+                    <textarea class="luma-textarea scale-textarea" appAutoResize
                       [value]="answerDetail(question.id)"
                       (input)="setDetail(question, $any($event.target).value)"
                       rows="2"
@@ -86,7 +86,7 @@
 
             @if (question.type === 'text') {
               <div class="text-response">
-                <textarea class="luma-textarea reflection-textarea"
+                <textarea class="luma-textarea reflection-textarea" appAutoResize
                   [value]="answerDetail(question.id)"
                   (input)="setDetail(question, $any($event.target).value)"
                   rows="5"
@@ -99,7 +99,7 @@
 
             @if (isFollowUpVisible(question) && question.followUp; as followUp) {
               <div class="follow-up">
-                <textarea class="luma-textarea follow-up-textarea"
+                <textarea class="luma-textarea follow-up-textarea" appAutoResize
                   [id]="'detail-' + question.id"
                   rows="3"
                   [value]="answerDetail(question.id)"

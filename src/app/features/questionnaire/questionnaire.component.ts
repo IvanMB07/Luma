@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
@@ -7,6 +7,7 @@ import { getGreeting } from '../../core/utils/greeting';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition, ReviewScreenDefinition } from '../../core/models/question.model';
 import { DAILY_QUESTIONS, DAILY_SCREENS } from './data/questionnaire.config';
+import { AutoResizeDirective } from './auto-resize.directive';
 
 type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
 
@@ -22,7 +23,7 @@ interface AnswerDraft {
 @Component({
   selector: 'app-questionnaire',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AutoResizeDirective],
   templateUrl: './questionnaire.component.html',
   styleUrl: './questionnaire.component.scss'
 })
@@ -77,12 +78,28 @@ export class QuestionnaireComponent {
   readonly historicalAnalysisId = signal<string | null>(null);
   readonly isRegeneratingAnalysis = signal(false);
   private activeReviewDate: string | null = null;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     void this.loadCustomEmotions();
     this.restoreDraft();
     const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
     if (analysisId) void this.openHistoricalAnalysis(analysisId);
+    this.syncMobileViewport();
+  }
+
+  private syncMobileViewport(): void {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const host = this.host.nativeElement;
+    const sync = () => host.style.setProperty('--luma-viewport-height', `${Math.round(viewport.height)}px`);
+    sync();
+    viewport.addEventListener('resize', sync);
+    this.destroyRef.onDestroy(() => {
+      viewport.removeEventListener('resize', sync);
+      host.style.removeProperty('--luma-viewport-height');
+    });
   }
 
   private async openHistoricalAnalysis(analysisId: string): Promise<void> {

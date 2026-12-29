@@ -483,4 +483,20 @@ describe('QuestionnaireComponent', () => {
     expect(component.screen()).toBe('questions');
     expect(component.isTransitioning()).toBe(false);
   });
+
+  it('grows textareas with their content without clipping', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 196 });
+
+    textarea.value = 'Una respuesta larga que ocupa varias líneas\n'.repeat(6);
+    textarea.dispatchEvent(new Event('input'));
+
+    expect(textarea.style.height).toBe('196px');
+    expect(component.answerDetail('day-rating')).toContain('Una respuesta larga');
+  });
 });
