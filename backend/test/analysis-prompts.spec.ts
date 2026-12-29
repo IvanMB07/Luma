@@ -13,8 +13,8 @@ describe("DAILY_ANALYSIS_PROMPT_V8", () => {
   it("defines the single-look output contract and the tighter length limits", () => {
     expect(prompt).toContain("exactamente tres campos: headline, notice y tomorrow");
     expect(prompt).toContain("headline: título breve de 2 a 5 palabras (máximo 60 caracteres)");
-    expect(prompt).toContain("notice: «Lo que noto», 2 o 3 frases reales, no un párrafo (700 caracteres)");
-    expect(prompt).toContain("tomorrow: «Para mañana», como máximo 260 caracteres");
+    expect(prompt).toContain("notice: «Lo que noto», 3 o 4 frases con sustancia (entre 450 y 700 caracteres");
+    expect(prompt).toContain("tomorrow: «Para mañana», una o dos frases completas (máximo 260 caracteres)");
     expect(prompt).toContain("deja tomorrow como cadena vacía");
     expect(prompt).not.toContain("best_moment");
     expect(prompt).not.toContain("reflection");
@@ -26,9 +26,9 @@ describe("DAILY_ANALYSIS_PROMPT_V8", () => {
     expect(prompt).toContain("Prohibido recitar las cifras de las escalas");
     expect(prompt).toContain("los números son para Estadísticas");
     expect(prompt).toContain("nunca con la cifra");
-    expect(prompt).toContain("conecta como máximo dos cosas entre sí");
+    expect(prompt).toContain("conecta dos o tres cosas entre sí");
     expect(prompt).toContain("No recorras las respuestas en orden disfrazadas de prosa");
-    expect(prompt).toContain("decir poco y bien vale más que rellenar");
+    expect(prompt).toContain("Una sola frase genérica no vale");
     expect(prompt).toContain("prohibidas «equilibrio», «bajar el ritmo», «darte un respiro»");
     expect(prompt).toContain("«sin grandes sobresaltos», «de esos que»");
     expect(prompt).toContain("Cada frase debe sostenerse solo con este día concreto");
