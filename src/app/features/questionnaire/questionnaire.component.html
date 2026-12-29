@@ -17,7 +17,10 @@
   @if (screen() === 'questions' && currentScreen(); as currentScreen) {
     <section class="question-screen screen-transition" [class.question-entering]="questionTransition()" aria-live="polite">
       <header class="question-minimal-header">
-        <span class="question-progress-label">{{ progressLabel() }}</span>
+        <div class="question-header-row">
+          <span class="question-progress-label">{{ progressLabel() }}</span>
+          <button class="exit-button" type="button" (click)="exit()" aria-label="Salir" title="Salir"><span aria-hidden="true">×</span></button>
+        </div>
         <div class="question-progress-track" role="progressbar" [attr.aria-valuemin]="1" [attr.aria-valuemax]="screens().length" [attr.aria-valuenow]="currentIndex() + 1" [attr.aria-label]="progressLabel()">
           <span [style.width.%]="progress()"></span>
         </div>
@@ -124,7 +127,6 @@
             @if (!editingFromReview()) { <span aria-hidden="true">→</span> }
           </button>
         </div>
-        <button class="exit-button" type="button" (click)="exit()">Salir</button>
       </footer>
     </section>
   }

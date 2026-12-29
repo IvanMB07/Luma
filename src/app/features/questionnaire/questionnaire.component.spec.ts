@@ -450,7 +450,7 @@ describe('QuestionnaireComponent', () => {
     expect(text).toContain('1 de');
     expect(fixture.nativeElement.querySelector('.question-progress-track')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.skip-button')?.textContent).toContain('Omitir');
-    expect(fixture.nativeElement.querySelector('.exit-button')?.textContent).toContain('Salir');
+    expect(fixture.nativeElement.querySelector('.exit-button')?.getAttribute('aria-label')).toBe('Salir');
     expect(component.completedCount()).toBe(0);
 
     component.skip();

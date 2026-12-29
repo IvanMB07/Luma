@@ -1555,3 +1555,21 @@
   .question-screen .scale-options { gap: 4px; }
   .question-screen .scale-value { width: 28px; height: 28px; }
 }
+
+/* Salir como icono arriba a la derecha, lejos de las acciones principales. */
+.question-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.question-screen .exit-button {
+  width: 44px;
+  min-height: 44px;
+  margin: -10px -12px -6px 0;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  opacity: .65;
+}
+.question-screen .exit-button:hover, .question-screen .exit-button:active { opacity: 1; }
