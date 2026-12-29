@@ -499,4 +499,110 @@ describe('QuestionnaireComponent', () => {
     expect(textarea.style.height).toBe('196px');
     expect(component.answerDetail('day-rating')).toContain('Una respuesta larga');
   });
+
+  it('selects the nearest scale value on a click', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 0, right: 300, bottom: 44, width: 200, height: 44,
+      x: 100, y: 0, toJSON: () => ({})
+    } as DOMRect);
+
+    const click = new MouseEvent('click');
+    Object.defineProperty(click, 'clientX', { value: 211 });
+    slider.dispatchEvent(click);
+
+    expect(component.answerValue('day-rating')).toBe(6);
+  });
+
+  it('updates the selected value during pointer drag and keeps the released value', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 0, right: 300, bottom: 44, width: 200, height: 44,
+      x: 100, y: 0, toJSON: () => ({})
+    } as DOMRect);
+    const setPointerCapture = vi.fn();
+    const releasePointerCapture = vi.fn();
+    Object.assign(slider, { setPointerCapture, releasePointerCapture });
+    const pointer = (type: string, clientX: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as PointerEvent;
+      Object.defineProperties(event, { clientX: { value: clientX }, pointerId: { value: 7 } });
+      return event;
+    };
+
+    slider.dispatchEvent(pointer('pointerdown', 111));
+    slider.dispatchEvent(pointer('pointermove', 211));
+    expect(component.answerValue('day-rating')).toBe(6);
+    slider.dispatchEvent(pointer('pointerup', 289));
+
+    expect(component.answerValue('day-rating')).toBe(10);
+    expect(setPointerCapture).toHaveBeenCalledWith(7);
+    expect(releasePointerCapture).toHaveBeenCalledWith(7);
+  });
+
+  it('supports keyboard steps, extremes, limits, and entering from either side', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
+    const key = (key: string) => slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+    key('ArrowRight');
+    expect(component.answerValue('day-rating')).toBe(1);
+    key('ArrowRight');
+    key('ArrowUp');
+    expect(component.answerValue('day-rating')).toBe(3);
+    key('ArrowDown');
+    key('ArrowLeft');
+    expect(component.answerValue('day-rating')).toBe(1);
+    key('End');
+    expect(component.answerValue('day-rating')).toBe(10);
+    key('ArrowRight');
+    expect(component.answerValue('day-rating')).toBe(10);
+    key('Home');
+    expect(component.answerValue('day-rating')).toBe(1);
+    key('ArrowLeft');
+    expect(component.answerValue('day-rating')).toBe(1);
+
+    component.setValue(component.questions()[0], '');
+    key('ArrowLeft');
+    expect(component.answerValue('day-rating')).toBe(10);
+  });
+
+  it('omits aria-valuenow and saves no scale value when an untouched scale is skipped', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+
+    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
+    expect(slider.hasAttribute('aria-valuenow')).toBe(false);
+    component.skip();
+    vi.advanceTimersByTime(500);
+
+    const draft = JSON.parse(localStorage.getItem('luma:questionnaire-draft') ?? '{}');
+    expect(draft.answers?.['day-rating']).toBeUndefined();
+  });
+
+  it('keeps the selected scale value as the chosen integer in the saved answer', async () => {
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-29', content: null });
+    const component = createComponent();
+    component.setValue(component.questions()[0], 7);
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    const answers = api['completeReview'].mock.calls[0][1] as Array<{ questionId: string; value: unknown }>;
+    expect(answers.find(answer => answer.questionId === 'day-rating')?.value).toBe(7);
+  });
 });
