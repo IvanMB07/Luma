@@ -62,8 +62,8 @@
                       (input)="setDetail(question, $any($event.target).value)"
                       rows="2"
                       maxlength="240"
-                      [placeholder]="question.id === 'day-rating' ? '¿y eso? (opcional)' : question.id === 'rest' ? '¿Algo sobre tu energía o tu descanso? (opcional)' : 'Añade una explicación (opcional)'"
-                      [attr.aria-label]="question.id === 'day-rating' ? '¿y eso? (opcional)' : 'Explicación opcional: ' + question.text"
+                      [placeholder]="question.id === 'day-rating' ? '¿y eso?' : question.id === 'rest' ? 'Cuéntame cómo has dormido y cómo va esa energía...' : '¿Con quién has estado?'"
+                      [attr.aria-label]="'Cuéntame más: ' + question.text"
                     ></textarea>
                   </div>
                 }
@@ -94,7 +94,7 @@
                   (input)="setDetail(question, $any($event.target).value)"
                   rows="5"
                   maxlength="1000"
-                  [placeholder]="question.id === 'tomorrow' || question.id === 'additional-notes' ? 'Si te apetece, escribe aquí...' : 'Escribe algo...'"
+                  [placeholder]="question.id === 'improvement' ? 'Sin castigarte, solo si te sirve...' : question.id === 'memory' ? 'Ese ratito que te ha hecho bien...' : question.id === 'tomorrow' ? 'Lo que te apetezca, o lo que toque...' : 'Lo último que te ronda...'"
                   [attr.aria-label]="question.text"
                 ></textarea>
               </div>
@@ -107,7 +107,7 @@
                   rows="3"
                   [value]="answerDetail(question.id)"
                   (input)="setDetail(question, $any($event.target).value)"
-                  [placeholder]="followUp.placeholder ?? 'Escribe algo...'"
+                  [placeholder]="followUp.placeholder ?? 'Cuéntamelo...'"
                   [attr.aria-label]="followUp.label"
                 ></textarea>
               </div>
