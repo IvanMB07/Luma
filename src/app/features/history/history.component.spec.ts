@@ -142,4 +142,21 @@ describe('HistoryComponent', () => {
 
     expect(component.formatDate('2026-12-05')).toContain('5 de diciembre de 2026');
   });
+
+  it('marks the logical day as today in the early morning and opens its month', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-01T04:30:00.000Z')); // 05:30 in Madrid
+
+    try {
+      const component = TestBed.createComponent(HistoryComponent).componentInstance;
+      const dayCells = component.calendarCells.filter(cell => cell !== null);
+
+      expect(component.currentMonth().getFullYear()).toBe(2026);
+      expect(component.currentMonth().getMonth()).toBe(11);
+      expect(dayCells.find(cell => cell?.isToday)?.date).toBe('2026-12-31');
+      expect(dayCells.find(cell => cell?.date === '2027-01-01')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

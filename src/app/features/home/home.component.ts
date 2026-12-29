@@ -2,6 +2,7 @@ import { Component, computed, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { getActiveReviewDateKey } from '../../core/utils/review-date';
+import { getGreeting } from '../../core/utils/greeting';
 import { AnalysisResponse, DailyReviewApiService, ReviewSummaryResponse, WeeklySummaryResponse } from '../../core/services/daily-review-api.service';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
@@ -15,16 +16,7 @@ type HomeState = 'loading' | 'empty' | 'reviewed' | 'error';
   styleUrl: './home.component.scss'
 })
 export class HomeComponent {
-  private readonly appTimeZone = 'Europe/Madrid';
-  private readonly now = new Date();
-  readonly greeting = (() => {
-    const hour = Number(new Intl.DateTimeFormat('es-ES', {
-      hour: '2-digit',
-      hourCycle: 'h23',
-      timeZone: this.appTimeZone
-    }).format(this.now));
-    return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
-  })();
+  readonly greeting = getGreeting();
   readonly dateLabel = new Intl.DateTimeFormat('es-ES', {
     weekday: 'long',
     day: 'numeric',
