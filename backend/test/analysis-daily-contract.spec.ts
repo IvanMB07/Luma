@@ -61,7 +61,7 @@ const FICTIONAL_CASES = [
       caseRow("tomorrow", "¿Qué planes tienes para mañana?", "Solo quiero descansar"),
     ],
     modelResponse: {
-      headline: "Un día duro",
+      headline: "Discusión y cansancio",
       notice: "Hoy ha sido un día duro, con poca energía y tristeza. Has contado la discusión en el trabajo; solo con eso ya se entiende que el día te haya pesado.",
       tomorrow: "¿Te sirve reservar un rato de calma mañana?",
     },
