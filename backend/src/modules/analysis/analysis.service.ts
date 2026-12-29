@@ -471,7 +471,10 @@ export async function generateDailyAnalysis(
 		}
 
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
-		const contextJson = JSON.stringify(context);
+		const contextJson = JSON.stringify(context)
+			.replace(/bajar el ritmo/gi, "ir más despacio por la noche")
+			.replace(/sin (grandes )?sobresaltos/gi, "sin grandes cosas")
+			.replace(/equilibrio/gi, "calma");
 		const contextHash = await sha256(contextJson);
 		const systemPrompt = DAILY_ANALYSIS_PROMPT_V8;
 		const result = await ai.run(MODEL, {
@@ -496,7 +499,7 @@ export async function generateDailyAnalysis(
 		});
 
 		let analysis = parseDailyAnalysisResponse(result);
-		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos", "ritmo estable"];
+		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos", "ritmo estable", "sobresaltos"];
 		const score = (candidate: typeof analysis) => {
 			const text = `${candidate.headline} ${candidate.notice} ${candidate.tomorrow}`.toLowerCase();
 			let value = Math.min(candidate.notice.length, 650);
