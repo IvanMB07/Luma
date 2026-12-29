@@ -125,6 +125,20 @@ export async function handleAnalysisRequest(
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
 		}
+		const daysParam = url.searchParams.get("days");
+		if (daysParam !== null) {
+			const days = Number(daysParam);
+			if (!/^\d+$/.test(daysParam) || days < 1 || days > 56) {
+				return json({ error: "El número de días del resumen no es válido." }, 400, session.responseHeaders);
+			}
+			const to = new Date(date + "T12:00:00.000Z");
+			const from = new Date(to);
+			from.setUTCDate(from.getUTCDate() - (days - 1));
+			const fromDate = from.toISOString().slice(0, 10);
+			const toDate = to.toISOString().slice(0, 10);
+			const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
+			return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
+		}
 		const monday = new Date(date + "T12:00:00.000Z");
 		const day = monday.getUTCDay();
 		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
