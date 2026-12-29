@@ -53,17 +53,17 @@
 
 | Fase | Mejora | Tamaño | Estado |
 |---|---|---|---|
-| F0 | Rama, checklist y verificación del despliegue actual | Pequeña | En curso |
-| F1 | Día lógico, saludo y calendario alineados | Pequeña | En revisión |
-| F2 | Esfera y modo noche visual | Mediana | Pendiente |
+| F0 | Rama, checklist y verificación del despliegue actual | Pequeña | Hecha |
+| F1 | Día lógico, saludo y calendario alineados | Pequeña | Hecha |
+| F2 | Esfera y modo noche visual | Mediana | Hecha |
 | F3 | Revisión en 10 preguntas | Grande | Pendiente |
 | F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
 | F5 | Textos, ortografía y privacidad en la puerta | Pequeña | Pendiente |
-| F6 | Cambiar contraseña en Perfil | Pequeña | Pendiente |
+| F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
 | F7 | IA diaria: una mirada, no un espejo | Grande | Pendiente |
 | F8 | IA semanal y recomendaciones | Grande | Pendiente |
-| F9 | Estadísticas que responden a algo | Grande | Pendiente |
-| F10 | Despliegue continuo al fusionar en `main` | Mediana | Pendiente |
+| F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) |
+| F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
 | F11 | QA final nocturna y de accesibilidad | Pequeña | Pendiente |
 
 Estados posibles: Pendiente · En curso · En revisión · Hecha · Descartada (con motivo).
@@ -83,7 +83,7 @@ Objetivo: dejar el terreno preparado sin tocar la app.
       y despliega con Wrangler. No ejecuta tests, no aplica migraciones D1,
       no hay CI en PRs ni en `develop`, la caché npm solo cubre el lockfile
       raíz y un cambio solo de documentación también despliega.
-- [ ] PR de `feature/luma-v2` contra `develop` para alinear `develop` con
+- [x] PR de `feature/luma-v2` contra `develop` para alinear `develop` con
       `main` (checklist, workflows y README) antes de abrir ramas de fase.
 - [x] Ivan no recuerda si el despliegue automático le ha funcionado alguna vez
       (2026-12-27); aprobó mejorar CI y despliegue según la propuesta de F10.
@@ -112,21 +112,29 @@ Fuera de alcance: cambiar la hora de corte de las 06:00.
 Aceptación: de madrugada, saludo, fecha mostrada, fecha guardada y calendario
 cuentan la misma historia.
 
+Hecha el 2026-12-29 (PR #29, fusionada en `develop`): verificada en local
+de madrugada («Buenas noches», día lógico anterior y calendario alineado).
+
 ## F2 · Esfera y modo noche visual
 
 Objetivo: que abrir Luma en la cama no despierte, manteniendo la esfera como núcleo.
 
-- [ ] La esfera nunca se superpone a texto: máscara/degradado o reordenar capas
+- [x] La esfera nunca se superpone a texto: máscara/degradado o reordenar capas
       donde haya titulares (Inicio, Historial, Estadísticas).
-- [ ] Bajar un punto la saturación del naranja sin perder identidad.
-- [ ] Eliminar el fogonazo naranja a pantalla completa al empezar la revisión;
+- [x] Bajar un punto la saturación del naranja sin perder identidad.
+- [x] Eliminar el fogonazo naranja a pantalla completa al empezar la revisión;
       transición corta y suave, respetando "reducir movimiento" del sistema.
-- [ ] Contraste mínimo garantizado en textos secundarios sobre marrón/naranja.
-- [ ] La barra inferior fija no tapa contenido al hacer scroll
+- [x] Contraste mínimo garantizado en textos secundarios sobre marrón/naranja.
+- [x] La barra inferior fija no tapa contenido al hacer scroll
       (Inicio, Estadísticas y resumen previo a guardar).
 
 Aceptación: capturas antes/después de Inicio, Historial, Estadísticas y
 arranque de la revisión, revisadas por Ivan. Sin texto ilegible en ninguna.
+
+Hecha el 2026-12-29 (PR #30, fusionada en `develop`): verificada en local
+sin texto tapado, sin fogonazo y con la barra inferior sin tapar contenido.
+Deuda para F3: la transición visual dura 640 ms pero el temporizador del
+cuestionario sigue en 1450 ms (espera quieta de unos 800 ms).
 
 ## F3 · Revisión en 10 preguntas
 
@@ -162,7 +170,7 @@ Diseño acordado (10 pantallas):
 
 ### F3.3 · Emociones múltiples
 
-- [ ] Permitir seleccionar varias emociones (máximo acordado), orden = orden de toque.
+- [ ] Permitir seleccionar varias emociones (máximo 3, decidido por Ivan el 2026-12-29), orden = orden de toque.
 - [ ] Compatibilidad con entradas antiguas de emoción única.
 - [ ] Estadísticas e IA consumen el nuevo formato sin romperse
       (si F7/F9 aún no están, al menos no deben fallar).
@@ -184,8 +192,9 @@ Objetivo: que la app nunca te deje empezar algo para avisarte después de que ya
 - [ ] Si la revisión del día lógico ya existe, la esfera cambia de estado
       (más calmada, con check) y al tocarla abre la reflexión guardada.
 - [ ] Nunca aparece "La revisión de hoy ya está guardada" tras intentar empezar.
-- [ ] Editar respuestas tras guardar, con el análisis marcado como desactualizado
-      hasta regenerarlo. **[Ivan: confirmar si edición entra en v2 o se aplaza]**
+- [x] Editar respuestas tras guardar: **descartado por Ivan el 2026-12-29**
+      (ya se pueden editar antes de enviar; no tiene sentido editar días
+      anteriores). No implementar.
 - [ ] Borrador automático si se sale a mitad, con "seguir luego" sin culpa.
       **[Ivan: confirmar si entra en v2 o se aplaza]**
 
@@ -209,14 +218,20 @@ Aceptación: lista de textos cambiados en la PR, antes/después, aprobada por Iv
 
 Objetivo: control mínimo de cuenta para un uso hoy personal.
 
-- [ ] Cambiar contraseña desde Perfil pidiendo la actual.
-- [ ] Mensajes de error claros (actual incorrecta, nueva demasiado corta).
-- [ ] Anotar como deuda futura: recuperación de contraseña, exportar y borrar
+- [x] Cambiar contraseña desde Perfil pidiendo la actual.
+- [x] Mensajes de error claros (actual incorrecta, nueva demasiado corta).
+- [x] Anotar como deuda futura: recuperación de contraseña, exportar y borrar
       datos, para cuando Luma se abra a más usuarios. No implementar ahora
       sin decisión de Ivan.
 
 Aceptación: cambio de contraseña probado con la cuenta `prueba`,
 incluyendo el error con contraseña actual incorrecta.
+
+Hecha el 2026-12-29 (PR #32, fusionada en `develop`): endpoint autenticado
+`POST /api/auth/password`, misma regla de 12-128 caracteres que el registro,
+revoca las demás sesiones manteniendo la actual. Verificada en local con
+cuenta desechable: error con la actual incorrecta, cambio correcto, la
+contraseña anterior dejó de servir y la nueva permitió entrar.
 
 ## F7 · IA diaria: una mirada, no un espejo
 
@@ -272,15 +287,15 @@ sienta bien y qué he vivido.
 
 ### F9.1 · Datos y estados vacíos
 
-- [ ] Eliminar "Autocuidado" (no se pregunta en la revisión) o medirlo de verdad.
-- [ ] Con pocos datos: "aún es pronto", sin medias de un solo día.
-- [ ] Cada cifra muestra sobre cuántos días se calcula.
+- [x] Eliminar "Autocuidado" (no se pregunta en la revisión) o medirlo de verdad.
+- [x] Con pocos datos: "aún es pronto", sin medias de un solo día.
+- [x] Cada cifra muestra sobre cuántos días se calcula.
 
 ### F9.2 · Tendencias
 
-- [ ] Evolución 7/28 días de día, energía, descanso y social,
+- [x] Evolución 7/28 días de día, energía, descanso y social,
       comparada con el periodo anterior.
-- [ ] Visualización serena, sin rachas punitivas ni semáforos agresivos.
+- [x] Visualización serena, sin rachas punitivas ni semáforos agresivos.
 
 ### F9.3 · Relaciones y emociones
 
@@ -290,6 +305,13 @@ sienta bien y qué he vivido.
 
 Aceptación: con datos ficticios de varias semanas, cada afirmación de la
 pantalla se puede rastrear hasta las entradas que la sostienen.
+
+F9.1 y F9.2 hechas el 2026-12-29 (PR #31, fusionada en `develop`): sin
+Autocuidado, umbral de 3 días con estado «Aún es pronto», cada cifra con
+sus días y tendencias 7/28 frente al periodo anterior. Verificado en local
+con 0 y 1 días registrados. F9.3 espera al formato de emociones de F3.3.
+Deuda menor: `statistics.component.ts` duplica la lógica del día lógico
+en vez de reutilizar la utilidad de F1.
 
 ## F10 · Despliegue continuo al fusionar en `main`
 
@@ -370,11 +392,11 @@ Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrad
 - [x] Franjas exactas del saludo (mañana/tarde/noche): decididas por Ivan
       el 2026-12-29 en hora de Madrid — «Buenas noches» 21:00–08:00,
       «Buenos días» 08:00–14:00, «Buenas tardes» 14:00–21:00.
-- [ ] Máximo de emociones seleccionables (propuesto: 3).
-- [ ] Edición de respuestas y borrador: ¿en v2 o aplazados?
-- [ ] Texto de privacidad en login/registro.
+- [x] Máximo de emociones seleccionables: 3 (decidido por Ivan el 2026-12-29).
+- [ ] Edición de respuestas: descartada por Ivan el 2026-12-29. Borrador automático: sin decidir.
+- [ ] Texto de privacidad en login/registro: se verá cuando toque la F5 (Ivan, 2026-12-29).
 - [ ] Dónde viven las recomendaciones de actividades, si viven.
-- [ ] Número de versión al cerrar.
+- [ ] Número de versión al cerrar: probablemente 1.5.0 (Ivan, 2026-12-29; tentativo).
 
 ## Fuera de alcance de esta versión
 
