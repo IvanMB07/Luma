@@ -49,7 +49,9 @@ export class QuestionnaireComponent {
   readonly answers = signal<Record<string, AnswerDraft>>({});
   readonly customEmotions = signal<string[]>([]);
   readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
+  private static readonly TRANSITION_MS = 640;
   readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
+  readonly progressLabel = computed(() => `${this.currentIndex() + 1} de ${this.questions().length}`);
   readonly completedCount = computed(() =>
     this.questions().filter(question => this.hasAnswer(question)).length
   );
@@ -158,7 +160,7 @@ export class QuestionnaireComponent {
         this.screen.set('questions');
         this.isWelcomeAnimating.set(false);
         this.isTransitioning.set(false);
-      }, 1450);
+      }, QuestionnaireComponent.TRANSITION_MS);
     } catch {
       this.isWelcomeAnimating.set(false);
       this.isTransitioning.set(false);
@@ -266,6 +268,11 @@ export class QuestionnaireComponent {
     this.next();
   }
 
+  exit(): void {
+    this.saveDraft();
+    void this.router.navigateByUrl('/');
+  }
+
   editAnswer(index: number): void {
     this.editingFromReview.set(true);
     this.currentIndex.set(index);
@@ -338,7 +345,7 @@ export class QuestionnaireComponent {
       } finally {
         this.isTransitioning.set(false);
       }
-    }, 1450);
+    }, QuestionnaireComponent.TRANSITION_MS);
   }
 
   private async waitForAnalysis(analysisId: string): Promise<void> {

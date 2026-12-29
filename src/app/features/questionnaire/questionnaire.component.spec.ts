@@ -203,7 +203,7 @@ describe('QuestionnaireComponent', () => {
     component.setDetail(memory, '  Un recuerdo importante.  ');
 
     component.finish();
-    await vi.advanceTimersByTimeAsync(1450);
+    await vi.advanceTimersByTimeAsync(640);
         const [reviewDate, answers] = api['completeReview'].mock.calls[0];
     expect(reviewDate).toBe('2026-12-06');
     expect(answers).toEqual(expect.arrayContaining([
@@ -306,5 +306,50 @@ describe('QuestionnaireComponent', () => {
     component.setDetail(question, 'Con esperanza');
 
     expect(component.displayValue(question)).toBe('Con esperanza');
+  });
+
+  it('shows progress, Omitir and Salir in the question frame and skips without answering', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('1 de');
+    expect(fixture.nativeElement.querySelector('.question-progress-track')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.skip-button')?.textContent).toContain('Omitir');
+    expect(fixture.nativeElement.querySelector('.exit-button')?.textContent).toContain('Salir');
+    expect(component.completedCount()).toBe(0);
+
+    component.skip();
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+
+    expect(component.currentIndex()).toBe(1);
+    expect(component.completedCount()).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('2 de');
+  });
+
+  it('saves the draft and leaves the questionnaire when exiting', () => {
+    const component = createComponent();
+    component.screen.set('questions');
+    component.setValue(component.questions()[0], 7);
+
+    component.exit();
+
+    expect(JSON.parse(localStorage.getItem('luma:questionnaire-draft')!).answers['day-rating'].value).toBe(7);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('waits only for the 640 ms visual transition when starting', async () => {
+    vi.useFakeTimers();
+    const component = createComponent();
+    const pending = component.start();
+    await vi.advanceTimersByTimeAsync(640);
+    await pending;
+
+    expect(component.screen()).toBe('questions');
+    expect(component.isTransitioning()).toBe(false);
   });
 });

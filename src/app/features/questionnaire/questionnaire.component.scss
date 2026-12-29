@@ -1398,3 +1398,90 @@
   font-size: 11px;
   line-height: 1.5;
 }
+
+/* F3.1 · Review frame: progress, skip, thumb-reachable exit and non-overlapping summary footer. */
+.question-screen .question-minimal-header {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  padding-top: 8px;
+}
+.question-progress-label {
+  color: #d7c5b7;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.question-progress-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(190, 145, 112, .22);
+}
+.question-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8731, #ffb16c);
+  transition: width 240ms ease;
+}
+.question-screen .question-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.question-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.question-screen .question-actions .back-button { min-width: 78px; padding: 0 12px; }
+.skip-button {
+  min-width: 62px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #d7c0ad;
+  font-family: var(--luma-font);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.skip-button:active { color: #ffc18c; }
+.question-screen .question-actions .next-button { min-width: 112px; padding: 0 16px; }
+.exit-button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #b9a696;
+  font-family: var(--luma-font);
+  font-size: 13px;
+  cursor: pointer;
+}
+.exit-button:active { color: #ffc18c; }
+.review-screen {
+  overflow: hidden;
+  padding: 30px 0 0;
+}
+.review-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 18px;
+}
+.review-scroll::-webkit-scrollbar { display: none; }
+.review-screen .review-actions {
+  position: static;
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 14px 0 max(8px, env(safe-area-inset-bottom));
+}
