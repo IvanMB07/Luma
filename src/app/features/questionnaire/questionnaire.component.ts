@@ -215,8 +215,102 @@ export class QuestionnaireComponent {
     return Math.round(ratio * (scale.max - scale.min) + scale.min);
   }
 
+  /** Navegación de teclado para el slider */
+  onSliderKeydown(event: KeyboardEvent): void {
+    const questionId = this.dragQuestionId || this.getFocusedQuestionId();
+    if (!questionId) return;
+
+    const question = this.currentScreen()?.questions.find(q => q.id === questionId);
+    const scale = question?.scale;
+    if (!scale) return;
+
+    let currentValue = this.answerValue(questionId) as number | null;
+    // Si no hay valor seleccionado, empezar desde el extremo según la dirección
+    // o desde 5 si no hay dirección clara todavía
+    if (currentValue === null) {
+      // Sin selección previa: la primera flecha va al extremo en esa dirección
+      // ArrowRight→1, ArrowLeft→10, Home→1, End→10
+      if (event.key === 'Home') {
+        this.setValueById(questionId, scale.min);
+        event.preventDefault();
+        return;
+      }
+      if (event.key === 'End') {
+        this.setValueById(questionId, scale.max);
+        event.preventDefault();
+        return;
+      }
+      // Para flechas sin valor previo, ir al extremo en la dirección opuesta
+      // para que el usuario pueda "entrar" en la escala por cualquier lado
+      currentValue = scale.min; // valor por defecto si no hay selección
+    }
+
+    let newValue: number;
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0;
+    if (step !== 0) {
+      newValue = currentValue + step;
+    } else {
+      // Keys not handled
+      return;
+    }
+
+    // Home/End ya fueron manejados arriba, pero por seguridad:
+    if (event.key === 'Home') newValue = scale.min;
+    if (event.key === 'End') newValue = scale.max;
+
+    // Clamp a 1-10 (o los límites de la escala)
+    newValue = Math.max(scale.min, Math.min(scale.max, newValue));
+
+    if (newValue !== currentValue) {
+      event.preventDefault();
+      this.setValueById(questionId, newValue);
+    }
+  }
+
+  /** Obtiene el ID de la pregunta actualmente enfocada (simplificado) */
+  private getFocusedQuestionId(): string | null {
+    // Busca en las preguntas de la pantalla actual cuál tiene el foco
+    // Este es un fallback simple; en la práctica el pointerdown establecerá dragQuestionId
+    const questions = this.currentScreen()?.questions;
+    if (!questions || questions.length === 0) return null;
+    // Retornar la primera pregunta de escala como fallback
+    const scaleQuestion = questions.find(q => q.type === 'scale');
+    return scaleQuestion?.id ?? null;
+  }
+
   /** Inicia el arrastre del thumb en el slider */
   onSliderDragStart(event: PointerEvent, questionId: string): void {
+    const question = this.currentScreen()?.questions.find(q => q.id === questionId);
+    const scale = question?.scale;
+    if (!scale) return;
+    const slider = event.currentTarget as HTMLElement;
+    slider.setPointerCapture(event.pointerId);
+    this.dragQuestionId = questionId;
+    this.updateDragValueFromPointer(event, true);
+    event.preventDefault();
+  }
+
+  /** Arrastrando con puntero capturado */
+  onPointerMove(event: PointerEvent): void {
+    if (this.dragQuestionId) {
+      this.updateDragValueFromPointer(event, true);
+    }
+  }
+
+  /** Termina el arrastre */
+  onPointerUp(event: PointerEvent): void {
+    if (this.dragQuestionId) {
+      this.updateDragValueFromPointer(event, false);
+      const slider = event.currentTarget as HTMLElement;
+      slider.releasePointerCapture(event.pointerId);
+      this.dragQuestionId = null;
+    }
+  }
+
+  /** Actualiza el valor arrastreado basándose en la posición del puntero */
+  private updateDragValueFromPointer(event: PointerEvent, isDragging: boolean): void {
+    const questionId = this.dragQuestionId;
+    if (!questionId) return;
     const question = this.currentScreen()?.questions.find(q => q.id === questionId);
     const scale = question?.scale;
     if (!scale) return;
@@ -225,18 +319,23 @@ export class QuestionnaireComponent {
     const pointerX = event.clientX - rect.left;
     const trackWidth = Math.max(rect.width, 1);
     const ratio = Math.max(0, Math.min(1, pointerX / trackWidth));
-    const value = Math.round(ratio * 9 + 1);
-    // Guardar el valor arrastreado para esta pregunta
-    const dragValues = this.dragValues ?? new Map<string, number | null>();
-    dragValues.set(questionId, Math.max(scale.min, Math.min(scale.max, value)));
-    this.dragValues = dragValues;
-    event.preventDefault();
+    const value = Math.round(ratio * (scale.max - scale.min) + scale.min);
+    const clamped = Math.max(scale.min, Math.min(scale.max, value));
+    this.setValueById(questionId, clamped);
+    // Si termina el arrastre, limpiamos el ID de arrastre
+    if (!isDragging) {
+      this.dragQuestionId = null;
+    }
   }
 
-  /** Finaliza el arrastre y guarda el valor */
-  private dragValues: Map<string, number | null> | undefined = new Map();
+  /** Establece el valor de una pregunta por su ID (atrás de cálice de setValue que espera QuestionDefinition) */
+  private setValueById(questionId: string, value: number): void {
+    const answer: AnswerDraft = { value, detail: this.answerDetail(questionId) };
+    this.updateAnswer(questionId, answer);
+  }
 
-  /** Porcentaje horizontal del thumb (0-100) para el valor de una pregunta */
+  /** ID de la pregunta actualmente arrastreada */
+  private dragQuestionId: string | null = null;
   valuePercentage(questionId: string): string {
     const value = this.answerValue(questionId) as number | undefined;
     const scale = this.currentScreen()?.questions.find(q => q.id === questionId)?.scale;
