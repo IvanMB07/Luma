@@ -110,11 +110,113 @@ describe("Authentication API edge cases", () => {
     await expect(response.json()).resolves.toEqual({ message: "Sesión cerrada." });
   });
 
+  describe("password change", () => {
+    const oldPassword = "a sufficiently long password";
+    const newPassword = "a new sufficiently long password";
+
+    async function registerAndGetCookie(): Promise<string> {
+      const response = await register("password_user", oldPassword);
+      expect(response.status).toBe(200);
+      return response.headers.get("Set-Cookie")!.split(";")[0];
+    }
+
+    function changePassword(cookie: string | null, body: unknown): Promise<Response> {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (cookie) headers.Cookie = cookie;
+      return SELF.fetch("https://example.com/api/auth/password", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+    }
+
+    it("changes the password for an authenticated user and revokes other sessions", async () => {
+      const cookie = await registerAndGetCookie();
+      const secondLogin = await SELF.fetch("https://example.com/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "password_user", password: oldPassword }),
+      });
+      const otherCookie = secondLogin.headers.get("Set-Cookie")!.split(";")[0];
+
+      const response = await changePassword(cookie, { currentPassword: oldPassword, newPassword });
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ message: "Contraseña actualizada." });
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+
+      const currentSession = await SELF.fetch("https://example.com/api/auth/me", {
+        headers: { Cookie: cookie },
+      });
+      expect(currentSession.status).toBe(200);
+
+      const revokedSession = await SELF.fetch("https://example.com/api/auth/me", {
+        headers: { Cookie: otherCookie },
+      });
+      expect(revokedSession.status).toBe(401);
+
+      const oldLogin = await SELF.fetch("https://example.com/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "password_user", password: oldPassword }),
+      });
+      expect(oldLogin.status).toBe(401);
+
+      const newLogin = await SELF.fetch("https://example.com/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "password_user", password: newPassword }),
+      });
+      expect(newLogin.status).toBe(200);
+    });
+
+    it("rejects an incorrect current password with a clear error", async () => {
+      const cookie = await registerAndGetCookie();
+
+      const response = await changePassword(cookie, {
+        currentPassword: "wrong current password",
+        newPassword,
+      });
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: "La contraseña actual no es correcta.",
+      });
+    });
+
+    it("rejects a new password shorter than the registration minimum", async () => {
+      const cookie = await registerAndGetCookie();
+
+      const response = await changePassword(cookie, {
+        currentPassword: oldPassword,
+        newPassword: "too-short",
+      });
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: "La contraseña nueva debe tener entre 12 y 128 caracteres.",
+      });
+    });
+
+    it("requires an active session", async () => {
+      const response = await changePassword(null, {
+        currentPassword: oldPassword,
+        newPassword,
+      });
+
+      expect(response.status).toBe(401);
+      await expect(response.json()).resolves.toEqual({
+        error: "No hay una sesión activa.",
+      });
+    });
+  });
+
   it("returns explicit allowed methods for each authentication endpoint", async () => {
     const cases = [
       ["/api/auth/register", "GET", "POST"],
       ["/api/auth/login", "GET", "POST"],
       ["/api/auth/me", "POST", "GET"],
+      ["/api/auth/password", "GET", "POST"],
       ["/api/auth/logout", "GET", "POST"],
     ] as const;
 

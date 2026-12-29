@@ -1,4 +1,4 @@
-import { getSessionUser, loginUser, logoutUser, registerUser } from "./auth.service";
+import { changePassword, getSessionUser, loginUser, logoutUser, registerUser } from "./auth.service";
 
 function json(body: unknown, status = 200, headers?: HeadersInit): Response {
 	return Response.json(body, {
@@ -48,6 +48,17 @@ export async function handleAuthRequest(request: Request, database: D1Database):
 		const session = await getSessionUser(database, request, url);
 		if (!session) return json({ error: "No hay una sesión activa." }, 401);
 		return json({ user: session.user }, 200, session.responseHeaders);
+	}
+
+	if (url.pathname === "/api/auth/password") {
+		if (request.method !== "POST") {
+			return json({ error: "Method not allowed" }, 405, { Allow: "POST" });
+		}
+		const body = await readJson(request);
+		if (!body) return json({ error: "Se requiere un cuerpo JSON válido." }, 400);
+		const result = await changePassword(database, request, url, body.currentPassword, body.newPassword);
+		if (!result.ok) return json({ error: result.error }, result.status);
+		return json({ message: result.message }, 200, result.responseHeaders);
 	}
 
 	if (url.pathname === "/api/auth/logout") {

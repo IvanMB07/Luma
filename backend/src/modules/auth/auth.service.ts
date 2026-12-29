@@ -139,6 +139,17 @@ export async function registerUser(
 	};
 }
 
+async function matchesPassword(password: string, user: UserRow): Promise<boolean> {
+	const salt = fromBase64Url(user.password_salt);
+	const expectedHash = fromBase64Url(user.password_hash);
+	const actualHash = await derivePasswordHash(password, salt, user.password_iterations);
+	let difference = expectedHash.length ^ actualHash.length;
+	for (let index = 0; index < Math.min(expectedHash.length, actualHash.length); index++) {
+		difference |= expectedHash[index] ^ actualHash[index];
+	}
+	return difference === 0;
+}
+
 export async function loginUser(
 	database: D1Database,
 	usernameInput: unknown,
@@ -157,14 +168,7 @@ export async function loginUser(
 
 	if (!user) return { ok: false, status: 401, error: "Usuario o contraseña incorrectos." };
 
-	const salt = fromBase64Url(user.password_salt);
-	const expectedHash = fromBase64Url(user.password_hash);
-	const actualHash = await derivePasswordHash(passwordInput, salt, user.password_iterations);
-	let difference = expectedHash.length ^ actualHash.length;
-	for (let index = 0; index < Math.min(expectedHash.length, actualHash.length); index++) {
-		difference |= expectedHash[index] ^ actualHash[index];
-	}
-	if (difference !== 0) {
+	if (!(await matchesPassword(passwordInput, user))) {
 		return { ok: false, status: 401, error: "Usuario o contraseña incorrectos." };
 	}
 
@@ -223,6 +227,60 @@ export async function getSessionUser(
 		user,
 		responseHeaders: { "Set-Cookie": sessionCookie(token, requestUrl) },
 	};
+}
+
+export type PasswordChangeResult =
+	| { ok: true; message: string; responseHeaders?: HeadersInit }
+	| { ok: false; status: number; error: string };
+
+export async function changePassword(
+	database: D1Database,
+	request: Request,
+	requestUrl: URL,
+	currentPasswordInput: unknown,
+	newPasswordInput: unknown,
+): Promise<PasswordChangeResult> {
+	const session = await getSessionUser(database, request, requestUrl);
+	if (!session) return { ok: false, status: 401, error: "No hay una sesión activa." };
+
+	const user = await database
+		.prepare("SELECT id, username, password_hash, password_salt, password_iterations FROM users WHERE id = ?")
+		.bind(session.user.id)
+		.first<UserRow>();
+	if (!user) return { ok: false, status: 401, error: "No hay una sesión activa." };
+
+	if (
+		typeof currentPasswordInput !== "string" ||
+		currentPasswordInput.length > 128 ||
+		!(await matchesPassword(currentPasswordInput, user))
+	) {
+		return { ok: false, status: 400, error: "La contraseña actual no es correcta." };
+	}
+	if (!validPassword(newPasswordInput)) {
+		return { ok: false, status: 400, error: "La contraseña nueva debe tener entre 12 y 128 caracteres." };
+	}
+
+	const salt = crypto.getRandomValues(new Uint8Array(16));
+	const passwordHash = await derivePasswordHash(newPasswordInput, salt, PASSWORD_ITERATIONS);
+	const now = new Date().toISOString();
+	const token = readSessionCookie(request);
+	if (!token) return { ok: false, status: 401, error: "No hay una sesión activa." };
+	const tokenHash = await hashSessionToken(token);
+
+	await database.batch([
+		database.prepare(
+			`UPDATE users
+			 SET password_hash = ?, password_salt = ?, password_iterations = ?, updated_at = ?
+			 WHERE id = ?`,
+		).bind(toBase64Url(passwordHash), toBase64Url(salt), PASSWORD_ITERATIONS, now, user.id),
+		database.prepare(
+			`UPDATE user_sessions
+			 SET revoked_at = ?
+			 WHERE user_id = ? AND token_hash <> ? AND revoked_at IS NULL`,
+		).bind(now, user.id, tokenHash),
+	]);
+
+	return { ok: true, message: "Contraseña actualizada.", responseHeaders: session.responseHeaders };
 }
 
 export async function logoutUser(database: D1Database, request: Request, requestUrl: URL): Promise<HeadersInit> {
