@@ -1,8 +1,8 @@
-import { DAILY_ANALYSIS_PROMPT_V5 } from "./daily-analysis-prompt-v5";
+import { DAILY_ANALYSIS_PROMPT_V6 } from "./daily-analysis-prompt-v6";
 import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v5-warm";
+const PROMPT_VERSION = "daily-reflection-v6-mirada";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -18,14 +18,29 @@ export interface SubmittedAnswer {
 	detail?: string;
 }
 
-interface AnalysisContent {
+export const DAILY_ANALYSIS_LIMITS = {
+	headline: 60,
+	notice: 600,
+	tomorrow: 200,
+} as const;
+
+export interface DailyAnalysisContent {
 	headline: string;
+	notice: string;
+	tomorrow: string;
+	// Compatibilidad con la UI y las entradas antiguas de cinco secciones.
 	overview: string;
 	best_moment: string;
 	reflection: string;
 	improvement: string;
 	intention: string;
 }
+
+const DAILY_ANALYSIS_FALLBACK = {
+	headline: "Notas de tu día",
+	notice: "Hoy has dejado constancia de tu día. No he podido preparar una mirada fiable, así que prefiero no añadir conclusiones.",
+	tomorrow: "",
+} as const;
 
 interface ContextAnswer {
 	review_id: string;
@@ -111,30 +126,55 @@ async function sha256(value: string): Promise<string> {
 	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function parseModelResponse(result: unknown): AnalysisContent {
-	if (!result || typeof result !== "object") throw new Error("Empty model response");
+function normalizeAnalysisField(value: unknown, maxLength: number): string {
+	if (typeof value !== "string") return "";
+	const normalized = value.replace(/\s+/g, " ").trim();
+	if (normalized.length <= maxLength) return normalized;
+	const cutoff = normalized.slice(0, maxLength - 1);
+	const lastSpace = cutoff.lastIndexOf(" ");
+	const clipped = (lastSpace > Math.floor(maxLength * 0.6) ? cutoff.slice(0, lastSpace) : cutoff).trimEnd();
+	return clipped + "…";
+}
+
+function buildDailyAnalysisContent(headline: string, notice: string, tomorrow: string): DailyAnalysisContent {
+	return {
+		headline,
+		notice,
+		tomorrow,
+		overview: notice,
+		best_moment: "",
+		reflection: "",
+		improvement: "",
+		intention: tomorrow,
+	};
+}
+
+function fallbackDailyAnalysis(): DailyAnalysisContent {
+	return buildDailyAnalysisContent(
+		DAILY_ANALYSIS_FALLBACK.headline,
+		DAILY_ANALYSIS_FALLBACK.notice,
+		DAILY_ANALYSIS_FALLBACK.tomorrow,
+	);
+}
+
+export function parseDailyAnalysisResponse(result: unknown): DailyAnalysisContent {
+	if (!result || typeof result !== "object") return fallbackDailyAnalysis();
 	const payload = result as Record<string, unknown>;
 	const candidate = payload.response ?? payload.result ?? payload;
-	const parsed =
-		typeof candidate === "string"
-			? JSON.parse(candidate)
-			: candidate && typeof candidate === "object"
-				? candidate
-				: null;
-	if (!parsed || typeof parsed !== "object") throw new Error("Invalid model response");
-	const value = parsed as Record<string, unknown>;
-	const fields = ["headline", "overview", "best_moment", "reflection", "improvement", "intention"] as const;
-	for (const field of fields) {
-		if (typeof value[field] !== "string") throw new Error("Missing analysis field: " + field);
+	let parsed: unknown;
+	try {
+		parsed = typeof candidate === "string" ? JSON.parse(candidate) : candidate;
+	} catch {
+		return fallbackDailyAnalysis();
 	}
-	return {
-		headline: (value.headline as string).trim(),
-		overview: (value.overview as string).trim(),
-		best_moment: (value.best_moment as string).trim(),
-		reflection: (value.reflection as string).trim(),
-		improvement: (value.improvement as string).trim(),
-		intention: (value.intention as string).trim(),
-	};
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fallbackDailyAnalysis();
+	const value = parsed as Record<string, unknown>;
+	const headline =
+		normalizeAnalysisField(value.headline, DAILY_ANALYSIS_LIMITS.headline) || DAILY_ANALYSIS_FALLBACK.headline;
+	const notice =
+		normalizeAnalysisField(value.notice, DAILY_ANALYSIS_LIMITS.notice) || DAILY_ANALYSIS_FALLBACK.notice;
+	const tomorrow = normalizeAnalysisField(value.tomorrow, DAILY_ANALYSIS_LIMITS.tomorrow);
+	return buildDailyAnalysisContent(headline, notice, tomorrow);
 }
 
 export async function createCompletedReview(
@@ -433,32 +473,29 @@ export async function generateDailyAnalysis(
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
 		const contextJson = JSON.stringify(context);
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = DAILY_ANALYSIS_PROMPT_V5;
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V6;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
 				{ role: "user", content: "Analiza exclusivamente el día objetivo indicado en este contexto estructurado. Los días anteriores son solo referencia histórica y no deben mezclarse con el día objetivo.\n" + contextJson },
 			],
-			temperature: 0.55,
-			max_tokens: 850,
+			temperature: 0.45,
+			max_tokens: 450,
 			response_format: {
 				type: "json_schema",
 				json_schema: {
 					type: "object",
 					properties: {
 						headline: { type: "string" },
-						overview: { type: "string" },
-						best_moment: { type: "string" },
-						reflection: { type: "string" },
-						improvement: { type: "string" },
-						intention: { type: "string" },
+						notice: { type: "string" },
+						tomorrow: { type: "string" },
 					},
-					required: ["headline", "overview", "best_moment", "reflection", "improvement", "intention"],
+					required: ["headline", "notice", "tomorrow"],
 				},
 			},
 		});
 
-		const analysis = parseModelResponse(result);
+		const analysis = parseDailyAnalysisResponse(result);
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
 		await database.batch([

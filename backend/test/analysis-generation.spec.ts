@@ -141,12 +141,9 @@ describe("generateDailyAnalysis", () => {
     const { database, state } = createDatabaseFixture();
     const aiRun = vi.fn().mockResolvedValue({
       response: JSON.stringify({
-        headline: "Un día tranquilo y productivo",
-        overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
-        best_moment: "Terminar una práctica.",
-        reflection: "El día combina calma y avance.",
-        improvement: "",
-        intention: "",
+        headline: "Práctica terminada",
+        notice: "Hoy has terminado una práctica que te costaba y lo cuentas con calma.",
+        tomorrow: "",
       }),
     });
     const ai: WorkersAiBinding = { run: aiRun };
@@ -161,15 +158,16 @@ describe("generateDailyAnalysis", () => {
     expect(userMessage).toBeDefined();
     const systemMessage = request.messages.find((message) => message.role === "system");
     expect(systemMessage?.content).toContain("Eres la voz reflexiva y editorial de Luma, un diario personal.");
-    expect(systemMessage?.content).toContain("Asigna las respuestas por question_key: memory orienta best_moment");
+    expect(systemMessage?.content).toContain("memory orienta aquello que la persona quiso recordar");
     expect(systemMessage?.content).toContain("Construye los hechos y el contenido del análisis exclusivamente a partir de target_day.");
     expect(systemMessage?.content).toContain("nunca atribuyas al día objetivo experiencias que solo aparecen en días anteriores.");
     expect(systemMessage?.content).toContain("No inventes acontecimientos, emociones, motivos, relaciones, causas ni progresos.");
-    expect(systemMessage?.content).toContain("Para intention, reformula lo que la persona quiere hacer mañana");
+    expect(systemMessage?.content).toContain("notice: «Lo que noto»");
+    expect(systemMessage?.content).toContain("tomorrow: «Para mañana»");
     expect(aiRun.mock.calls[0][0]).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     const aiOptions = aiRun.mock.calls[0][1] as { temperature: number; max_tokens: number };
-    expect(aiOptions.temperature).toBe(0.55);
-    expect(aiOptions.max_tokens).toBe(850);
+    expect(aiOptions.temperature).toBe(0.45);
+    expect(aiOptions.max_tokens).toBe(450);
 
     const contextText = userMessage!.content.split("\n").slice(1).join("\n");
     const context = JSON.parse(contextText) as {
@@ -216,7 +214,20 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v5-warm");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v6-mirada");
+    const storedContent = JSON.parse(
+      state.insertedVersionBindings!.find((value) => typeof value === "string" && value.startsWith("{\"headline\"")) as string,
+    );
+    expect(storedContent).toEqual({
+      headline: "Práctica terminada",
+      notice: "Hoy has terminado una práctica que te costaba y lo cuentas con calma.",
+      tomorrow: "",
+      overview: "Hoy has terminado una práctica que te costaba y lo cuentas con calma.",
+      best_moment: "",
+      reflection: "",
+      improvement: "",
+      intention: "",
+    });
     expect(state.insertedVersionBindings).toContain(JSON.stringify([
       "review-yesterday",
       "review-target",
@@ -261,28 +272,36 @@ describe("generateDailyAnalysis", () => {
     )).toBe(true);
   });
 
-  it("records a failed generation when the model response omits a required field", async () => {
+  it("stores a safe fallback when the model response is malformed", async () => {
     const { database, state } = createDatabaseFixture();
     const aiRun = vi.fn().mockResolvedValue({
       response: JSON.stringify({
         headline: "Un día",
-        overview: "Una mirada al día.",
-        best_moment: "Un momento",
-        reflection: "Una reflexión",
-        improvement: "",
+        overview: "Una mirada antigua que ya no debe usarse.",
       }),
     });
 
     await generateDailyAnalysis(database, { run: aiRun }, "user-1", "analysis-1");
 
     expect(aiRun).toHaveBeenCalledOnce();
-    expect(state.insertedVersionBindings).toBeNull();
+    expect(state.insertedVersionBindings).not.toBeNull();
+    const storedContent = JSON.parse(
+      state.insertedVersionBindings!.find((value) => typeof value === "string" && value.startsWith("{\"headline\"")) as string,
+    );
+    expect(storedContent.headline).toBe("Un día");
+    expect(storedContent.notice.length).toBeGreaterThan(0);
+    expect(storedContent.overview).toBe(storedContent.notice);
+    expect(storedContent.tomorrow).toBe("");
+    expect(storedContent.intention).toBe("");
+    expect(state.updates.some(({ sql }) =>
+      sql.includes("UPDATE daily_analyses SET status = 'completed'"),
+    )).toBe(true);
     expect(state.updates.some(({ sql }) =>
       sql.includes("UPDATE daily_analyses SET status = 'error'"),
-    )).toBe(true);
+    )).toBe(false);
     expect(state.updates.some(({ sql }) =>
       sql.includes("status = 'failed'"),
-    )).toBe(true);
+    )).toBe(false);
   });
 
   it("does not change analysis state when there is no pending generation", async () => {

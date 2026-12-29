@@ -99,12 +99,9 @@ async function requestRegeneration(cookie: string, analysisId: string, method = 
         await aiGate;
         return {
           response: JSON.stringify({
-            headline: "Un día tranquilo y productivo",
-            overview: "Hoy has terminado una práctica y te has sentido tranquilo.",
-            best_moment: "Terminar una práctica.",
-            reflection: "El día combina calma y avance.",
-            improvement: "",
-            intention: "",
+            headline: "Práctica terminada",
+            notice: "Hoy has terminado una práctica y te has sentido tranquilo.",
+            tomorrow: "",
           }),
         };
       },
@@ -171,7 +168,7 @@ describe("POST /api/analyses/:id/regenerate", () => {
       .all<{ version: number; prompt_version: string }>();
     expect(versions.results).toEqual([
       { version: 1, prompt_version: "daily-reflection-v2" },
-      { version: 2, prompt_version: "daily-reflection-v5-warm" },
+      { version: 2, prompt_version: "daily-reflection-v6-mirada" },
     ]);
   });
 
@@ -233,12 +230,9 @@ describe("POST /api/analyses/:id/regenerate", () => {
       AI: {
         run: async () => ({
           response: JSON.stringify({
-            headline: "Un día tranquilo",
-            overview: "Has terminado una práctica y te has sentido tranquilo.",
-            best_moment: "Terminar una práctica.",
-            reflection: "El día combina calma y avance.",
-            improvement: "",
-            intention: "",
+            headline: "Práctica terminada",
+            notice: "Has terminado una práctica y te has sentido tranquilo.",
+            tomorrow: "",
           }),
         }),
       },
@@ -280,12 +274,9 @@ describe("POST /api/analyses/:id/regenerate", () => {
         aiCalls += 1;
         return {
           response: JSON.stringify({
-            headline: "Un día tranquilo",
-            overview: "Has terminado una práctica y te has sentido tranquilo.",
-            best_moment: "Terminar una práctica.",
-            reflection: "El día combina calma y avance.",
-            improvement: "",
-            intention: "",
+            headline: "Práctica terminada",
+            notice: "Has terminado una práctica y te has sentido tranquilo.",
+            tomorrow: "",
           }),
         };
       },
@@ -326,11 +317,8 @@ describe("POST /api/analyses/:id/regenerate", () => {
         return {
           response: JSON.stringify({
             headline: "Resultado antiguo",
-            overview: "Este resultado pertenece al intento anterior.",
-            best_moment: "Intento anterior",
-            reflection: "No debe persistirse.",
-            improvement: "",
-            intention: "",
+            notice: "Este resultado pertenece al intento anterior y no debe persistirse.",
+            tomorrow: "",
           }),
         };
       },
@@ -347,11 +335,8 @@ describe("POST /api/analyses/:id/regenerate", () => {
       run: async () => ({
         response: JSON.stringify({
           headline: "Resultado recuperado",
-          overview: "Este es el resultado del intento recuperado.",
-          best_moment: "Intento recuperado",
-          reflection: "Este resultado sí debe persistirse.",
-          improvement: "",
-          intention: "",
+          notice: "Este es el resultado del intento recuperado y sí debe persistirse.",
+          tomorrow: "",
         }),
       }),
     }, owner.userId, analysisId);
@@ -368,6 +353,27 @@ describe("POST /api/analyses/:id/regenerate", () => {
       "SELECT status FROM analysis_generations WHERE analysis_id = ?",
     ).bind(analysisId).first<{ status: string }>();
     expect(generation?.status).toBe("succeeded");
+  });
+
+  it("serves legacy five-section content unchanged", async () => {
+    const owner = await register("analysis-legacy");
+    const analysisId = await seedCompletedAnalysis(owner.userId);
+
+    const response = await SELF.fetch(`https://example.com/api/analyses/${analysisId}`, {
+      headers: { Cookie: owner.cookie },
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json() as { status: string; content: Record<string, unknown> };
+    expect(body.status).toBe("completed");
+    expect(body.content).toEqual({
+      headline: "Versión original",
+      overview: "Contenido anterior",
+      best_moment: "",
+      reflection: "",
+      improvement: "",
+      intention: "",
+    });
   });
 
   it("requires an authenticated session and accepts only POST", async () => {
