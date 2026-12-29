@@ -224,25 +224,28 @@ export class QuestionnaireComponent {
     const scale = question?.scale;
     if (!scale) return;
 
-    let currentValue = this.answerValue(questionId) as number | null;
+    const rawValue = this.answerValue(questionId);
+    let currentValue = rawValue === '' || rawValue === null ? null : rawValue as number;
+    if (event.key === 'Home' || event.key === 'End') {
+      this.setValueById(questionId, event.key === 'Home' ? scale.min : scale.max);
+      event.preventDefault();
+      return;
+    }
     // Si no hay valor seleccionado, empezar desde el extremo según la dirección
     // o desde 5 si no hay dirección clara todavía
     if (currentValue === null) {
-      // Sin selección previa: la primera flecha va al extremo en esa dirección
-      // ArrowRight→1, ArrowLeft→10, Home→1, End→10
-      if (event.key === 'Home') {
+      // Sin selección previa: la primera flecha entra por el extremo indicado.
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
         this.setValueById(questionId, scale.min);
         event.preventDefault();
         return;
       }
-      if (event.key === 'End') {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
         this.setValueById(questionId, scale.max);
         event.preventDefault();
         return;
       }
-      // Para flechas sin valor previo, ir al extremo en la dirección opuesta
-      // para que el usuario pueda "entrar" en la escala por cualquier lado
-      currentValue = scale.min; // valor por defecto si no hay selección
+      return;
     }
 
     let newValue: number;

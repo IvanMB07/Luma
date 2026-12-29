@@ -1554,6 +1554,7 @@
   display: flex;
   align-items: center;
   height: 44px; /* altura táctil mínima */
+  touch-action: pan-y !important;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
