@@ -54,7 +54,7 @@
 | Fase | Mejora | Tamaño | Estado |
 |---|---|---|---|
 | F0 | Rama, checklist y verificación del despliegue actual | Pequeña | En curso |
-| F1 | Día lógico, saludo y calendario alineados | Pequeña | Pendiente |
+| F1 | Día lógico, saludo y calendario alineados | Pequeña | En revisión |
 | F2 | Esfera y modo noche visual | Mediana | Pendiente |
 | F3 | Revisión en 10 preguntas | Grande | Pendiente |
 | F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
@@ -99,12 +99,13 @@ Contexto: a las 04:13 del domingo 27, Inicio decía "Buenos días / Sábado,
 26 de diciembre" y la entrada se guardó como 26 (correcto por la regla),
 pero el calendario de Historial marcaba el 27 como hoy.
 
-- [ ] Saludo según hora real: "buenas noches" hasta las 08:00.
-      **[Ivan: confirmar franjas de mañana/tarde/noche]**
-- [ ] El calendario marca como "hoy" el **día lógico** de la revisión,
+- [x] Saludo según hora real: "buenas noches" hasta las 08:00.
+      Franjas confirmadas por Ivan el 2026-12-29 en hora de Madrid:
+      noches 21:00–08:00, días 08:00–14:00, tardes 14:00–21:00.
+- [x] El calendario marca como "hoy" el **día lógico** de la revisión,
       no el día del reloj.
-- [ ] Inicio, entrada guardada e Historial coinciden siempre en la fecha.
-- [ ] Tests de la regla: 23:59, 00:30, 05:59 y 06:00 caen en el día esperado.
+- [x] Inicio, entrada guardada e Historial coinciden siempre en la fecha.
+- [x] Tests de la regla: 23:59, 00:30, 05:59 y 06:00 caen en el día esperado.
 
 Fuera de alcance: cambiar la hora de corte de las 06:00.
 
@@ -366,7 +367,9 @@ Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrad
 
 ## Decisiones abiertas para Ivan
 
-- [ ] Franjas exactas del saludo (mañana/tarde/noche).
+- [x] Franjas exactas del saludo (mañana/tarde/noche): decididas por Ivan
+      el 2026-12-29 en hora de Madrid — «Buenas noches» 21:00–08:00,
+      «Buenos días» 08:00–14:00, «Buenas tardes» 14:00–21:00.
 - [ ] Máximo de emociones seleccionables (propuesto: 3).
 - [ ] Edición de respuestas y borrador: ¿en v2 o aplazados?
 - [ ] Texto de privacidad en login/registro.

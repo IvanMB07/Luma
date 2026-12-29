@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
 import { getActiveReviewDateKey } from '../../core/utils/review-date';
+import { getGreeting } from '../../core/utils/greeting';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
 import { QuestionDefinition } from '../../core/models/question.model';
 import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
@@ -23,10 +24,7 @@ interface AnswerDraft {
 })
 export class QuestionnaireComponent {
   readonly Math = Math;
-  readonly greeting = (() => {
-    const hour = new Date().getHours();
-    return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
-  })();
+  readonly greeting = getGreeting();
   get todayLabel(): string {
     return new Intl.DateTimeFormat('es-ES', {
       day: 'numeric',

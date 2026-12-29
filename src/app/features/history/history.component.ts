@@ -5,6 +5,7 @@ import {
   DailyReviewApiService,
   ReviewCalendarEntry
 } from '../../core/services/daily-review-api.service';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
 interface CalendarDay {
@@ -27,7 +28,7 @@ export class HistoryComponent {
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly entries = signal<ReviewCalendarEntry[]>([]);
-  readonly currentMonth = signal(this.startOfMonth(new Date()));
+  readonly currentMonth = signal(this.startOfMonth(this.parseDateKey(getActiveReviewDateKey())));
   readonly selectedEntry = signal<ReviewCalendarEntry | null>(null);
   readonly selectedAnalysis = signal<AnalysisResponse | null>(null);
   readonly selectedLoading = signal(false);
@@ -57,7 +58,7 @@ export class HistoryComponent {
     const firstWeekday = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     const entriesByDate = new Map(this.entries().map(entry => [entry.reviewDate, entry]));
-    const today = this.dateKey(new Date());
+    const today = getActiveReviewDateKey();
     const cells: CalendarCell[] = Array.from({ length: firstWeekday }, () => null);
 
     for (let day = 1; day <= daysInMonth; day++) {
@@ -98,9 +99,9 @@ export class HistoryComponent {
 
   canGoForward(): boolean {
     const current = this.currentMonth();
-    const now = new Date();
-    return current.getFullYear() < now.getFullYear()
-      || (current.getFullYear() === now.getFullYear() && current.getMonth() < now.getMonth());
+    const today = this.parseDateKey(getActiveReviewDateKey());
+    return current.getFullYear() < today.getFullYear()
+      || (current.getFullYear() === today.getFullYear() && current.getMonth() < today.getMonth());
   }
 
   async selectDay(entry: ReviewCalendarEntry): Promise<void> {
@@ -151,6 +152,11 @@ export class HistoryComponent {
 
   trackCell(index: number): number {
     return index;
+  }
+
+  private parseDateKey(key: string): Date {
+    const [year, month, day] = key.split('-').map(Number);
+    return new Date(year, month - 1, day);
   }
 
   private startOfMonth(date: Date): Date {
