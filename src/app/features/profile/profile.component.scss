@@ -149,6 +149,37 @@ button:disabled {
 .success-message { color: var(--luma-success); }
 .error-message { color: #e69a83; }
 
+.password-card {
+  margin-top: 17px;
+}
+.password-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.password-form label {
+  margin: 5px 0 0;
+  color: var(--luma-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.password-form input {
+  width: 100%;
+  min-width: 0;
+  height: 43px;
+  padding: 0 11px;
+  border: 1px solid rgba(190, 145, 112, .3);
+  border-radius: 11px;
+  background: rgba(30, 25, 21, .88);
+  color: var(--luma-text);
+  font: inherit;
+  font-size: 13px;
+}
+.password-submit {
+  width: 100%;
+  margin-top: 6px;
+}
+
 .logout-button {
   width: 100%;
   min-height: 46px;
