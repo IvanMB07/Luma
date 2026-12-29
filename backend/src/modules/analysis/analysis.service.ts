@@ -495,7 +495,42 @@ export async function generateDailyAnalysis(
 			},
 		});
 
-		const analysis = parseDailyAnalysisResponse(result);
+		let analysis = parseDailyAnalysisResponse(result);
+		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos"];
+		const weak =
+			meaningfulAnswers.length >= 6 &&
+			(analysis.notice.length < 380 ||
+				banned.some((phrase) => analysis.notice.toLowerCase().includes(phrase)) ||
+				/d[ií]a normal/i.test(analysis.headline));
+		if (weak) {
+			const retry = await ai.run(MODEL, {
+				messages: [
+					{ role: "system", content: systemPrompt },
+					{
+						role: "user",
+						content:
+							"Tu respuesta anterior se quedó corta o genérica. Reescríbela con más sustancia: notice de 3 o 4 frases y 450-700 caracteres conectando dos o tres detalles concretos del día, titular con un detalle concreto (nada de «día normal»), sin muletillas como «bajar el ritmo» o «equilibrio» y tomorrow como frase completa. Contexto:\n" +
+							contextJson,
+					},
+				],
+				temperature: 0.65,
+				max_tokens: 450,
+				response_format: {
+					type: "json_schema",
+					json_schema: {
+						type: "object",
+						properties: {
+							headline: { type: "string" },
+							notice: { type: "string" },
+							tomorrow: { type: "string" },
+						},
+						required: ["headline", "notice", "tomorrow"],
+					},
+				},
+			});
+			const retried = parseDailyAnalysisResponse(retry);
+			if (retried.notice.length > analysis.notice.length) analysis = retried;
+		}
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
 		await database.batch([
