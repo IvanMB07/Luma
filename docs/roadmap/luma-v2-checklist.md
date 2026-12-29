@@ -319,11 +319,30 @@ Diseño propuesto:
 - [x] Caché npm con `package-lock.json` y `backend/package-lock.json`.
 - [x] El despliegue exige la CI en verde y aplica migraciones D1 antes del Worker.
 - [x] Comprobación de `/api/health` tras desplegar; si falla, el job falla.
-- [ ] Ivan comprueba que el token de Cloudflare de GitHub tiene permiso
-      D1 Edit (sin él, el paso de migraciones fallará antes de desplegar).
+- [x] Ivan comprueba que el token de Cloudflare de GitHub tiene permiso
+      D1 Edit (añadido el 2026-12-29 al token «GitHub Actions Luma Deploy»,
+      junto a Workers Scripts Edit y Account Settings Read).
 - [ ] Secretos solo en GitHub/Cloudflare, nunca en el repo.
-- [ ] Procedimiento de rollback escrito aquí: cómo volver a la versión anterior.
+- [x] Procedimiento de rollback escrito aquí (2026-12-29), ver «Rollback» abajo.
 - [ ] Prueba real: pasar `develop` a `main` despliega sin intervención.
+
+Rollback si un despliegue sale mal:
+
+1. **Worker**: en Cloudflare → Workers & Pages → `backend` → Deployments,
+   elegir la versión anterior y «Rollback». Equivalente por CLI desde
+   `backend/`: `npx wrangler versions list` y
+   `npx wrangler rollback <version-id>`. Después comprobar
+   `https://backend.ivanmoreno6700.workers.dev/api/health`.
+2. **Código**: revertir en `main` el merge que desplegó
+   (`git revert -m 1 <merge-commit>` y push) para que el repo y producción
+   vuelvan a coincidir; ese push redespliega la versión revertida.
+3. **Base de datos D1**: las migraciones **no** se revierten solas. Antes de
+   fusionar a `main`, revisar que la migración nueva sea compatible con la
+   versión anterior del Worker (aditiva: columnas/tablas nuevas sí; borrar o
+   renombrar, en dos pasos). Si una migración rompe datos, restaurar con
+   D1 Time Travel al momento anterior al despliegue y volver a desplegar el
+   Worker anterior.
+
 
 Aceptación: despliegue verificado de principio a fin con una PR real,
 y rollback descrito y, si es posible, probado.
