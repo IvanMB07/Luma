@@ -166,8 +166,11 @@ describe("generateDailyAnalysis", () => {
     expect(systemMessage?.content).toContain("tomorrow: «Para mañana»");
     expect(aiRun.mock.calls[0][0]).toBe("@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     const aiOptions = aiRun.mock.calls[0][1] as { temperature: number; max_tokens: number };
-    expect(aiOptions.temperature).toBe(0.45);
-    expect(aiOptions.max_tokens).toBe(450);
+    expect(systemMessage?.content).toContain("Prohibido recitar las cifras de las escalas");
+    expect(systemMessage?.content).toContain("máximo 420 caracteres");
+    expect(systemMessage?.content).toContain("máximo 160 caracteres");
+    expect(aiOptions.temperature).toBe(0.55);
+    expect(aiOptions.max_tokens).toBe(300);
 
     const contextText = userMessage!.content.split("\n").slice(1).join("\n");
     const context = JSON.parse(contextText) as {
@@ -214,7 +217,7 @@ describe("generateDailyAnalysis", () => {
     expect(JSON.stringify(context)).not.toContain("Tampoco debe aparecer");
 
     expect(state.insertedVersionBindings).not.toBeNull();
-    expect(state.insertedVersionBindings).toContain("daily-reflection-v6-mirada");
+    expect(state.insertedVersionBindings).toContain("daily-reflection-v7-mirada");
     const storedContent = JSON.parse(
       state.insertedVersionBindings!.find((value) => typeof value === "string" && value.startsWith("{\"headline\"")) as string,
     );
