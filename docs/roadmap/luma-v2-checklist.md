@@ -58,9 +58,9 @@
 | F2 | Esfera y modo noche visual | Mediana | Hecha |
 | F3 | Revisión en 10 preguntas | Grande | Hecha y verificada en local |
 | F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
-| F5 | Textos, ortografía y privacidad en la puerta | Pequeña | En curso (puerta hecha) |
+| F5 | Textos, ortografía y privacidad en la puerta | Mediana | Hecha y verificada en local |
 | F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
-| F7 | IA diaria: una mirada, no un espejo | Grande | En curso (F7.1 + prompt V8 verificados) |
+| F7 | IA diaria: una mirada, no un espejo | Grande | Hecha y verificada en local |
 | F8 | IA semanal y recomendaciones | Grande | Pendiente |
 | F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) |
 | F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
@@ -431,3 +431,5 @@ diario con prompt V8 y control de calidad con reintentos puntuados (PR #39,
 merge a51e1e4): salida verificada «Cansancio tranquilo» con 4 frases, sin
 cifras de escalas, sin muletillas y sin amplificar el mensaje pendiente.
 F7.2 sigue pendiente.
+
+F5 y F7 cerradas el 2026-12-29 con la PR #40 (merge 7c55666): «LO QUE NOTO», regeneración con estado de carga y barrido de textos verificado en local. Quedan F4, F8, F9.3, F10 (prueba real) y F11.
