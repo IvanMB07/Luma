@@ -68,6 +68,8 @@ export class QuestionnaireComponent {
     : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+  readonly maxEmotions = 3;
+  readonly selectedEmotions = computed(() => this.parseEmotionValues(this.answers()['main-emotion']?.value));
   readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
   readonly analysisContent = signal<AnalysisContent | null>(null);
   readonly analysisMessage = signal('');
@@ -206,8 +208,49 @@ export class QuestionnaireComponent {
   }
 
   setValue(question: QuestionDefinition, value: string | number): void {
-    const detail = question.id === 'main-emotion' && value !== 'otra' ? '' : this.answerDetail(question.id);
+    if (question.id === 'main-emotion') {
+      const emotion = String(value ?? '');
+      this.updateAnswer(question.id, {
+        value: emotion || null,
+        detail: emotion === 'otra' ? this.answerDetail(question.id) : ''
+      });
+      return;
+    }
+    const detail = this.answerDetail(question.id);
     this.updateAnswer(question.id, { value, detail });
+  }
+
+  toggleEmotion(question: QuestionDefinition, value: string): void {
+    const current = this.emotionValues();
+    let next: string[];
+    if (current.includes(value)) {
+      next = current.filter(item => item !== value);
+    } else {
+      if (current.length >= this.maxEmotions) return;
+      next = [...current, value];
+    }
+    this.updateAnswer(question.id, {
+      value: next.length ? next.join(', ') : null,
+      detail: next.includes('otra') ? this.answerDetail(question.id) : ''
+    });
+  }
+
+  isEmotionSelected(value: string): boolean {
+    return this.emotionValues().includes(value);
+  }
+
+  isEmotionDisabled(value: string): boolean {
+    return !this.isEmotionSelected(value) && this.emotionValues().length >= this.maxEmotions;
+  }
+
+  private parseEmotionValues(value: string | number | null | undefined): string[] {
+    // shortcut: emotions stay a comma-separated string for backend/AI compatibility; switch to an array if custom names may contain commas.
+    if (typeof value !== 'string' || !value.trim()) return [];
+    return value.split(',').map(item => item.trim()).filter(Boolean);
+  }
+
+  private emotionValues(): string[] {
+    return this.parseEmotionValues(this.answerValue('main-emotion'));
   }
 
   setDetail(question: QuestionDefinition, detail: string): void {
@@ -216,6 +259,9 @@ export class QuestionnaireComponent {
 
   isFollowUpVisible(question: QuestionDefinition): boolean {
     if (!question.followUp) return false;
+    if (question.id === 'main-emotion') {
+      return this.emotionValues().includes('otra');
+    }
     const value = this.answerValue(question.id);
     return String(value ?? '').toLowerCase() === String(question.followUp.when).toLowerCase()
       || (question.id === 'physical-activity' && (value === 'si' || value === 'algo'));
@@ -390,11 +436,21 @@ export class QuestionnaireComponent {
   displayValue(question: QuestionDefinition): string {
     const value = this.answerValue(question.id);
     if (value === null || value === '') return this.answerDetail(question.id).trim() || 'Sin respuesta';
+    if (question.id === 'main-emotion') {
+      const tokens = this.emotionValues();
+      if (!tokens.length) return this.answerDetail(question.id).trim() || 'Sin respuesta';
+      const options = this.optionsFor(question);
+      return tokens.map(token => {
+        if (token === 'otra') return this.answerDetail(question.id).trim() || 'Otra';
+        const option = options.find(item => item.value === token);
+        if (option) return option.label;
+        return token.startsWith('custom:') ? token.slice('custom:'.length) : token;
+      }).join(', ');
+    }
     const option = this.optionsFor(question).find(item => item.value === value);
     const yesNo = question.type === 'yes-no' ? ({ si: 'Sí', no: 'No' } as Record<string, string>) : undefined;
     const shownValue = option?.label ?? yesNo?.[String(value)] ?? String(value);
     const detail = this.answerDetail(question.id);
-    if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
     return detail ? `${shownValue} · ${detail}` : shownValue;
   }
 
@@ -425,7 +481,7 @@ export class QuestionnaireComponent {
   }
 
   private async saveCustomEmotionIfNeeded(): Promise<void> {
-    if (!this.currentScreen()?.questionIds.includes('main-emotion') || this.answerValue('main-emotion') !== 'otra') return;
+    if (!this.currentScreen()?.questionIds.includes('main-emotion') || !this.emotionValues().includes('otra')) return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
     const updated = [...this.customEmotions(), emotion];

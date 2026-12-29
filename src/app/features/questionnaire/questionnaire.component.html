@@ -73,9 +73,10 @@
                   <button
                     type="button"
                     class="choice-option"
-                    [class.selected]="answerValue(question.id) === option.value"
-                    (click)="setValue(question, option.value)"
-                    [attr.aria-pressed]="answerValue(question.id) === option.value"
+                    [class.selected]="question.id === 'main-emotion' ? isEmotionSelected(option.value) : answerValue(question.id) === option.value"
+                    [disabled]="question.id === 'main-emotion' && isEmotionDisabled(option.value)"
+                    (click)="question.id === 'main-emotion' ? toggleEmotion(question, option.value) : setValue(question, option.value)"
+                    [attr.aria-pressed]="question.id === 'main-emotion' ? isEmotionSelected(option.value) : answerValue(question.id) === option.value"
                   >
                     <span>{{ option.label }}</span>
                   </button>

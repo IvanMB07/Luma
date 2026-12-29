@@ -375,6 +375,70 @@ describe('QuestionnaireComponent', () => {
     expect(component.displayValue(question)).toBe('Con esperanza');
   });
 
+  it('selects up to 3 emotions in tap order and keeps the compatible string format', () => {
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    component.toggleEmotion(question, 'tranquilidad');
+    component.toggleEmotion(question, 'felicidad');
+    component.toggleEmotion(question, 'motivacion');
+    component.toggleEmotion(question, 'estres');
+
+    expect(component.selectedEmotions()).toEqual(['tranquilidad', 'felicidad', 'motivacion']);
+    expect(component.answerValue('main-emotion')).toBe('tranquilidad, felicidad, motivacion');
+    expect(component.displayValue(question)).toBe('Tranquilidad, Felicidad, Motivación');
+    expect(component.isEmotionDisabled('estres')).toBe(true);
+    expect(component.isEmotionDisabled('felicidad')).toBe(false);
+
+    component.toggleEmotion(question, 'felicidad');
+    component.toggleEmotion(question, 'estres');
+
+    expect(component.selectedEmotions()).toEqual(['tranquilidad', 'motivacion', 'estres']);
+    expect(component.isEmotionDisabled('felicidad')).toBe(true);
+  });
+
+  it('reads legacy single emotions and keeps Otra text with multiple emotions', () => {
+    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+      date: getActiveReviewDateKey(),
+      currentIndex: 1,
+      answers: {
+        'main-emotion': { value: 'felicidad', detail: '' }
+      }
+    }));
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    expect(component.selectedEmotions()).toEqual(['felicidad']);
+    expect(component.displayValue(question)).toBe('Felicidad');
+
+    component.toggleEmotion(question, 'otra');
+    component.setDetail(question, 'Con esperanza');
+
+    expect(component.isFollowUpVisible(question)).toBe(true);
+    expect(component.displayValue(question)).toBe('Felicidad, Con esperanza');
+    expect(component.answerValue('main-emotion')).toBe('felicidad, otra');
+
+    component.toggleEmotion(question, 'otra');
+    expect(component.answerDetail('main-emotion')).toBe('');
+  });
+
+  it('saves multiple emotions as one ordered string accepted by the existing backend contract', async () => {
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-06', content: null });
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+    component.toggleEmotion(question, 'cansancio');
+    component.toggleEmotion(question, 'tranquilidad');
+
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    const answers = api['completeReview'].mock.calls[0][1] as Array<{ questionId: string; value: unknown }>;
+    const emotion = answers.find(answer => answer.questionId === 'main-emotion')!;
+    expect(emotion.value).toBe('cansancio, tranquilidad');
+  });
+
   it('shows progress, Omitir and Salir in the question frame and skips without answering', () => {
     vi.useFakeTimers();
     const fixture = TestBed.createComponent(QuestionnaireComponent);

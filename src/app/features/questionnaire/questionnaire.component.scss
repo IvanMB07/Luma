@@ -1517,3 +1517,18 @@
   white-space: normal;
 }
 .review-field-label { color: #bfa994; }
+
+/* F3.3 · Multiple emotions (max 3, in tap order). */
+.question-screen .choice-option:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.question-screen .choice-option:disabled:hover { transform: none; }
+.question-screen .choice-option.selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 193, 140, .22);
+  pointer-events: none;
+}
