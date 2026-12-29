@@ -1542,114 +1542,41 @@
   overflow-y: hidden;
 }
 
-/* Slider de una fila para escalas 1-10 */
-.scale-response .scale-slider {
-  position: relative;
-  isolation: isolate;
-  margin-top: clamp(28px, 4.5svh, 44px);
-  margin-bottom: 8px;
-}
-.scale-slider {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px; /* altura táctil mínima */
-  touch-action: pan-y !important;
-  overflow: hidden;
-  -webkit-tap-highlight-color: transparent;
-}
-.scale-slider[no-selection] .scale-thumb {
-  opacity: 0;
-  visibility: hidden;
-}
-.scale-track {
-  position: relative;
-  flex: 1;
-  height: 6px;
-  background: linear-gradient(90deg, #ff9a43 0%, #ff6b2c 100%);
-  border-radius: 3px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  overflow: hidden;
-}
-.scale-track::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: currentColor;
-  opacity: .3;
-  transform: translateY(-50%);
-}
-.scale-marks {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  padding: 0 4px;
-}
-.scale-mark {
-  white-space: nowrap;
-  font-size: 10px;
-  color: #8f8379;
-  transform: translateX(-50%);
-  pointer-events: none;
-  transition: color 180ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .scale-mark { transition: none; }
-}
-.scale-mark.min { left: 0; }
-.scale-mark.max { right: 0; }
-.scale-thumb {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 24px;
-  height: 24px;
-  background: #fff0e3;
-  border: 1.5px solid #ff9a43;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 2;
-  cursor: pointer;
-  transition: left 150ms ease, background 180ms ease, box-shadow 180ms ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.scale-thumb::after {
-  content: attr(data-value);
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 12px;
-  font-weight: 700;
-  color: #211e1b;
-  white-space: nowrap;
-}
-.scale-thumb.selected {
-  background: linear-gradient(135deg, rgba(255,155,68,.2), rgba(255,133,43,.07));
-  box-shadow: 0 0 0 1px #ff9a43, 0 0 10px rgba(255,126,36,.08);
-}
-@media (prefers-reduced-motion: reduce) {
-  .scale-thumb { transition: none; }
-}
-.scale-thumb[data-value] { font-size: 12px; }
-.scale-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 14px;
-  color: #8f8379;
-  font-size: 11px;
-  @media (prefers-reduced-motion: reduce) { }
+.question-screen .scale-explanation { margin-top: 24px; }
+
+/* Ajustes tras la prueba manual: círculos con aire, Omitir discreto y
+   pantalla agrupada menos cargada. */
+.question-screen .scale-options { gap: 6px; }
+.question-screen .scale-value { width: 32px; height: 32px; }
+.skip-button { opacity: .55; }
+.skip-button:hover, .skip-button:active { opacity: 1; }
+.question-field + .question-field { margin-top: 32px; padding-top: 26px; }
+@media (max-width: 380px) {
+  .question-screen .scale-options { gap: 4px; }
+  .question-screen .scale-value { width: 28px; height: 28px; }
 }
 
-/* Reducir el presupuesto SCSS: las reglas antiguas de .scale-option/.scale-value
-   se han sustituido por .scale-track/.scale-thumb que son más compactas. */
-.question-screen .scale-explanation { margin-top: 24px; }
+/* Salir como icono arriba a la derecha, lejos de las acciones principales. */
+.question-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.question-screen .exit-button {
+  width: 44px;
+  min-height: 44px;
+  margin: -10px -12px -6px 0;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  opacity: .65;
+}
+.question-screen .exit-button:hover, .question-screen .exit-button:active { opacity: 1; }
+
+/* Separador también entre el título y el primer subtítulo agrupado. */
+.question-content:has(> .question-field + .question-field) > .question-field:first-of-type {
+  margin-top: 32px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(218, 170, 137, .18);
+}

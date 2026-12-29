@@ -450,7 +450,7 @@ describe('QuestionnaireComponent', () => {
     expect(text).toContain('1 de');
     expect(fixture.nativeElement.querySelector('.question-progress-track')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.skip-button')?.textContent).toContain('Omitir');
-    expect(fixture.nativeElement.querySelector('.exit-button')?.textContent).toContain('Salir');
+    expect(fixture.nativeElement.querySelector('.exit-button')?.getAttribute('aria-label')).toBe('Salir');
     expect(component.completedCount()).toBe(0);
 
     component.skip();
@@ -500,97 +500,20 @@ describe('QuestionnaireComponent', () => {
     expect(component.answerDetail('day-rating')).toContain('Una respuesta larga');
   });
 
-  it('selects the nearest scale value on a click', () => {
+  it('selects a scale value by tapping its circle and renders ten numbered options', () => {
     const fixture = TestBed.createComponent(QuestionnaireComponent);
     const component = fixture.componentInstance;
     component.screen.set('questions');
     fixture.detectChanges();
-    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
-    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
-      left: 100, top: 0, right: 300, bottom: 44, width: 200, height: 44,
-      x: 100, y: 0, toJSON: () => ({})
-    } as DOMRect);
 
-    const click = new MouseEvent('click');
-    Object.defineProperty(click, 'clientX', { value: 211 });
-    slider.dispatchEvent(click);
+    const options = fixture.nativeElement.querySelectorAll('.scale-option') as NodeListOf<HTMLButtonElement>;
+    expect(options).toHaveLength(10);
+    expect(Array.from(options, option => option.textContent?.trim())).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
 
+    options[5].click();
     expect(component.answerValue('day-rating')).toBe(6);
-  });
-
-  it('updates the selected value during pointer drag and keeps the released value', () => {
-    const fixture = TestBed.createComponent(QuestionnaireComponent);
-    const component = fixture.componentInstance;
-    component.screen.set('questions');
     fixture.detectChanges();
-    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
-    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
-      left: 100, top: 0, right: 300, bottom: 44, width: 200, height: 44,
-      x: 100, y: 0, toJSON: () => ({})
-    } as DOMRect);
-    const setPointerCapture = vi.fn();
-    const releasePointerCapture = vi.fn();
-    Object.assign(slider, { setPointerCapture, releasePointerCapture });
-    const pointer = (type: string, clientX: number) => {
-      const event = new Event(type, { bubbles: true, cancelable: true }) as PointerEvent;
-      Object.defineProperties(event, { clientX: { value: clientX }, pointerId: { value: 7 } });
-      return event;
-    };
-
-    slider.dispatchEvent(pointer('pointerdown', 111));
-    slider.dispatchEvent(pointer('pointermove', 211));
-    expect(component.answerValue('day-rating')).toBe(6);
-    slider.dispatchEvent(pointer('pointerup', 289));
-
-    expect(component.answerValue('day-rating')).toBe(10);
-    expect(setPointerCapture).toHaveBeenCalledWith(7);
-    expect(releasePointerCapture).toHaveBeenCalledWith(7);
-  });
-
-  it('supports keyboard steps, extremes, limits, and entering from either side', () => {
-    const fixture = TestBed.createComponent(QuestionnaireComponent);
-    const component = fixture.componentInstance;
-    component.screen.set('questions');
-    fixture.detectChanges();
-    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
-    const key = (key: string) => slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-
-    key('ArrowRight');
-    expect(component.answerValue('day-rating')).toBe(1);
-    key('ArrowRight');
-    key('ArrowUp');
-    expect(component.answerValue('day-rating')).toBe(3);
-    key('ArrowDown');
-    key('ArrowLeft');
-    expect(component.answerValue('day-rating')).toBe(1);
-    key('End');
-    expect(component.answerValue('day-rating')).toBe(10);
-    key('ArrowRight');
-    expect(component.answerValue('day-rating')).toBe(10);
-    key('Home');
-    expect(component.answerValue('day-rating')).toBe(1);
-    key('ArrowLeft');
-    expect(component.answerValue('day-rating')).toBe(1);
-
-    component.setValue(component.questions()[0], '');
-    key('ArrowLeft');
-    expect(component.answerValue('day-rating')).toBe(10);
-  });
-
-  it('omits aria-valuenow and saves no scale value when an untouched scale is skipped', () => {
-    vi.useFakeTimers();
-    const fixture = TestBed.createComponent(QuestionnaireComponent);
-    const component = fixture.componentInstance;
-    component.screen.set('questions');
-    fixture.detectChanges();
-
-    const slider = fixture.nativeElement.querySelector('.scale-slider') as HTMLElement;
-    expect(slider.hasAttribute('aria-valuenow')).toBe(false);
-    component.skip();
-    vi.advanceTimersByTime(500);
-
-    const draft = JSON.parse(localStorage.getItem('luma:questionnaire-draft') ?? '{}');
-    expect(draft.answers?.['day-rating']).toBeUndefined();
+    expect(options[5].getAttribute('aria-checked')).toBe('true');
   });
 
   it('keeps the selected scale value as the chosen integer in the saved answer', async () => {

@@ -27,7 +27,7 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
       { value: 'cansancio', label: 'Cansancio' },
       { value: 'otra', label: 'Otra' }
     ],
-    followUp: { when: 'otra', label: '¿Qué emoción ha sido?', placeholder: 'Escribe la emoción...' },
+    followUp: { when: 'otra', label: '¿Qué emoción ha sido?', placeholder: 'Ponle nombre...' },
     section: 'daily'
   },
   {
@@ -59,7 +59,7 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
       { value: 'algo', label: 'Algo' },
       { value: 'no', label: 'No' }
     ],
-    followUp: { when: 'si', label: '¿Qué actividad has realizado?', placeholder: 'Describe brevemente la actividad...' },
+    followUp: { when: 'si', label: '¿Qué actividad has realizado?', placeholder: '¿Qué has hecho?' },
     section: 'daily'
   },
   {
@@ -77,7 +77,7 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
     text: '¿Has aprendido algo hoy?',
     type: 'yes-no',
     required: false,
-    followUp: { when: 'si', label: '¿Qué has aprendido?', placeholder: 'Anota lo que has aprendido...' },
+    followUp: { when: 'si', label: '¿Qué has aprendido?', placeholder: 'Cuéntalo a tu manera...' },
     section: 'daily'
   },
   {
@@ -86,7 +86,7 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
     text: 'Objetivo del día',
     type: 'yes-no',
     required: false,
-    followUp: { when: 'si', label: '¿Cuál?', placeholder: 'Describe el objetivo...' },
+    followUp: { when: 'si', label: '¿Cuál?', placeholder: '¿Qué te habías propuesto?' },
     section: 'daily'
   },
   {
