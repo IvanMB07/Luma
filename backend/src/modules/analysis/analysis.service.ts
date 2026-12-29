@@ -1,8 +1,8 @@
-import { DAILY_ANALYSIS_PROMPT_V7 } from "./daily-analysis-prompt-v7";
+import { DAILY_ANALYSIS_PROMPT_V8 } from "./daily-analysis-prompt-v8";
 import { WEEKLY_SUMMARY_SYSTEM_PROMPT } from "./weekly-summary-prompt";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const PROMPT_VERSION = "daily-reflection-v7-mirada";
+const PROMPT_VERSION = "daily-reflection-v8-mirada";
 
 export interface WorkersAiBinding {
 	run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -20,8 +20,8 @@ export interface SubmittedAnswer {
 
 export const DAILY_ANALYSIS_LIMITS = {
 	headline: 60,
-	notice: 420,
-	tomorrow: 160,
+	notice: 700,
+	tomorrow: 260,
 } as const;
 
 export interface DailyAnalysisContent {
@@ -471,16 +471,19 @@ export async function generateDailyAnalysis(
 		}
 
 		const context = buildDailyAnalysisContext(contextRows, targetReview.review_id, reviewDate);
-		const contextJson = JSON.stringify(context);
+		const contextJson = JSON.stringify(context)
+			.replace(/bajar el ritmo/gi, "ir más despacio por la noche")
+			.replace(/sin (grandes )?sobresaltos/gi, "sin grandes cosas")
+			.replace(/equilibrio/gi, "calma");
 		const contextHash = await sha256(contextJson);
-		const systemPrompt = DAILY_ANALYSIS_PROMPT_V7;
+		const systemPrompt = DAILY_ANALYSIS_PROMPT_V8;
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
 				{ role: "user", content: "Analiza exclusivamente el día objetivo indicado en este contexto estructurado. Los días anteriores son solo referencia histórica y no deben mezclarse con el día objetivo.\n" + contextJson },
 			],
-			temperature: 0.55,
-			max_tokens: 300,
+			temperature: 0.6,
+			max_tokens: 450,
 			response_format: {
 				type: "json_schema",
 				json_schema: {
@@ -495,7 +498,45 @@ export async function generateDailyAnalysis(
 			},
 		});
 
-		const analysis = parseDailyAnalysisResponse(result);
+		let analysis = parseDailyAnalysisResponse(result);
+		const banned = ["equilibrio", "bajar el ritmo", "darte un respiro", "sin grandes sobresaltos", "ritmo estable", "sobresaltos"];
+		const score = (candidate: typeof analysis) => {
+			const text = `${candidate.headline} ${candidate.notice} ${candidate.tomorrow}`.toLowerCase();
+			let value = Math.min(candidate.notice.length, 650);
+			if (candidate.notice.length < 380) value -= 250;
+			for (const phrase of banned) if (text.includes(phrase)) value -= 300;
+			if (/d[ií]a normal/i.test(candidate.headline)) value -= 200;
+			return value;
+		};
+		for (let attempt = 0; attempt < 2 && meaningfulAnswers.length >= 6 && score(analysis) < 380; attempt++) {
+			const retry = await ai.run(MODEL, {
+				messages: [
+					{ role: "system", content: systemPrompt },
+					{
+						role: "user",
+						content:
+							"Tu respuesta anterior se quedó corta o genérica. Reescríbela con más sustancia: notice de 3 o 4 frases y 450-700 caracteres conectando dos o tres detalles concretos del día, titular con un detalle concreto (nada de «día normal»), prohibidas las expresiones «bajar el ritmo», «equilibrio» y «ritmo estable» aunque la persona las haya escrito, y tomorrow como frase completa en segunda persona. Contexto:\n" +
+							contextJson,
+					},
+				],
+				temperature: 0.65,
+				max_tokens: 450,
+				response_format: {
+					type: "json_schema",
+					json_schema: {
+						type: "object",
+						properties: {
+							headline: { type: "string" },
+							notice: { type: "string" },
+							tomorrow: { type: "string" },
+						},
+						required: ["headline", "notice", "tomorrow"],
+					},
+				},
+			});
+			const retried = parseDailyAnalysisResponse(retry);
+			if (score(retried) > score(analysis)) analysis = retried;
+		}
 		const generatedAt = new Date().toISOString();
 		const versionId = crypto.randomUUID();
 		await database.batch([

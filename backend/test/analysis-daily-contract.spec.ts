@@ -103,8 +103,8 @@ describe("nuevo contrato del análisis diario", () => {
   it("aplica los límites nuevos del análisis diario", () => {
     expect(DAILY_ANALYSIS_LIMITS).toEqual({
       headline: 60,
-      notice: 420,
-      tomorrow: 160,
+      notice: 700,
+      tomorrow: 260,
     });
   });
 
