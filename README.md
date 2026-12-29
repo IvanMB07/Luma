@@ -166,6 +166,48 @@ npm run deploy
 
 Before deploying schema-dependent changes, inspect and apply the required D1 migrations for the intended environment. Configure the Cloudflare account and required secrets/bindings before deployment. The deploy command publishes the Worker and the frontend assets found in `dist/luma/browser`.
 
+## Automated deployment (GitHub Actions)
+
+Pull requests against `develop` (and pushes to `develop`) run the CI workflow
+(`.github/workflows/ci.yml`): frontend tests and production build, and backend
+tests, in parallel. Documentation-only changes skip CI.
+
+When `develop` is merged into `main`, the deploy workflow
+(`.github/workflows/deploy.yml`) runs the same CI as a gate and, only if it
+passes, builds the frontend, applies pending D1 migrations, deploys the Worker
+with Wrangler and checks `/api/health` in production. It can also be triggered
+manually from the Actions tab, only from `main`. Documentation-only changes
+do not deploy.
+
+### Required GitHub Secrets
+
+Configure these in **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Description | How to obtain |
+|--------|-------------|---------------|
+| `CLOUDFLARE_API_TOKEN` | API token with Workers Scripts:Edit, D1:Edit and Account:Read permissions | See below |
+| `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID (string) | Dashboard → Workers & Pages → Overview |
+
+#### Creating the Cloudflare API Token
+
+1. Go to **My Profile → API Tokens → Create Token**.
+2. Choose **Custom token**.
+3. Name it (e.g., "GitHub Actions Luma Deploy").
+4. Set permissions:
+   - **Account** → **Workers Scripts** → **Edit**
+   - **Account** → **D1** → **Edit** (to apply migrations during deployment)
+   - **Account** → **Account Settings** → **Read**
+5. Account Resources: **Include → Specific account** → select the Cloudflare account used by Luma.
+6. Continue to summary, create token, **copy it immediately**.
+
+### Manual execution
+
+Go to **Actions → Deploy to Cloudflare Workers → Run workflow** and select `main`.
+
+### Viewing results
+
+Open the **Actions** tab in GitHub to see workflow runs, logs, and deployment status.
+
 ---
 
 Luma is a personal project focused on reflection, continuity, and learning from everyday experiences.
