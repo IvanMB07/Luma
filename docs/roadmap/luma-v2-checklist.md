@@ -56,11 +56,11 @@
 | F0 | Rama, checklist y verificación del despliegue actual | Pequeña | Hecha |
 | F1 | Día lógico, saludo y calendario alineados | Pequeña | Hecha |
 | F2 | Esfera y modo noche visual | Mediana | Hecha |
-| F3 | Revisión en 10 preguntas | Grande | Pendiente |
+| F3 | Revisión en 10 preguntas | Grande | Hecha (falta prueba manual) |
 | F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
-| F5 | Textos, ortografía y privacidad en la puerta | Pequeña | Pendiente |
+| F5 | Textos, ortografía y privacidad en la puerta | Pequeña | En curso (puerta hecha) |
 | F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
-| F7 | IA diaria: una mirada, no un espejo | Grande | Pendiente |
+| F7 | IA diaria: una mirada, no un espejo | Grande | En curso (F7.1 hecha) |
 | F8 | IA semanal y recomendaciones | Grande | Pendiente |
 | F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) |
 | F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
@@ -156,34 +156,40 @@ Diseño acordado (10 pantallas):
 
 ### F3.1 · Marco de la revisión (sin tocar preguntas)
 
-- [ ] Barra de progreso fina con "N de 10".
-- [ ] "Omitir" visible abajo junto a "Siguiente" en cada paso.
-- [ ] Botón de salir abajo (hoy está arriba), alcanzable con el pulgar.
-- [ ] Resumen previo a guardar sin filas ocultas tras el pie fijo.
+- [x] Barra de progreso fina con "N de 10".
+- [x] "Omitir" visible abajo junto a "Siguiente" en cada paso.
+- [x] Botón de salir abajo (hoy está arriba), alcanzable con el pulgar.
+- [x] Resumen previo a guardar sin filas ocultas tras el pie fijo.
 
 ### F3.2 · Agrupado de preguntas y escalas
 
-- [ ] Reordenar/agrupar a las 10 pantallas del diseño, sin perder campos.
-- [ ] Todas las escalas 1-10 (progreso deja de ser 1-5), extremos etiquetados.
-- [ ] "¿Cómo has descansado hoy?" pasa a "¿Cómo dormiste anoche?".
-- [ ] Las entradas antiguas se siguen mostrando igual en Historial.
+- [x] Reordenar/agrupar a las 10 pantallas del diseño, sin perder campos.
+- [x] Todas las escalas 1-10 (progreso deja de ser 1-5), extremos etiquetados.
+- [x] "¿Cómo has descansado hoy?" pasa a "¿Cómo dormiste anoche?".
+- [x] Las entradas antiguas se siguen mostrando igual en Historial.
 
 ### F3.3 · Emociones múltiples
 
-- [ ] Permitir seleccionar varias emociones (máximo 3, decidido por Ivan el 2026-12-29), orden = orden de toque.
-- [ ] Compatibilidad con entradas antiguas de emoción única.
-- [ ] Estadísticas e IA consumen el nuevo formato sin romperse
+- [x] Permitir seleccionar varias emociones (máximo 3, decidido por Ivan el 2026-12-29), orden = orden de toque.
+- [x] Compatibilidad con entradas antiguas de emoción única.
+- [x] Estadísticas e IA consumen el nuevo formato sin romperse
       (si F7/F9 aún no están, al menos no deben fallar).
 
 ### F3.4 · Escribir cómodo
 
-- [ ] Cajas de texto que crecen según se escribe; nunca se recorta lo escrito.
-- [ ] Botones fijos abajo por encima del teclado en móvil.
-- [ ] Objetivos táctiles de las escalas ≥ 44 px.
+- [x] Cajas de texto que crecen según se escribe; nunca se recorta lo escrito.
+- [x] Botones fijos abajo por encima del teclado en móvil.
+- [x] Objetivos táctiles de las escalas ≥ 44 px.
 
 Aceptación de F3: recorrido completo en móvil real, cronometrado, con una
 entrada ficticia; todos los campos actuales presentes en lo guardado;
 se puede omitir, salir y volver sin perder lo respondido en la sesión.
+
+Hecha el 2026-12-29 (PR #35, fusionada en `develop`): 10 pantallas con los
+13 campos, escalas 1-10, hasta 3 emociones en orden de toque guardadas como
+string separado por comas sin migración, temporizador alineado a 640 ms.
+Tests y build en verde; falta la prueba manual en navegador/móvil real.
+Deuda: presupuesto SCSS del cuestionario en 33,43 kB sobre 30 kB (aviso).
 
 ## F4 · Estado "revisión hecha", salir y editar
 
@@ -196,7 +202,7 @@ Objetivo: que la app nunca te deje empezar algo para avisarte después de que ya
       (ya se pueden editar antes de enviar; no tiene sentido editar días
       anteriores). No implementar.
 - [ ] Borrador automático si se sale a mitad, con "seguir luego" sin culpa.
-      **[Ivan: confirmar si entra en v2 o se aplaza]**
+      **Decidido por Ivan el 2026-12-29: sí, si no es mucho lío.**
 
 Aceptación: con revisión hecha, ningún camino lleva a un callejón;
 con revisión a medias, salir y volver no pierde respuestas.
@@ -207,12 +213,13 @@ Objetivo: acabado y confianza, sin reescribir lo que ya funciona.
 
 - [ ] Barrido ortográfico: "sí" con tilde en el resumen, "26 de diciembre"
       en minúscula, y que la mirada semanal no hable de hoy en pasado.
-- [ ] Línea de privacidad en login/registro: qué pasa con las entradas y
-      que la IA las procesa para generar el análisis. **[Ivan: aprobar texto]**
-- [ ] Login/registro comunican qué es Luma a quien llega sin contexto:
-      revisión nocturna breve con una mirada de la IA al final.
+- [x] Línea de privacidad en login/registro con el texto aprobado por Ivan
+      el 2026-12-29 (PR #33, fusionada en `develop`).
+- [x] Login/registro comunican qué es Luma a quien llega sin contexto:
+      revisión nocturna breve con una mirada de la IA al final (PR #33).
 
 Aceptación: lista de textos cambiados en la PR, antes/después, aprobada por Ivan.
+Puerta hecha el 2026-12-29 (PR #33); queda el barrido ortográfico del resto.
 
 ## F6 · Cambiar contraseña en Perfil
 
@@ -248,9 +255,9 @@ Formato acordado:
 
 ### F7.1 · Contrato y reglas de generación
 
-- [ ] Definir la salida estructurada (título, mirada, para mañana) y sus límites
+- [x] Definir la salida estructurada (título, mirada, para mañana) y sus límites
       de longitud.
-- [ ] Reglas en el prompt: no amplificar, no diagnosticar, no repetir las
+- [x] Reglas en el prompt: no amplificar, no diagnosticar, no repetir las
       respuestas en orden, distinguir hecho de interpretación.
 - [ ] Casos de prueba con entradas ficticias: día normal cansado, día bueno,
       día malo, entrada casi vacía. Salidas revisadas por Ivan antes de seguir.
@@ -264,6 +271,11 @@ Formato acordado:
 Aceptación: con la entrada de prueba, la IA ya no convierte un mensaje
 pequeño en "inquietud"; Ivan aprueba las salidas de los casos de prueba.
 
+F7.1 hecha el 2026-12-29 (PR #34, fusionada en `develop`): contrato
+headline/notice/tomorrow con límites y fallback, prompt V6 anti-amplificación
+y compatibilidad con entradas antiguas. Salidas de ejemplo pendientes de
+aprobación de Ivan antes de la F7.2.
+
 ## F8 · IA semanal y recomendaciones
 
 Objetivo: patrones solo cuando hay datos, y recomendaciones con criterio.
@@ -273,7 +285,8 @@ Objetivo: patrones solo cuando hay datos, y recomendaciones con criterio.
 - [ ] Cada patrón cita su evidencia (días y cifras) y no afirma causas.
 - [ ] Recomendaciones de actividades: como máximo una, concreta y de bajo
       esfuerzo, ligada a energía/intención, descartable.
-      **[Ivan: decidir si van en la tarjeta diaria, en la semanal o en ninguna]**
+      **Decidido por Ivan el 2026-12-29: solo semanales, hacia mitad/final
+      de semana; en la tarjeta diaria no.**
 - [ ] La mirada semanal no duplica lo que ya dice Estadísticas (F9):
       la IA interpreta, Estadísticas muestra.
 
@@ -381,7 +394,7 @@ Objetivo: cerrar la versión usándola como se usa de verdad.
 - [ ] Teclado, tamaños táctiles, contraste y "reducir movimiento" comprobados.
 - [ ] Error de login con contraseña incorrecta comprobado sin bloquear la cuenta.
 - [ ] Notificaciones push: funcionan o la app ofrece alternativa honesta.
-- [ ] Checklist actualizada y versión etiquetada. **[Ivan: número de versión]**
+- [ ] Checklist actualizada y versión etiquetada **1.5.0** (confirmada por Ivan el 2026-12-29).
 
 Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrada.
 
@@ -393,10 +406,13 @@ Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrad
       el 2026-12-29 en hora de Madrid — «Buenas noches» 21:00–08:00,
       «Buenos días» 08:00–14:00, «Buenas tardes» 14:00–21:00.
 - [x] Máximo de emociones seleccionables: 3 (decidido por Ivan el 2026-12-29).
-- [ ] Edición de respuestas: descartada por Ivan el 2026-12-29. Borrador automático: sin decidir.
-- [ ] Texto de privacidad en login/registro: se verá cuando toque la F5 (Ivan, 2026-12-29).
-- [ ] Dónde viven las recomendaciones de actividades, si viven.
-- [ ] Número de versión al cerrar: probablemente 1.5.0 (Ivan, 2026-12-29; tentativo).
+- [x] Edición de respuestas tras guardar: descartada por Ivan el 2026-12-29.
+      Borrador automático: sí, si no es mucho lío (Ivan, 2026-12-29).
+- [x] Texto de privacidad en login/registro: aprobado por Ivan el 2026-12-29
+      y ya en la puerta (PR #33).
+- [x] Recomendaciones de actividades: solo semanales, hacia mitad/final de
+      semana, máximo una y descartable (Ivan, 2026-12-29).
+- [x] Número de versión al cerrar: **1.5.0** (confirmada por Ivan el 2026-12-29).
 
 ## Fuera de alcance de esta versión
 
