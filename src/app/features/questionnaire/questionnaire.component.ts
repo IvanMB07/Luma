@@ -1,14 +1,19 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
 import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { getGreeting } from '../../core/utils/greeting';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
-import { QuestionDefinition } from '../../core/models/question.model';
-import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
+import { QuestionDefinition, ReviewScreenDefinition } from '../../core/models/question.model';
+import { DAILY_QUESTIONS, DAILY_SCREENS } from './data/questionnaire.config';
+import { AutoResizeDirective } from './auto-resize.directive';
 
 type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
+
+interface ScreenView extends ReviewScreenDefinition {
+  questions: QuestionDefinition[];
+}
 
 interface AnswerDraft {
   value: string | number | null;
@@ -18,7 +23,7 @@ interface AnswerDraft {
 @Component({
   selector: 'app-questionnaire',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AutoResizeDirective],
   templateUrl: './questionnaire.component.html',
   styleUrl: './questionnaire.component.scss'
 })
@@ -39,17 +44,22 @@ export class QuestionnaireComponent {
   readonly questionTransition = signal(true);
   private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
-  readonly includeComplementary = signal(false);
-  readonly questions = computed(() => [
-    ...DAILY_QUESTIONS,
-    ...(this.includeComplementary() ? COMPLEMENTARY_QUESTIONS : [])
-  ]);
+  readonly questions = computed(() => DAILY_QUESTIONS);
+  readonly screens = computed<ScreenView[]>(() => DAILY_SCREENS.map(screen => ({
+    ...screen,
+    questions: screen.questionIds
+      .map(id => DAILY_QUESTIONS.find(question => question.id === id))
+      .filter((question): question is QuestionDefinition => !!question)
+  })));
   readonly currentIndex = signal(0);
   readonly editingFromReview = signal(false);
   readonly answers = signal<Record<string, AnswerDraft>>({});
   readonly customEmotions = signal<string[]>([]);
-  readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
-  readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
+  readonly currentScreen = computed(() => this.screens()[this.currentIndex()]);
+  readonly currentQuestion = computed(() => this.currentScreen()?.questions[0]);
+  private static readonly TRANSITION_MS = 640;
+  readonly progress = computed(() => ((this.currentIndex() + 1) / Math.max(this.screens().length, 1)) * 100);
+  readonly progressLabel = computed(() => `${this.currentIndex() + 1} de ${this.screens().length}`);
   readonly completedCount = computed(() =>
     this.questions().filter(question => this.hasAnswer(question)).length
   );
@@ -59,6 +69,8 @@ export class QuestionnaireComponent {
     : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+  readonly maxEmotions = 3;
+  readonly selectedEmotions = computed(() => this.parseEmotionValues(this.answers()['main-emotion']?.value));
   readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
   readonly analysisContent = signal<AnalysisContent | null>(null);
   readonly analysisMessage = signal('');
@@ -66,12 +78,28 @@ export class QuestionnaireComponent {
   readonly historicalAnalysisId = signal<string | null>(null);
   readonly isRegeneratingAnalysis = signal(false);
   private activeReviewDate: string | null = null;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     void this.loadCustomEmotions();
     this.restoreDraft();
     const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
     if (analysisId) void this.openHistoricalAnalysis(analysisId);
+    this.syncMobileViewport();
+  }
+
+  private syncMobileViewport(): void {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const host = this.host.nativeElement;
+    const sync = () => host.style.setProperty('--luma-viewport-height', `${Math.round(viewport.height)}px`);
+    sync();
+    viewport.addEventListener('resize', sync);
+    this.destroyRef.onDestroy(() => {
+      viewport.removeEventListener('resize', sync);
+      host.style.removeProperty('--luma-viewport-height');
+    });
   }
 
   private async openHistoricalAnalysis(analysisId: string): Promise<void> {
@@ -158,7 +186,7 @@ export class QuestionnaireComponent {
         this.screen.set('questions');
         this.isWelcomeAnimating.set(false);
         this.isTransitioning.set(false);
-      }, 1450);
+      }, QuestionnaireComponent.TRANSITION_MS);
     } catch {
       this.isWelcomeAnimating.set(false);
       this.isTransitioning.set(false);
@@ -170,10 +198,6 @@ export class QuestionnaireComponent {
 
   openClosing(): void {
     this.screen.set('closing');
-  }
-
-  toggleComplementary(value: boolean): void {
-    this.includeComplementary.set(value);
   }
 
   ticks(scale: { min: number; max: number }): number[] {
@@ -201,8 +225,49 @@ export class QuestionnaireComponent {
   }
 
   setValue(question: QuestionDefinition, value: string | number): void {
-    const detail = question.id === 'main-emotion' && value !== 'otra' ? '' : this.answerDetail(question.id);
+    if (question.id === 'main-emotion') {
+      const emotion = String(value ?? '');
+      this.updateAnswer(question.id, {
+        value: emotion || null,
+        detail: emotion === 'otra' ? this.answerDetail(question.id) : ''
+      });
+      return;
+    }
+    const detail = this.answerDetail(question.id);
     this.updateAnswer(question.id, { value, detail });
+  }
+
+  toggleEmotion(question: QuestionDefinition, value: string): void {
+    const current = this.emotionValues();
+    let next: string[];
+    if (current.includes(value)) {
+      next = current.filter(item => item !== value);
+    } else {
+      if (current.length >= this.maxEmotions) return;
+      next = [...current, value];
+    }
+    this.updateAnswer(question.id, {
+      value: next.length ? next.join(', ') : null,
+      detail: next.includes('otra') ? this.answerDetail(question.id) : ''
+    });
+  }
+
+  isEmotionSelected(value: string): boolean {
+    return this.emotionValues().includes(value);
+  }
+
+  isEmotionDisabled(value: string): boolean {
+    return !this.isEmotionSelected(value) && this.emotionValues().length >= this.maxEmotions;
+  }
+
+  private parseEmotionValues(value: string | number | null | undefined): string[] {
+    // shortcut: emotions stay a comma-separated string for backend/AI compatibility; switch to an array if custom names may contain commas.
+    if (typeof value !== 'string' || !value.trim()) return [];
+    return value.split(',').map(item => item.trim()).filter(Boolean);
+  }
+
+  private emotionValues(): string[] {
+    return this.parseEmotionValues(this.answerValue('main-emotion'));
   }
 
   setDetail(question: QuestionDefinition, detail: string): void {
@@ -211,6 +276,9 @@ export class QuestionnaireComponent {
 
   isFollowUpVisible(question: QuestionDefinition): boolean {
     if (!question.followUp) return false;
+    if (question.id === 'main-emotion') {
+      return this.emotionValues().includes('otra');
+    }
     const value = this.answerValue(question.id);
     return String(value ?? '').toLowerCase() === String(question.followUp.when).toLowerCase()
       || (question.id === 'physical-activity' && (value === 'si' || value === 'algo'));
@@ -222,7 +290,7 @@ export class QuestionnaireComponent {
       return;
     }
     void this.saveCustomEmotionIfNeeded();
-    if (this.currentIndex() < this.questions().length - 1) {
+    if (this.currentIndex() < this.screens().length - 1) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index + 1);
         this.saveDraft();
@@ -266,9 +334,14 @@ export class QuestionnaireComponent {
     this.next();
   }
 
+  exit(): void {
+    this.saveDraft();
+    void this.router.navigateByUrl('/');
+  }
+
   editAnswer(index: number): void {
     this.editingFromReview.set(true);
-    this.currentIndex.set(index);
+    this.currentIndex.set(Math.min(Math.max(index, 0), this.screens().length - 1));
     this.questionTransition.set(false);
     this.screen.set('questions');
     this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
@@ -338,7 +411,7 @@ export class QuestionnaireComponent {
       } finally {
         this.isTransitioning.set(false);
       }
-    }, 1450);
+    }, QuestionnaireComponent.TRANSITION_MS);
   }
 
   private async waitForAnalysis(analysisId: string): Promise<void> {
@@ -368,7 +441,6 @@ export class QuestionnaireComponent {
     this.isTransitioning.set(false);
     this.answers.set({});
     this.currentIndex.set(0);
-    this.includeComplementary.set(false);
     this.editingFromReview.set(false);
     this.existingReviewNotice.set(false);
     this.activeReviewDate = null;
@@ -381,16 +453,31 @@ export class QuestionnaireComponent {
   displayValue(question: QuestionDefinition): string {
     const value = this.answerValue(question.id);
     if (value === null || value === '') return this.answerDetail(question.id).trim() || 'Sin respuesta';
+    if (question.id === 'main-emotion') {
+      const tokens = this.emotionValues();
+      if (!tokens.length) return this.answerDetail(question.id).trim() || 'Sin respuesta';
+      const options = this.optionsFor(question);
+      return tokens.map(token => {
+        if (token === 'otra') return this.answerDetail(question.id).trim() || 'Otra';
+        const option = options.find(item => item.value === token);
+        if (option) return option.label;
+        return token.startsWith('custom:') ? token.slice('custom:'.length) : token;
+      }).join(', ');
+    }
     const option = this.optionsFor(question).find(item => item.value === value);
-    const shownValue = option?.label ?? String(value);
+    const yesNo = question.type === 'yes-no' ? ({ si: 'Sí', no: 'No' } as Record<string, string>) : undefined;
+    const shownValue = option?.label ?? yesNo?.[String(value)] ?? String(value);
     const detail = this.answerDetail(question.id);
-    if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
     return detail ? `${shownValue} · ${detail}` : shownValue;
   }
 
   hasAnswer(question: QuestionDefinition): boolean {
     const answer = this.answers()[question.id];
     return answer !== undefined && (answer.value !== null && answer.value !== '' || answer.detail.trim().length > 0);
+  }
+
+  screenHasAnswer(screen: ScreenView): boolean {
+    return screen.questions.some(question => this.hasAnswer(question));
   }
 
   private updateAnswer(questionId: string, answer: AnswerDraft): void {
@@ -403,7 +490,6 @@ export class QuestionnaireComponent {
       localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
         date: this.activeReviewDate ?? getActiveReviewDateKey(),
         currentIndex: this.currentIndex(),
-        includeComplementary: this.includeComplementary(),
         answers: this.answers()
       }));
     } catch {
@@ -412,7 +498,7 @@ export class QuestionnaireComponent {
   }
 
   private async saveCustomEmotionIfNeeded(): Promise<void> {
-    if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
+    if (!this.currentScreen()?.questionIds.includes('main-emotion') || !this.emotionValues().includes('otra')) return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
     const updated = [...this.customEmotions(), emotion];
@@ -472,14 +558,12 @@ export class QuestionnaireComponent {
       const draft = JSON.parse(raw) as {
         date: string;
         currentIndex: number;
-        includeComplementary: boolean;
         answers: Record<string, AnswerDraft>;
       };
       if (draft.date !== getActiveReviewDateKey()) return;
       this.activeReviewDate = draft.date;
-      this.includeComplementary.set(draft.includeComplementary);
       this.answers.set(draft.answers ?? {});
-      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.questions().length - 1));
+      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.screens().length - 1));
     } catch {
       localStorage.removeItem('luma:questionnaire-draft');
     }

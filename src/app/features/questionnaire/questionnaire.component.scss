@@ -537,7 +537,7 @@
 }
 .scale-explanation { margin-top: 22px; }
 .luma-textarea {
-  width: 100%; display: block; resize: vertical;
+  width: 100%; display: block; resize: none; overflow-y: hidden;
   border: 1px solid #39302a; border-radius: 16px;
   outline: none; background: var(--luma-textarea-surface);
   color: #f2eee9; font-family: var(--luma-font);
@@ -552,12 +552,12 @@
   background: #211b17;
   box-shadow: 0 0 0 3px rgba(255,150,63,.11), inset 0 1px 0 rgba(255,255,255,.03);
 }
-.scale-textarea { min-height: 76px; max-height: 130px; }
+.scale-textarea { min-height: 76px; }
 .text-response { margin-top: clamp(20px, 3svh, 28px); }
-.reflection-textarea { min-height: 150px; max-height: 38vh; }
+.reflection-textarea { min-height: 150px; }
 .follow-up { margin-top: 24px; animation: followup-in 260ms ease both; }
 @keyframes followup-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.follow-up-textarea { min-height: 100px; max-height: 30vh; }
+.follow-up-textarea { min-height: 100px; }
 .choice-list { display: grid; gap: 8px; margin-top: clamp(20px, 3svh, 28px); }
 .choice-option {
   position: relative;
@@ -1397,4 +1397,176 @@
   color: var(--luma-text-muted);
   font-size: 11px;
   line-height: 1.5;
+}
+
+/* F3.1 · Review frame: progress, skip, thumb-reachable exit and non-overlapping summary footer. */
+.question-screen .question-minimal-header {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  padding-top: 8px;
+}
+.question-progress-label {
+  color: #d7c5b7;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.question-progress-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(190, 145, 112, .22);
+}
+.question-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff8731, #ffb16c);
+  transition: width 240ms ease;
+}
+.question-screen .question-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.question-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.question-screen .question-actions .back-button { min-width: 78px; padding: 0 12px; }
+.skip-button {
+  min-width: 62px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #d7c0ad;
+  font-family: var(--luma-font);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.skip-button:active { color: #ffc18c; }
+.question-screen .question-actions .next-button { min-width: 112px; padding: 0 16px; }
+.exit-button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #b9a696;
+  font-family: var(--luma-font);
+  font-size: 13px;
+  cursor: pointer;
+}
+.exit-button:active { color: #ffc18c; }
+.review-screen {
+  overflow: hidden;
+  padding: 30px 0 0;
+}
+.review-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 18px;
+}
+.review-scroll::-webkit-scrollbar { display: none; }
+.review-screen .review-actions {
+  position: static;
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 14px 0 max(8px, env(safe-area-inset-bottom));
+}
+
+/* F3.2 · Grouped screens and 1-10 scales. */
+.screen-helper {
+  margin: 10px 0 0;
+  color: #d0bcae;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.question-field + .question-field {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(218, 170, 137, .18);
+}
+.question-field h2 {
+  margin: 0 0 12px;
+  color: #fff8f1;
+  font-family: var(--luma-display-font);
+  font-size: clamp(23px, 5.4vw, 27px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -.02em;
+}
+.question-field h2 + .scale-response { margin-top: 14px; }
+.question-field .choice-list { margin-top: 12px; }
+.question-field .text-response { margin-top: 12px; }
+.question-field .follow-up { margin-top: 16px; }
+.review-field-line {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+}
+.review-field-label { color: #bfa994; }
+
+/* F3.3 · Multiple emotions (max 3, in tap order). */
+.question-screen .choice-option:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.question-screen .choice-option:disabled:hover { transform: none; }
+.question-screen .choice-option.selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 193, 140, .22);
+  pointer-events: none;
+}
+
+/* F3.4 · Comfortable writing, keyboard-safe actions and 44px scale touch targets. */
+.app-viewport {
+  height: min(100%, var(--luma-viewport-height, 100%));
+}
+.luma-textarea {
+  resize: none;
+  overflow-y: hidden;
+}
+.scale-options,
+.scale-options.scale-five {
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 8px 6px;
+  justify-items: center;
+}
+.question-screen .scale-options {
+  gap: 8px 6px;
+}
+.scale-option,
+.question-screen .scale-option {
+  width: 100%;
+  max-width: 52px;
+  min-width: 44px;
+  height: 48px;
+  min-height: 48px;
+}
+.scale-value,
+.question-screen .scale-value {
+  width: 38px;
+  height: 38px;
+}
+.question-screen .question-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  flex-shrink: 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
 }

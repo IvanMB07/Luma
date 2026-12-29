@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { QuestionnaireComponent } from './questionnaire.component';
 
 describe('QuestionnaireComponent', () => {
@@ -105,15 +106,81 @@ describe('QuestionnaireComponent', () => {
     expect(component.isFollowUpVisible(question)).toBe(true);
   });
 
-  it('keeps complementary questions opt-in and updates progress denominator', () => {
+  it('groups all current fields into the 10 designed screens without dropping any', () => {
     const component = createComponent();
-    const dailyCount = component.questions().length;
 
-    component.toggleComplementary(true);
-    expect(component.questions().length).toBeGreaterThan(dailyCount);
+    expect(component.screens()).toHaveLength(10);
+    expect(component.screens().map(screen => screen.title)).toEqual([
+      '¿Qué tal hoy?',
+      'Emociones',
+      '¿Cómo te has visto?',
+      'Tiempo con otras personas',
+      '¿Has aprendido algo hoy?',
+      'Objetivo del día',
+      '¿Crees que podrías haber hecho algo mejor?',
+      '¿Qué momento te gustaría recordar?',
+      '¿Qué planes tienes para mañana?',
+      '¿Algo más antes de cerrar el día?'
+    ]);
+    const groupedIds = component.screens().flatMap(screen => screen.questions.map(question => question.id));
+    expect(groupedIds).toHaveLength(13);
+    expect(new Set(groupedIds).size).toBe(13);
+    expect(groupedIds).toEqual(component.questions().map(question => question.id));
+    expect(component.progressLabel()).toBe('1 de 10');
+  });
 
-    component.toggleComplementary(false);
-    expect(component.questions()).toHaveLength(dailyCount);
+  it('uses 1-10 labelled scales everywhere and keeps the updated wording', () => {
+    const component = createComponent();
+    const scaleQuestions = component.questions().filter(question => question.type === 'scale');
+
+    expect(scaleQuestions.length).toBeGreaterThan(0);
+    for (const question of scaleQuestions) {
+      expect(question.scale).toEqual(expect.objectContaining({ min: 1, max: 10 }));
+      expect(question.scale!.minLabel.trim()).toBeTruthy();
+      expect(question.scale!.maxLabel.trim()).toBeTruthy();
+      expect(component.ticks(question.scale!)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
+    expect(component.questions().find(question => question.id === 'rest')!.text).toBe('¿Cómo dormiste anoche?');
+    expect(component.questions().find(question => question.id === 'tomorrow')!.text).toBe('¿Qué planes tienes para mañana?');
+  });
+
+  it('reads legacy 1-5 progress values unchanged without rescaling', () => {
+    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+      date: getActiveReviewDateKey(),
+      currentIndex: 0,
+      answers: {
+        progress: { value: 4, detail: '' },
+        'day-rating': { value: 5, detail: '' }
+      }
+    }));
+    const component = createComponent();
+    const progress = component.questions().find(question => question.id === 'progress')!;
+
+    expect(component.answerValue('progress')).toBe(4);
+    expect(component.displayValue(progress)).toBe('4');
+    expect(component.answerValue('day-rating')).toBe(5);
+  });
+
+  it('saves every current field when completing the review', async () => {
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-06', content: null });
+    const component = createComponent();
+    const questions = component.questions();
+
+    for (const question of questions) {
+      if (question.type === 'scale') component.setValue(question, 7);
+      else if (question.id === 'main-emotion') { component.setValue(question, 'felicidad'); component.setDetail(question, 'Un detalle'); }
+      else if (question.type === 'choice' || question.type === 'yes-no') component.setValue(question, 'si');
+      else component.setDetail(question, 'Texto de ' + question.id);
+    }
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    const answers = api['completeReview'].mock.calls[0][1] as Array<{ questionId: string; value: unknown; detail?: string }>;
+    expect(answers).toHaveLength(13);
+    expect(answers.map(answer => answer.questionId)).toEqual(questions.map(question => question.id));
+    expect(answers.every(answer => answer.value !== null || Boolean(answer.detail))).toBe(true);
   });
 
   it('adds a custom emotion after the user confirms the answer and persists it once', async () => {
@@ -203,7 +270,7 @@ describe('QuestionnaireComponent', () => {
     component.setDetail(memory, '  Un recuerdo importante.  ');
 
     component.finish();
-    await vi.advanceTimersByTimeAsync(1450);
+    await vi.advanceTimersByTimeAsync(640);
         const [reviewDate, answers] = api['completeReview'].mock.calls[0];
     expect(reviewDate).toBe('2026-12-06');
     expect(answers).toEqual(expect.arrayContaining([
@@ -306,5 +373,130 @@ describe('QuestionnaireComponent', () => {
     component.setDetail(question, 'Con esperanza');
 
     expect(component.displayValue(question)).toBe('Con esperanza');
+  });
+
+  it('selects up to 3 emotions in tap order and keeps the compatible string format', () => {
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    component.toggleEmotion(question, 'tranquilidad');
+    component.toggleEmotion(question, 'felicidad');
+    component.toggleEmotion(question, 'motivacion');
+    component.toggleEmotion(question, 'estres');
+
+    expect(component.selectedEmotions()).toEqual(['tranquilidad', 'felicidad', 'motivacion']);
+    expect(component.answerValue('main-emotion')).toBe('tranquilidad, felicidad, motivacion');
+    expect(component.displayValue(question)).toBe('Tranquilidad, Felicidad, Motivación');
+    expect(component.isEmotionDisabled('estres')).toBe(true);
+    expect(component.isEmotionDisabled('felicidad')).toBe(false);
+
+    component.toggleEmotion(question, 'felicidad');
+    component.toggleEmotion(question, 'estres');
+
+    expect(component.selectedEmotions()).toEqual(['tranquilidad', 'motivacion', 'estres']);
+    expect(component.isEmotionDisabled('felicidad')).toBe(true);
+  });
+
+  it('reads legacy single emotions and keeps Otra text with multiple emotions', () => {
+    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+      date: getActiveReviewDateKey(),
+      currentIndex: 1,
+      answers: {
+        'main-emotion': { value: 'felicidad', detail: '' }
+      }
+    }));
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+
+    expect(component.selectedEmotions()).toEqual(['felicidad']);
+    expect(component.displayValue(question)).toBe('Felicidad');
+
+    component.toggleEmotion(question, 'otra');
+    component.setDetail(question, 'Con esperanza');
+
+    expect(component.isFollowUpVisible(question)).toBe(true);
+    expect(component.displayValue(question)).toBe('Felicidad, Con esperanza');
+    expect(component.answerValue('main-emotion')).toBe('felicidad, otra');
+
+    component.toggleEmotion(question, 'otra');
+    expect(component.answerDetail('main-emotion')).toBe('');
+  });
+
+  it('saves multiple emotions as one ordered string accepted by the existing backend contract', async () => {
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-06', content: null });
+    const component = createComponent();
+    const question = component.questions().find(item => item.id === 'main-emotion')!;
+    component.toggleEmotion(question, 'cansancio');
+    component.toggleEmotion(question, 'tranquilidad');
+
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    const answers = api['completeReview'].mock.calls[0][1] as Array<{ questionId: string; value: unknown }>;
+    const emotion = answers.find(answer => answer.questionId === 'main-emotion')!;
+    expect(emotion.value).toBe('cansancio, tranquilidad');
+  });
+
+  it('shows progress, Omitir and Salir in the question frame and skips without answering', () => {
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('1 de');
+    expect(fixture.nativeElement.querySelector('.question-progress-track')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.skip-button')?.textContent).toContain('Omitir');
+    expect(fixture.nativeElement.querySelector('.exit-button')?.textContent).toContain('Salir');
+    expect(component.completedCount()).toBe(0);
+
+    component.skip();
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+
+    expect(component.currentIndex()).toBe(1);
+    expect(component.completedCount()).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('2 de');
+  });
+
+  it('saves the draft and leaves the questionnaire when exiting', () => {
+    const component = createComponent();
+    component.screen.set('questions');
+    component.setValue(component.questions()[0], 7);
+
+    component.exit();
+
+    expect(JSON.parse(localStorage.getItem('luma:questionnaire-draft')!).answers['day-rating'].value).toBe(7);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('waits only for the 640 ms visual transition when starting', async () => {
+    vi.useFakeTimers();
+    const component = createComponent();
+    const pending = component.start();
+    await vi.advanceTimersByTimeAsync(640);
+    await pending;
+
+    expect(component.screen()).toBe('questions');
+    expect(component.isTransitioning()).toBe(false);
+  });
+
+  it('grows textareas with their content without clipping', () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    component.screen.set('questions');
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 196 });
+
+    textarea.value = 'Una respuesta larga que ocupa varias líneas\n'.repeat(6);
+    textarea.dispatchEvent(new Event('input'));
+
+    expect(textarea.style.height).toBe('196px');
+    expect(component.answerDetail('day-rating')).toContain('Una respuesta larga');
   });
 });
