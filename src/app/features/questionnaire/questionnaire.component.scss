@@ -1485,3 +1485,35 @@
   margin-top: 0;
   padding: 14px 0 max(8px, env(safe-area-inset-bottom));
 }
+
+/* F3.2 · Grouped screens and 1-10 scales. */
+.screen-helper {
+  margin: 10px 0 0;
+  color: #d0bcae;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.question-field + .question-field {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(218, 170, 137, .18);
+}
+.question-field h2 {
+  margin: 0 0 12px;
+  color: #fff8f1;
+  font-family: var(--luma-display-font);
+  font-size: clamp(23px, 5.4vw, 27px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -.02em;
+}
+.question-field h2 + .scale-response { margin-top: 14px; }
+.question-field .choice-list { margin-top: 12px; }
+.question-field .text-response { margin-top: 12px; }
+.question-field .follow-up { margin-top: 16px; }
+.review-field-line {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+}
+.review-field-label { color: #bfa994; }

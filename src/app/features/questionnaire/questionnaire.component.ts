@@ -5,10 +5,14 @@ import { DailyAnswer } from '../../core/models/answer.model';
 import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { getGreeting } from '../../core/utils/greeting';
 import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
-import { QuestionDefinition } from '../../core/models/question.model';
-import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
+import { QuestionDefinition, ReviewScreenDefinition } from '../../core/models/question.model';
+import { DAILY_QUESTIONS, DAILY_SCREENS } from './data/questionnaire.config';
 
 type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
+
+interface ScreenView extends ReviewScreenDefinition {
+  questions: QuestionDefinition[];
+}
 
 interface AnswerDraft {
   value: string | number | null;
@@ -39,19 +43,22 @@ export class QuestionnaireComponent {
   readonly questionTransition = signal(true);
   private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
-  readonly includeComplementary = signal(false);
-  readonly questions = computed(() => [
-    ...DAILY_QUESTIONS,
-    ...(this.includeComplementary() ? COMPLEMENTARY_QUESTIONS : [])
-  ]);
+  readonly questions = computed(() => DAILY_QUESTIONS);
+  readonly screens = computed<ScreenView[]>(() => DAILY_SCREENS.map(screen => ({
+    ...screen,
+    questions: screen.questionIds
+      .map(id => DAILY_QUESTIONS.find(question => question.id === id))
+      .filter((question): question is QuestionDefinition => !!question)
+  })));
   readonly currentIndex = signal(0);
   readonly editingFromReview = signal(false);
   readonly answers = signal<Record<string, AnswerDraft>>({});
   readonly customEmotions = signal<string[]>([]);
-  readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
+  readonly currentScreen = computed(() => this.screens()[this.currentIndex()]);
+  readonly currentQuestion = computed(() => this.currentScreen()?.questions[0]);
   private static readonly TRANSITION_MS = 640;
-  readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
-  readonly progressLabel = computed(() => `${this.currentIndex() + 1} de ${this.questions().length}`);
+  readonly progress = computed(() => ((this.currentIndex() + 1) / Math.max(this.screens().length, 1)) * 100);
+  readonly progressLabel = computed(() => `${this.currentIndex() + 1} de ${this.screens().length}`);
   readonly completedCount = computed(() =>
     this.questions().filter(question => this.hasAnswer(question)).length
   );
@@ -174,10 +181,6 @@ export class QuestionnaireComponent {
     this.screen.set('closing');
   }
 
-  toggleComplementary(value: boolean): void {
-    this.includeComplementary.set(value);
-  }
-
   ticks(scale: { min: number; max: number }): number[] {
     return Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index);
   }
@@ -224,7 +227,7 @@ export class QuestionnaireComponent {
       return;
     }
     void this.saveCustomEmotionIfNeeded();
-    if (this.currentIndex() < this.questions().length - 1) {
+    if (this.currentIndex() < this.screens().length - 1) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index + 1);
         this.saveDraft();
@@ -275,7 +278,7 @@ export class QuestionnaireComponent {
 
   editAnswer(index: number): void {
     this.editingFromReview.set(true);
-    this.currentIndex.set(index);
+    this.currentIndex.set(Math.min(Math.max(index, 0), this.screens().length - 1));
     this.questionTransition.set(false);
     this.screen.set('questions');
     this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
@@ -375,7 +378,6 @@ export class QuestionnaireComponent {
     this.isTransitioning.set(false);
     this.answers.set({});
     this.currentIndex.set(0);
-    this.includeComplementary.set(false);
     this.editingFromReview.set(false);
     this.existingReviewNotice.set(false);
     this.activeReviewDate = null;
@@ -389,7 +391,8 @@ export class QuestionnaireComponent {
     const value = this.answerValue(question.id);
     if (value === null || value === '') return this.answerDetail(question.id).trim() || 'Sin respuesta';
     const option = this.optionsFor(question).find(item => item.value === value);
-    const shownValue = option?.label ?? String(value);
+    const yesNo = question.type === 'yes-no' ? ({ si: 'Sí', no: 'No' } as Record<string, string>) : undefined;
+    const shownValue = option?.label ?? yesNo?.[String(value)] ?? String(value);
     const detail = this.answerDetail(question.id);
     if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
     return detail ? `${shownValue} · ${detail}` : shownValue;
@@ -398,6 +401,10 @@ export class QuestionnaireComponent {
   hasAnswer(question: QuestionDefinition): boolean {
     const answer = this.answers()[question.id];
     return answer !== undefined && (answer.value !== null && answer.value !== '' || answer.detail.trim().length > 0);
+  }
+
+  screenHasAnswer(screen: ScreenView): boolean {
+    return screen.questions.some(question => this.hasAnswer(question));
   }
 
   private updateAnswer(questionId: string, answer: AnswerDraft): void {
@@ -410,7 +417,6 @@ export class QuestionnaireComponent {
       localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
         date: this.activeReviewDate ?? getActiveReviewDateKey(),
         currentIndex: this.currentIndex(),
-        includeComplementary: this.includeComplementary(),
         answers: this.answers()
       }));
     } catch {
@@ -419,7 +425,7 @@ export class QuestionnaireComponent {
   }
 
   private async saveCustomEmotionIfNeeded(): Promise<void> {
-    if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
+    if (!this.currentScreen()?.questionIds.includes('main-emotion') || this.answerValue('main-emotion') !== 'otra') return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
     const updated = [...this.customEmotions(), emotion];
@@ -479,14 +485,12 @@ export class QuestionnaireComponent {
       const draft = JSON.parse(raw) as {
         date: string;
         currentIndex: number;
-        includeComplementary: boolean;
         answers: Record<string, AnswerDraft>;
       };
       if (draft.date !== getActiveReviewDateKey()) return;
       this.activeReviewDate = draft.date;
-      this.includeComplementary.set(draft.includeComplementary);
       this.answers.set(draft.answers ?? {});
-      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.questions().length - 1));
+      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.screens().length - 1));
     } catch {
       localStorage.removeItem('luma:questionnaire-draft');
     }

@@ -25,3 +25,10 @@ export interface QuestionDefinition {
   };
   section: 'daily' | 'reflection' | 'complementary';
 }
+
+export interface ReviewScreenDefinition {
+  id: string;
+  title: string;
+  questionIds: string[];
+  helper?: string;
+}

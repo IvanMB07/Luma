@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DailyReviewApiService } from '../../core/services/daily-review-api.service';
+import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { QuestionnaireComponent } from './questionnaire.component';
 
 describe('QuestionnaireComponent', () => {
@@ -105,15 +106,81 @@ describe('QuestionnaireComponent', () => {
     expect(component.isFollowUpVisible(question)).toBe(true);
   });
 
-  it('keeps complementary questions opt-in and updates progress denominator', () => {
+  it('groups all current fields into the 10 designed screens without dropping any', () => {
     const component = createComponent();
-    const dailyCount = component.questions().length;
 
-    component.toggleComplementary(true);
-    expect(component.questions().length).toBeGreaterThan(dailyCount);
+    expect(component.screens()).toHaveLength(10);
+    expect(component.screens().map(screen => screen.title)).toEqual([
+      '¿Qué tal hoy?',
+      'Emociones',
+      '¿Cómo te has visto?',
+      'Tiempo con otras personas',
+      '¿Has aprendido algo hoy?',
+      'Objetivo del día',
+      '¿Crees que podrías haber hecho algo mejor?',
+      '¿Qué momento te gustaría recordar?',
+      '¿Qué planes tienes para mañana?',
+      '¿Algo más antes de cerrar el día?'
+    ]);
+    const groupedIds = component.screens().flatMap(screen => screen.questions.map(question => question.id));
+    expect(groupedIds).toHaveLength(13);
+    expect(new Set(groupedIds).size).toBe(13);
+    expect(groupedIds).toEqual(component.questions().map(question => question.id));
+    expect(component.progressLabel()).toBe('1 de 10');
+  });
 
-    component.toggleComplementary(false);
-    expect(component.questions()).toHaveLength(dailyCount);
+  it('uses 1-10 labelled scales everywhere and keeps the updated wording', () => {
+    const component = createComponent();
+    const scaleQuestions = component.questions().filter(question => question.type === 'scale');
+
+    expect(scaleQuestions.length).toBeGreaterThan(0);
+    for (const question of scaleQuestions) {
+      expect(question.scale).toEqual(expect.objectContaining({ min: 1, max: 10 }));
+      expect(question.scale!.minLabel.trim()).toBeTruthy();
+      expect(question.scale!.maxLabel.trim()).toBeTruthy();
+      expect(component.ticks(question.scale!)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
+    expect(component.questions().find(question => question.id === 'rest')!.text).toBe('¿Cómo dormiste anoche?');
+    expect(component.questions().find(question => question.id === 'tomorrow')!.text).toBe('¿Qué planes tienes para mañana?');
+  });
+
+  it('reads legacy 1-5 progress values unchanged without rescaling', () => {
+    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+      date: getActiveReviewDateKey(),
+      currentIndex: 0,
+      answers: {
+        progress: { value: 4, detail: '' },
+        'day-rating': { value: 5, detail: '' }
+      }
+    }));
+    const component = createComponent();
+    const progress = component.questions().find(question => question.id === 'progress')!;
+
+    expect(component.answerValue('progress')).toBe(4);
+    expect(component.displayValue(progress)).toBe('4');
+    expect(component.answerValue('day-rating')).toBe(5);
+  });
+
+  it('saves every current field when completing the review', async () => {
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-06', content: null });
+    const component = createComponent();
+    const questions = component.questions();
+
+    for (const question of questions) {
+      if (question.type === 'scale') component.setValue(question, 7);
+      else if (question.id === 'main-emotion') { component.setValue(question, 'felicidad'); component.setDetail(question, 'Un detalle'); }
+      else if (question.type === 'choice' || question.type === 'yes-no') component.setValue(question, 'si');
+      else component.setDetail(question, 'Texto de ' + question.id);
+    }
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    const answers = api['completeReview'].mock.calls[0][1] as Array<{ questionId: string; value: unknown; detail?: string }>;
+    expect(answers).toHaveLength(13);
+    expect(answers.map(answer => answer.questionId)).toEqual(questions.map(question => question.id));
+    expect(answers.every(answer => answer.value !== null || Boolean(answer.detail))).toBe(true);
   });
 
   it('adds a custom emotion after the user confirms the answer and persists it once', async () => {
