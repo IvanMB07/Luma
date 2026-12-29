@@ -1,3 +1,4 @@
+@use '../../../styles/ambient-glow' as *;
 @use '../../../styles/desktop-card' as *;
 @use '../../../styles/reduced-motion' as *;
 
@@ -18,16 +19,16 @@
   max-width: 560px;
   height: 100%;
   min-height: 0;
+  isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(112px, calc(92px + env(safe-area-inset-bottom)));
-  background:
-    radial-gradient(ellipse at 88% 17%, rgba(255, 112, 35, .10), transparent 34%),
-    radial-gradient(ellipse at 45% 100%, rgba(104, 39, 13, .13), transparent 46%),
-    var(--luma-bg);
+  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
+  background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+.home-shell::before { @include ambient-glow(); }
+.home-shell > * { position: relative; z-index: 1; }
 .home-shell::-webkit-scrollbar { display: none; }
 
 .home-top {
@@ -193,7 +194,7 @@
 }
 .day-dot.has-review {
   background: var(--luma-accent);
-  box-shadow: 0 0 9px rgba(255, 150, 63, .45);
+  box-shadow: 0 0 9px rgba(246, 152, 76, .45);
 }
 .summary-link {
   display: flex;

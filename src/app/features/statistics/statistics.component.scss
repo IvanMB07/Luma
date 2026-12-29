@@ -1,3 +1,4 @@
+@use '../../../styles/ambient-glow' as *;
 @use '../../../styles/desktop-card' as *;
 
 :host {
@@ -11,16 +12,20 @@
 .page-shell {
   width: 100%;
   max-width: 560px;
+  position: relative;
   height: 100%;
   min-height: 0;
   margin: 0 auto;
+  isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(112px, calc(92px + env(safe-area-inset-bottom)));
+  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
   background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+.page-shell::before { @include ambient-glow(); }
+.page-shell > * { position: relative; z-index: 1; }
 .page-shell::-webkit-scrollbar { display: none; }
 
 .page-header {
