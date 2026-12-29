@@ -36,37 +36,17 @@
 
             @if (question.type === 'scale' && question.scale; as scale) {
               <div class="scale-response">
-                <div
-                  class="scale-slider"
-                  role="slider"
-                  aria-orientation="horizontal"
-                  aria-valuemin="1"
-                  aria-valuemax="10"
-                  [attr.aria-valuenow]="answerValue(question.id) !== null ? answerValue(question.id) : null"
-                  aria-label="Puntuación: {{ scale.minLabel }} a {{ scale.maxLabel }}, {{ question.text }}"
-                  aria-valuetext="{{ answerValue(question.id) === null ? 'Sin seleccionar' : '' }}"
-                  tabindex="0"
-                  (click)="setValue(question, getNearestValue($event, scale))"
-                  (pointerdown)="onSliderDragStart($event, question.id)"
-                  (pointermove)="onPointerMove($event)"
-                  (pointerup)="onPointerUp($event)"
-                  (pointercancel)="onPointerUp($event)"
-                  (keydown)="onSliderKeydown($event)"
-                  [class.no-selection]="answerValue(question.id) === null"
-                  style="touch-action: pan-x;"
-                >
-                  <div class="scale-track">
-                    <div class="scale-marks">
-                      @for (tick of ticks(scale); track tick) {
-                        <span class="scale-mark" style="left: {{ (tick - scale.min) / (scale.max - scale.min) * 100 }}%">
-                          {{ tick }}
-                        </span>
-                      }
-                    </div>
-                    @if (answerValue(question.id) !== null) {
-                      <div class="scale-thumb" [style.left]="valuePercentage(question.id)"></div>
-                    }
-                  </div>
+                <div class="scale-options" role="radiogroup" aria-label="Puntuación: {{ scale.minLabel }} a {{ scale.maxLabel }}, {{ question.text }}">
+                  @for (value of ticks(scale); track value) {
+                    <button
+                      type="button"
+                      class="scale-option"
+                      [class.selected]="answerValue(question.id) === value"
+                      role="radio"
+                      [attr.aria-checked]="answerValue(question.id) === value"
+                      (click)="setValue(question, value)"
+                    >{{ value }}</button>
+                  }
                 </div>
                 <div class="scale-labels">
                   <span>{{ scale.minLabel }}</span>
