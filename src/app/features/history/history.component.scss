@@ -276,8 +276,8 @@
   margin: 0 0 8px;
   color: var(--luma-text-muted);
   font-size: 11px;
-  text-transform: capitalize;
 }
+.detail-date::first-letter { text-transform: uppercase; }
 .detail-card h2 {
   margin: 0;
   color: var(--luma-text);
