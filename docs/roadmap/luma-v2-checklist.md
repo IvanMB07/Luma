@@ -56,11 +56,11 @@
 | F0 | Rama, checklist y verificación del despliegue actual | Pequeña | Hecha |
 | F1 | Día lógico, saludo y calendario alineados | Pequeña | Hecha |
 | F2 | Esfera y modo noche visual | Mediana | Hecha |
-| F3 | Revisión en 10 preguntas | Grande | Hecha (falta prueba manual) |
+| F3 | Revisión en 10 preguntas | Grande | Hecha y verificada en local |
 | F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
 | F5 | Textos, ortografía y privacidad en la puerta | Pequeña | En curso (puerta hecha) |
 | F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
-| F7 | IA diaria: una mirada, no un espejo | Grande | En curso (F7.1 hecha) |
+| F7 | IA diaria: una mirada, no un espejo | Grande | En curso (F7.1 + prompt V8 verificados) |
 | F8 | IA semanal y recomendaciones | Grande | Pendiente |
 | F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) |
 | F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
@@ -420,3 +420,14 @@ Aceptación: Ivan usa la nueva versión una noche real antes de darla por cerrad
 - Abrir Luma a más usuarios (hoy capado a 5) y todo lo que eso exigiría:
   recuperación de contraseña, exportar/borrar datos, términos.
 - Gamificación, rachas o notificaciones insistentes.
+
+
+Actualización 2026-12-29 (tarde): prueba manual completa en local con cuenta
+desechable. Escalas finales: 10 círculos de la v1 en una fila (slider
+descartado por Ivan al verlo), Anterior/Inicio, Omitir discreto, salir como
+icono × arriba a la derecha, separadores en pantallas agrupadas y
+placeholders cercanos sin «(opcional)» (PR #38, merge 7a24291). Análisis
+diario con prompt V8 y control de calidad con reintentos puntuados (PR #39,
+merge a51e1e4): salida verificada «Cansancio tranquilo» con 4 frases, sin
+cifras de escalas, sin muletillas y sin amplificar el mensaje pendiente.
+F7.2 sigue pendiente.
