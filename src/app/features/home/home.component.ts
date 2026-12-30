@@ -30,8 +30,15 @@ export class HomeComponent {
   readonly weeklySummary = signal<WeeklySummaryResponse | null>(null);
   readonly weeklySummaryLoadError = signal(false);
   readonly weeklyNarrative = computed(() => this.weeklySummary()?.content ?? null);
+  readonly weeklyRecommendation = computed(() => this.weeklySummary()?.recommendation ?? null);
   readonly weeklySummaryStatus = computed(() => this.weeklySummary()?.status ?? 'pending');
   readonly weeklySummaryIsCurrent = computed(() => this.weeklySummary()?.isCurrent ?? false);
+  readonly weeklyIsEarly = computed(() => {
+    const summary = this.weeklySummary();
+    return summary?.status === 'insufficient_data' ||
+      (typeof summary?.daysRecorded === 'number' && summary.daysRecorded < (summary.minDays ?? 3));
+  });
+  readonly dismissingWeeklyRecommendation = signal(false);
   readonly reviewedDays = computed(() => this.summary()?.reviews.length ?? 0);
   readonly isReviewed = computed(() => this.state() === 'reviewed');
 
@@ -114,6 +121,20 @@ export class HomeComponent {
         this.weeklySummaryLoadError.set(true);
         return;
       }
+    }
+  }
+
+  async dismissWeeklyRecommendation(): Promise<void> {
+    const current = this.weeklySummary();
+    if (!current?.recommendation || this.dismissingWeeklyRecommendation()) return;
+    this.dismissingWeeklyRecommendation.set(true);
+    try {
+      const result = await this.reviewApi.dismissWeeklyRecommendation(getActiveReviewDateKey());
+      if (result.dismissed) this.weeklySummary.set({ ...current, recommendation: null });
+    } catch {
+      // Si falla la petición, la recomendación sigue visible para reintentar.
+    } finally {
+      this.dismissingWeeklyRecommendation.set(false);
     }
   }
 

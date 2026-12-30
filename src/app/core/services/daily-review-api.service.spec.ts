@@ -80,6 +80,17 @@ describe('DailyReviewApiService', () => {
     await expect(result).resolves.toMatchObject({ status: 'completed', content: 'Resumen semanal' });
   });
 
+  it('dismisses the weekly recommendation with credentials', async () => {
+    const result = service.dismissWeeklyRecommendation('2026-12-06');
+
+    const request = http.expectOne('/api/reviews/weekly-summary/dismiss?date=2026-12-06');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ dismissed: true });
+
+    await expect(result).resolves.toEqual({ dismissed: true });
+  });
+
   it('loads the summary, history and today review using their read endpoints', async () => {
     const summary = service.getReviewSummary('2026-12-06');
     const history = service.getReviewHistory();
