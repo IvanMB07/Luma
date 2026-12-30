@@ -620,6 +620,7 @@ export interface ReviewSummaryAnswer {
   review_date: string;
   question_key: string;
   value_json: string;
+  question_version: number;
 }
 
 export interface ReviewSummaryEntry {
@@ -639,10 +640,11 @@ export interface ReviewSummaryEntry {
 
 export async function getReviewSummary(database: D1Database, userId: string, fromDate: string, toDate: string) {
   const rows = await database.prepare(
-    `SELECT daily_reviews.review_date AS review_date, questions.question_key, answers.value_json
+    `SELECT daily_reviews.review_date AS review_date, questions.question_key, answers.value_json, question_versions.version AS question_version
      FROM daily_reviews
      INNER JOIN answers ON answers.review_id = daily_reviews.id
      INNER JOIN questions ON questions.id = answers.question_id
+     INNER JOIN question_versions ON question_versions.id = answers.question_version_id
      WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
        AND daily_reviews.review_date BETWEEN ? AND ?
        AND questions.question_key IN ('day-rating', 'energy', 'rest', 'social-time', 'progress', 'self-care', 'main-emotion', 'physical-activity', 'learning', 'goals', 'memory')
@@ -662,7 +664,7 @@ export async function getReviewSummary(database: D1Database, userId: string, fro
       case 'energy': entry.energy = numeric; break;
       case 'rest': entry.rest = numeric; break;
       case 'social-time': entry.socialTime = numeric; break;
-      case 'progress': entry.progress = numeric; break;
+      case 'progress': entry.progress = numeric === null ? null : row.question_version < 2 ? numeric * 2 : numeric; break;
       case 'self-care': entry.selfCare = numeric; break;
       case 'main-emotion': entry.emotion = typeof value === 'string' ? value : null; break;
       case 'physical-activity': entry.physicalActivity = typeof value === 'string' ? value : null; break;

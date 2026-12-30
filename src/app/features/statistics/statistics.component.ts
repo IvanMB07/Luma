@@ -85,7 +85,7 @@ export class StatisticsComponent {
     { key: 'energy', label: 'Nivel de energía', max: 10 },
     { key: 'rest', label: 'Calidad del descanso', max: 10 },
     { key: 'socialTime', label: 'Tiempo compartido', max: 10 },
-    { key: 'progress', label: 'Progreso personal', max: 5 }
+    { key: 'progress', label: 'Progreso personal', max: 10 }
   ];
   readonly trendMetrics: MetricDefinition<TrendMetricKey>[] = [
     { key: 'dayRating', label: 'Valoración del día', max: 10 },
