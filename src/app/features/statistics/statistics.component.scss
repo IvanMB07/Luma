@@ -78,6 +78,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
 }
+.metric-grid-5 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.metric-grid-5 > .metric-card:nth-child(-n+2) {
+  grid-column: span 3;
+}
+.metric-grid-5 > .metric-card:nth-child(n+3) {
+  grid-column: span 2;
+}
 .metric-card {
   display: flex;
   min-width: 0;

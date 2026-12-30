@@ -4,7 +4,7 @@ import { getActiveReviewDateKey } from '../../core/utils/review-date';
 import { NavigationComponent } from '../../shared/navigation/navigation.component';
 
 const MIN_REGISTERED_DAYS = 3;
-const TREND_FETCH_DAYS = 56;
+const TREND_FETCH_DAYS = 3650;
 // Relations need at least 7 days with both values, with at least 3 high-rest and 3 low-rest days.
 const MIN_RELATION_DAYS = 7;
 const MIN_RELATION_GROUP_DAYS = 3;
@@ -15,7 +15,7 @@ const TOP_EMOTIONS_LIMIT = 4;
 const SAVED_MOMENTS_LIMIT = 5;
 
 type NumericMetricKey = 'dayRating' | 'energy' | 'rest' | 'socialTime' | 'progress';
-type TrendMetricKey = 'dayRating' | 'energy' | 'rest' | 'socialTime';
+type TrendMetricKey = NumericMetricKey;
 type CategoricalMetricKey = 'physicalActivity' | 'learning' | 'goals';
 type NumericRelationKey = 'energy' | 'socialTime';
 type RelationKey = NumericRelationKey | 'physicalActivity';
@@ -82,13 +82,14 @@ export class StatisticsComponent {
   readonly minDays = MIN_REGISTERED_DAYS;
   readonly metrics: MetricDefinition<NumericMetricKey>[] = [
     { key: 'dayRating', label: 'Valoración del día', max: 10 },
+    { key: 'progress', label: 'Progreso personal', max: 10 },
     { key: 'energy', label: 'Nivel de energía', max: 10 },
     { key: 'rest', label: 'Calidad del descanso', max: 10 },
-    { key: 'socialTime', label: 'Tiempo compartido', max: 10 },
-    { key: 'progress', label: 'Progreso personal', max: 5 }
+    { key: 'socialTime', label: 'Tiempo compartido', max: 10 }
   ];
   readonly trendMetrics: MetricDefinition<TrendMetricKey>[] = [
     { key: 'dayRating', label: 'Valoración del día', max: 10 },
+    { key: 'progress', label: 'Progreso personal', max: 10 },
     { key: 'energy', label: 'Nivel de energía', max: 10 },
     { key: 'rest', label: 'Calidad del descanso', max: 10 },
     { key: 'socialTime', label: 'Tiempo compartido', max: 10 }
@@ -96,7 +97,7 @@ export class StatisticsComponent {
   readonly trendSections = computed<TrendSection[]>(() => {
     const summary = this.summary();
     if (!summary) return [];
-    return [7, 28].map(days => ({
+    return [7, 30].map(days => ({
       days,
       rows: this.trendMetrics.map(metric => this.buildTrendRow(summary.reviews, summary.to, days, metric))
     }));
@@ -106,7 +107,7 @@ export class StatisticsComponent {
     let recordedDays = 0;
     for (const item of this.summary()?.reviews ?? []) {
       // shortcut: comma-separated storage splits custom emotions that contain commas; revisit if F3 changes the format.
-      const parts = (item.emotion ?? '').split(',').map(part => part.trim()).filter(Boolean);
+      const parts = (item.emotion ?? '').split(',').map(part => part.trim().replace(/^custom:/i, '').trim()).filter(Boolean);
       if (!parts.length) continue;
       recordedDays++;
       const seen = new Set<string>();

@@ -140,7 +140,7 @@ export async function handleAnalysisRequest(
 		const daysParam = url.searchParams.get("days");
 		if (daysParam !== null) {
 			const days = Number(daysParam);
-			if (!/^\d+$/.test(daysParam) || days < 1 || days > 56) {
+			if (!/^\d+$/.test(daysParam) || days < 1 || days > 3650) {
 				return json({ error: "El número de días del resumen no es válido." }, 400, session.responseHeaders);
 			}
 			const to = new Date(date + "T12:00:00.000Z");
