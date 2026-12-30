@@ -57,13 +57,10 @@
 | F1 | Día lógico, saludo y calendario alineados | Pequeña | Hecha |
 | F2 | Esfera y modo noche visual | Mediana | Hecha |
 | F3 | Revisión en 10 preguntas | Grande | Hecha y verificada en local |
-| F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente |
-| F5 | Textos, ortografía y privacidad en la puerta | Mediana | Hecha y verificada en local |
+| F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente | Hecha, pendiente de prueba visual conjunta | F5 | Textos, ortografía y privacidad en la puerta | Mediana | Hecha y verificada en local |
 | F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
 | F7 | IA diaria: una mirada, no un espejo | Grande | Hecha y verificada en local |
-| F8 | IA semanal y recomendaciones | Grande | Pendiente |
-| F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) |
-| F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
+| F8 | IA semanal y recomendaciones | Grande | Pendiente | Hecha, pendiente de prueba visual conjunta | F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) | Hecha, pendiente de prueba visual conjunta | F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
 | F11 | QA final nocturna y de accesibilidad | Pequeña | Pendiente |
 
 Estados posibles: Pendiente · En curso · En revisión · Hecha · Descartada (con motivo).
@@ -433,3 +430,5 @@ cifras de escalas, sin muletillas y sin amplificar el mensaje pendiente.
 F7.2 sigue pendiente.
 
 F5 y F7 cerradas el 2026-12-29 con la PR #40 (merge 7c55666): «LO QUE NOTO», regeneración con estado de carga y barrido de textos verificado en local. Quedan F4, F8, F9.3, F10 (prueba real) y F11.
+
+F4 (PR #42, merge e94ea00), F8 (PR #43, merge ff5da12) y F9.3 (PR #41, merge 159d017) fusionadas en develop el 2026-12-30 tras revisión y CI en verde; queda la prueba visual conjunta en local y la salida real de la IA semanal. Solo quedan F11 y la prueba real de despliegue de F10.
