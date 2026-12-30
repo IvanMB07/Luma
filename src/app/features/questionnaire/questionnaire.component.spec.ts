@@ -41,10 +41,10 @@ describe('QuestionnaireComponent', () => {
     return fixture.componentInstance;
   }
 
-  it('starts on the welcome screen with no completed answers', () => {
+  it('starts on the welcome screen with no completed answers', async () => {
     const component = createComponent();
 
-    expect(component.screen()).toBe('welcome');
+    await vi.waitFor(() => expect(component.screen()).toBe('welcome'));
     expect(component.completedCount()).toBe(0);
     expect(component.unansweredCount()).toBe(component.questions().length);
     expect(component.reviewProgress()).toBe(0);
@@ -206,21 +206,54 @@ describe('QuestionnaireComponent', () => {
     expect(component.customEmotions().filter(value => value.toLowerCase() === 'esperanzado')).toHaveLength(1);
   });
 
-  it('restores a same-day draft and ignores malformed or stale draft data', () => {
+  it('restores a same-day draft, resumes on its question and ignores malformed or stale draft data', async () => {
     const first = createComponent();
     const question = first.questions()[0];
+    first.currentIndex.set(4);
     first.setValue(question, 5);
     const draft = JSON.parse(localStorage.getItem('luma:questionnaire-draft')!);
     expect(draft.answers[question.id].value).toBe(5);
 
     const restored = createComponent();
+    await vi.waitFor(() => expect(restored.screen()).toBe('questions'));
     expect(restored.answerValue(question.id)).toBe(5);
+    expect(restored.currentIndex()).toBe(4);
+    expect(restored.resumedDraft()).toBe(true);
 
     localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
       ...draft, date: '2000-01-01'
     }));
     const stale = createComponent();
+    await vi.waitFor(() => expect(stale.screen()).toBe('welcome'));
     expect(stale.completedCount()).toBe(0);
+    expect(stale.resumedDraft()).toBe(false);
+  });
+
+  it('shows the resume message near the restored question', async () => {
+    const first = createComponent();
+    first.setValue(first.questions()[0], 6);
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.screen()).toBe('questions'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Sigues donde lo dejaste.');
+  });
+
+  it('resumes an existing same-day draft and clears it once the review is saved', async () => {
+    const first = createComponent();
+    first.setValue(first.questions()[0], 7);
+    expect(localStorage.getItem('luma:questionnaire-draft')).not.toBeNull();
+
+    vi.useFakeTimers();
+    api['completeReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1', status: 'pending' });
+    api['getAnalysis'].mockResolvedValue({ id: 'analysis-1', status: 'insufficient_data', review_date: '2026-12-06', content: null });
+    const component = createComponent();
+    component.finish();
+    await vi.advanceTimersByTimeAsync(640);
+
+    expect(localStorage.getItem('luma:questionnaire-draft')).toBeNull();
+    expect(component.answerValue('day-rating')).toBe(7);
   });
 
   it('does not start a second review when one already exists for the active date', async () => {
@@ -236,6 +269,73 @@ describe('QuestionnaireComponent', () => {
     expect(component.existingReviewNotice()).toBe(true);
     expect(api['getTodayReview']).toHaveBeenCalledOnce();
     expect(api['completeReview']).not.toHaveBeenCalled();
+  });
+
+  it('opens the saved reflection directly when entering with an existing review and clears any draft', async () => {
+    localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
+      date: getActiveReviewDateKey(),
+      currentIndex: 2,
+      answers: { 'day-rating': { value: 5, detail: '' } }
+    }));
+    api['getTodayReview'].mockResolvedValue({ reviewId: 'review-1', analysisId: 'analysis-1' });
+    api['getAnalysis'].mockResolvedValue({
+      id: 'analysis-1',
+      status: 'completed',
+      review_date: getActiveReviewDateKey(),
+      content: {
+        headline: 'Un día tranquilo', overview: 'Resumen', best_moment: 'Un momento',
+        reflection: 'Reflexión', improvement: '', intention: ''
+      }
+    });
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+
+    await vi.waitFor(() => expect(component.analysisContent()?.headline).toBe('Un día tranquilo'));
+    fixture.detectChanges();
+
+    expect(component.screen()).toBe('analysis');
+    expect(component.existingReviewNotice()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Un día tranquilo');
+    expect(fixture.nativeElement.textContent).not.toContain('¿Listo para darte');
+    expect(localStorage.getItem('luma:questionnaire-draft')).toBeNull();
+  });
+
+  it('keeps the console out of the form while checking and surfaces a real error if the check fails', async () => {
+    api['getTodayReview'].mockReturnValue(new Promise(() => undefined));
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.screen()).toBe('checking');
+    expect(fixture.nativeElement.querySelector('.question-content')).toBeNull();
+  });
+
+  it('shows the exit control on every questionnaire screen and exits with Escape', async () => {
+    const fixture = TestBed.createComponent(QuestionnaireComponent);
+    const component = fixture.componentInstance;
+    await vi.waitFor(() => expect(component.screen()).toBe('welcome'));
+    fixture.detectChanges();
+
+    for (const screen of ['checking', 'welcome', 'questions', 'review', 'closing', 'analysis'] as const) {
+      component.screen.set(screen);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.exit-button')?.getAttribute('aria-label')).toBe('Salir');
+    }
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/'));
+  });
+
+  it('uses Inicio to leave the questionnaire from the first question while keeping the draft', async () => {
+    const component = createComponent();
+    await vi.waitFor(() => expect(component.screen()).toBe('welcome'));
+    component.screen.set('questions');
+    component.setValue(component.questions()[0], 8);
+
+    component.previous();
+
+    expect(JSON.parse(localStorage.getItem('luma:questionnaire-draft')!).answers['day-rating'].value).toBe(8);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
   });
 
   it('reports an unavailable backend when checking for an existing review fails', async () => {

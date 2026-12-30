@@ -1,4 +1,11 @@
 <main class="app-viewport">
+  <button class="exit-button" type="button" (click)="exit()" aria-label="Salir" title="Salir" style="position:absolute; top:calc(env(safe-area-inset-top) + 7px); right:18px; z-index:20; margin:0;"><span aria-hidden="true">×</span></button>
+  @if (screen() === 'checking') {
+    <section class="analysis-screen" aria-live="polite">
+      <span class="analysis-loading" role="status">Comprobando tu día…</span>
+    </section>
+  }
+
   @if (screen() === 'welcome') {
     <button
       class="orb-scene welcome-scene screen-transition"
@@ -19,7 +26,6 @@
       <header class="question-minimal-header">
         <div class="question-header-row">
           <span class="question-progress-label">{{ progressLabel() }}</span>
-          <button class="exit-button" type="button" (click)="exit()" aria-label="Salir" title="Salir"><span aria-hidden="true">×</span></button>
         </div>
         <div class="question-progress-track" role="progressbar" [attr.aria-valuemin]="1" [attr.aria-valuemax]="screens().length" [attr.aria-valuenow]="currentIndex() + 1" [attr.aria-label]="progressLabel()">
           <span [style.width.%]="progress()"></span>
@@ -27,6 +33,9 @@
       </header>
       <div class="question-content">
         <h1>{{ currentScreen.title }}</h1>
+        @if (resumedDraft()) {
+          <p class="screen-helper">Sigues donde lo dejaste.</p>
+        }
         @if (currentScreen.helper) {
           <p class="screen-helper">{{ currentScreen.helper }}</p>
         }
@@ -196,14 +205,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </button>
       <header class="analysis-header">
-        @if (existingReviewNotice()) {
-          <h1>Hoy ya has hecho tu revisión.</h1>
-          <p class="analysis-intro">{{ analysisMessage() }}</p>
-        } @else if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
-          <h1>Estamos mirando tu día.</h1>
-          <p class="analysis-intro">Tu revisión está guardada. Estamos preparando una reflexión a partir de tus respuestas y de los últimos días.</p>
-        } @else if (analysisStatus() === 'completed' && analysisContent(); as analysis) {
+        @if (analysisStatus() === 'completed' && analysisContent(); as analysis) {
           <h1>{{ analysis.headline }}</h1>
+          @if (existingReviewNotice()) {
+            <p class="analysis-intro">Esta es la reflexión de tu revisión de hoy.</p>
+          }
+        } @else if (analysisStatus() === 'saving' || analysisStatus() === 'pending' || analysisStatus() === 'generating') {
+          <h1>{{ existingReviewNotice() ? 'Tu revisión ya está guardada.' : 'Estamos mirando tu día.' }}</h1>
+          <p class="analysis-intro">{{ existingReviewNotice() ? 'Estamos recuperando la reflexión que guardaste hoy.' : 'Tu revisión está guardada. Estamos preparando una reflexión a partir de tus respuestas y de los últimos días.' }}</p>
         } @else {
           <h1>Un momento para mirar atrás.</h1>
           <p class="analysis-intro">{{ analysisMessage() || 'Tu revisión se ha guardado, pero todavía no hay un análisis disponible.' }}</p>
