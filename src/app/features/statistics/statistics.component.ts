@@ -106,7 +106,7 @@ export class StatisticsComponent {
     let recordedDays = 0;
     for (const item of this.summary()?.reviews ?? []) {
       // shortcut: comma-separated storage splits custom emotions that contain commas; revisit if F3 changes the format.
-      const parts = (item.emotion ?? '').split(',').map(part => part.trim()).filter(Boolean);
+      const parts = (item.emotion ?? '').split(',').map(part => part.trim().replace(/^custom:/i, '').trim()).filter(Boolean);
       if (!parts.length) continue;
       recordedDays++;
       const seen = new Set<string>();
