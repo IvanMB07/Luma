@@ -754,7 +754,42 @@ export async function getReviewHistory(database: D1Database, userId: string): Pr
 }
 
 
-const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v3";
+export const WEEKLY_SUMMARY_PROMPT_VERSION = "weekly-home-summary-v4";
+export const WEEKLY_SUMMARY_MIN_DAYS = 3;
+export const WEEKLY_SUMMARY_LIMITS = {
+	summary: 700,
+	recommendation: 220,
+} as const;
+export const WEEKLY_SUMMARY_MIN_SCORE = 250;
+export const WEEKLY_SUMMARY_FALLBACK =
+	"Esta semana no he podido preparar una mirada fiable. Prefiero no inventar patrones.";
+
+const WEEKLY_BANNED_PHRASES = [
+	"equilibrio",
+	"bajar el ritmo",
+	"darte un respiro",
+	"sin grandes sobresaltos",
+	"sin sobresaltos",
+	"de esos que",
+	"ritmo estable",
+	"buena noche de sueño",
+	"buenas noches de sueño",
+	"has dormido bien",
+	"buen descanso",
+] as const;
+
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
+
+function weekdayLabel(date: string): string {
+	return WEEKDAYS[new Date(date + "T12:00:00.000Z").getUTCDay()];
+}
+
+// Criterio F8: la recomendación solo se permite de jueves a domingo (índice de
+// día desde el lunes >= 3), hacia mitad y final de semana; nunca de lunes a miércoles.
+export function isWeeklyRecommendationWindow(referenceDate: string): boolean {
+	const day = new Date(referenceDate + "T12:00:00.000Z").getUTCDay();
+	return (day + 6) % 7 >= 3;
+}
 
 export interface WeeklyContextRow {
 	review_id: string;
@@ -765,10 +800,20 @@ export interface WeeklyContextRow {
 	detail: string | null;
 }
 
+export interface WeeklySummaryContent {
+	summary: string;
+	recommendation: string | null;
+}
+
+interface StoredWeeklyContent extends WeeklySummaryContent {
+	recommendationDismissed: boolean;
+}
+
 export function buildWeeklySummaryContext(
 	rows: WeeklyContextRow[],
 	weekStart: string,
 	weekEnd: string,
+	referenceDate: string = weekEnd,
 ) {
 	const reviewIds = new Set(rows.map((row) => row.review_id));
 	const reviews = rows.flatMap((row) => {
@@ -778,6 +823,7 @@ export function buildWeeklySummaryContext(
 		if ((answer === null || answer === "") && !detail) return [];
 		return [{
 			date: row.review_date,
+			weekday: weekdayLabel(row.review_date),
 			questionKey: row.question_key,
 			question: row.wording,
 			answer,
@@ -789,8 +835,100 @@ export function buildWeeklySummaryContext(
 		weekStart,
 		weekEnd,
 		daysRecorded: reviewIds.size,
+		recommendationAllowed: isWeeklyRecommendationWindow(referenceDate),
 		reviews,
 	};
+}
+
+function parseStoredWeeklyContent(raw: string | null | undefined): StoredWeeklyContent | null {
+	if (typeof raw !== "string" || !raw.trim()) return null;
+	const trimmed = raw.trim();
+	try {
+		const parsed = JSON.parse(trimmed) as unknown;
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			const value = parsed as Record<string, unknown>;
+			if (typeof value.summary === "string" && value.summary.trim()) {
+				const recommendation =
+					typeof value.recommendation === "string" && value.recommendation.trim()
+						? normalizeAnalysisField(value.recommendation, WEEKLY_SUMMARY_LIMITS.recommendation)
+						: null;
+				return {
+					summary: normalizeAnalysisField(value.summary, WEEKLY_SUMMARY_LIMITS.summary),
+					recommendation,
+					recommendationDismissed: value.recommendationDismissed === true,
+				};
+			}
+		}
+	} catch {
+		// Contenido legado en texto plano anterior al contrato JSON.
+	}
+	return { summary: trimmed, recommendation: null, recommendationDismissed: false };
+}
+
+function parseWeeklySummaryCandidate(result: unknown): WeeklySummaryContent | null {
+	if (!result || typeof result !== "object") return null;
+	const payload = result as Record<string, unknown>;
+	const raw = payload.response ?? payload.result ?? payload;
+	let parsed: unknown = raw;
+	if (typeof raw === "string") {
+		try {
+			parsed = JSON.parse(raw);
+		} catch {
+			return null;
+		}
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+	const value = parsed as Record<string, unknown>;
+	const summary = normalizeAnalysisField(value.summary, WEEKLY_SUMMARY_LIMITS.summary);
+	if (!summary) return null;
+	const recommendation =
+		typeof value.recommendation === "string"
+			? normalizeAnalysisField(value.recommendation, WEEKLY_SUMMARY_LIMITS.recommendation)
+			: "";
+	return { summary, recommendation: recommendation || null };
+}
+
+export function parseWeeklySummaryResponse(
+	result: unknown,
+	options: { recommendationAllowed?: boolean; recommendationDismissed?: boolean } = {},
+): WeeklySummaryContent {
+	const candidate = parseWeeklySummaryCandidate(result);
+	if (!candidate) return { summary: WEEKLY_SUMMARY_FALLBACK, recommendation: null };
+	const recommendation =
+		options.recommendationAllowed === false || options.recommendationDismissed
+			? null
+			: candidate.recommendation;
+	return { summary: candidate.summary, recommendation };
+}
+
+function weeklyTextHasBannedPhrase(text: string): boolean {
+	const lower = text.toLowerCase();
+	return WEEKLY_BANNED_PHRASES.some((phrase) => lower.includes(phrase));
+}
+
+function weeklySummaryCitesEvidence(summary: string): boolean {
+	return /\b(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b|\b\d{4}-\d{2}-\d{2}\b/i.test(summary);
+}
+
+export function scoreWeeklySummaryCandidate(
+	candidate: WeeklySummaryContent,
+	recommendationAllowed: boolean,
+): number {
+	const fullText = `${candidate.summary} ${candidate.recommendation ?? ""}`;
+	let score = Math.min(candidate.summary.length, 650);
+	if (candidate.summary.length < 220) score -= 300;
+	if (!weeklySummaryCitesEvidence(candidate.summary)) score -= 250;
+	if (weeklyTextHasBannedPhrase(fullText)) score -= 450;
+	if (candidate.recommendation && !recommendationAllowed) score -= 400;
+	if (candidate.recommendation && candidate.recommendation.length < 25) score -= 80;
+	return score;
+}
+
+function sanitizeWeeklyContextJson(contextJson: string): string {
+	return contextJson
+		.replace(/bajar el ritmo/gi, "ir más despacio")
+		.replace(/sin (grandes )?sobresaltos/gi, "sin grandes cosas")
+		.replace(/equilibrio/gi, "calma");
 }
 
 interface WeeklySummaryRecord {
@@ -806,21 +944,65 @@ interface WeeklySummaryRecord {
 export interface WeeklySummaryResult {
 	weekStart: string;
 	weekEnd: string;
-	status: "pending" | "generating" | "completed" | "error";
+	status: "pending" | "generating" | "completed" | "error" | "insufficient_data";
 	content: string | null;
+	recommendation: string | null;
 	generatedAt: string | null;
 	isCurrent: boolean;
 	contextHash: string | null;
+	daysRecorded: number;
+	minDays: number;
 }
 
-export interface WeeklySummaryStatusResult {
-	weekStart: string;
-	weekEnd: string;
-	status: "pending" | "generating" | "completed" | "error";
-	content: string | null;
-	generatedAt: string | null;
-	isCurrent: boolean;
-	contextHash: string | null;
+export type WeeklySummaryStatusResult = WeeklySummaryResult;
+
+function insufficientWeeklyResult(weekStart: string, weekEnd: string, daysRecorded: number): WeeklySummaryResult {
+	return {
+		weekStart,
+		weekEnd,
+		status: "insufficient_data",
+		content: null,
+		recommendation: null,
+		generatedAt: null,
+		isCurrent: false,
+		contextHash: null,
+		daysRecorded,
+		minDays: WEEKLY_SUMMARY_MIN_DAYS,
+	};
+}
+
+function toWeeklySummaryResult(
+	weekStart: string,
+	weekEnd: string,
+	record: { status: WeeklySummaryRecord["status"]; content: string | null; generated_at: string | null; context_hash: string } | null,
+	contextHash: string | null,
+	daysRecorded: number,
+): WeeklySummaryResult {
+	const stored = parseStoredWeeklyContent(record?.content);
+	return {
+		weekStart,
+		weekEnd,
+		status: record?.status ?? "pending",
+		content: stored?.summary ?? null,
+		recommendation: stored && !stored.recommendationDismissed ? stored.recommendation : null,
+		generatedAt: record?.generated_at ?? null,
+		isCurrent: Boolean(record && contextHash && record.context_hash === contextHash && record.status === "completed"),
+		contextHash: record?.context_hash ?? null,
+		daysRecorded,
+		minDays: WEEKLY_SUMMARY_MIN_DAYS,
+	};
+}
+
+async function countWeeklyRecordedDays(
+	database: D1Database,
+	userId: string,
+	weekStart: string,
+	weekEnd: string,
+): Promise<number> {
+	const row = await database.prepare(
+		"SELECT COUNT(*) AS total FROM daily_reviews WHERE user_id = ? AND status = 'completed' AND review_date BETWEEN ? AND ?"
+	).bind(userId, weekStart, weekEnd).first<{ total: number }>();
+	return row?.total ?? 0;
 }
 
 export async function getWeeklySummaryStatus(
@@ -830,19 +1012,38 @@ export async function getWeeklySummaryStatus(
 	weekEnd: string,
 	expectedContextHash: string | null,
 ): Promise<WeeklySummaryStatusResult> {
+	const daysRecorded = await countWeeklyRecordedDays(database, userId, weekStart, weekEnd);
+	if (daysRecorded < WEEKLY_SUMMARY_MIN_DAYS) {
+		return insufficientWeeklyResult(weekStart, weekEnd, daysRecorded);
+	}
 	const record = await database.prepare(
 		"SELECT status, content, generated_at, context_hash FROM weekly_summaries WHERE user_id = ? AND week_start = ?"
 	).bind(userId, weekStart).first<Pick<WeeklySummaryRecord, "status" | "content" | "generated_at" | "context_hash">>();
 
-	return {
-		weekStart,
-		weekEnd,
-		status: record?.status ?? "pending",
-		content: record?.content ?? null,
-		generatedAt: record?.generated_at ?? null,
-		isCurrent: record?.context_hash === expectedContextHash && record?.status === "completed",
-		contextHash: record?.context_hash ?? null,
+	return toWeeklySummaryResult(weekStart, weekEnd, record ?? null, expectedContextHash, daysRecorded);
+}
+
+export async function dismissWeeklyRecommendation(
+	database: D1Database,
+	userId: string,
+	weekStart: string,
+): Promise<boolean> {
+	const record = await database.prepare(
+		"SELECT content FROM weekly_summaries WHERE user_id = ? AND week_start = ? AND status = 'completed'"
+	).bind(userId, weekStart).first<{ content: string | null }>();
+	const stored = parseStoredWeeklyContent(record?.content);
+	if (!stored) return false;
+	if (stored.recommendationDismissed) return true;
+	if (!stored.recommendation) return false;
+	const dismissed: StoredWeeklyContent = {
+		summary: stored.summary,
+		recommendation: null,
+		recommendationDismissed: true,
 	};
+	await database.prepare(
+		"UPDATE weekly_summaries SET content = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND status = 'completed'"
+	).bind(JSON.stringify(dismissed), new Date().toISOString(), userId, weekStart).run();
+	return true;
 }
 
 export async function requestWeeklySummary(
@@ -851,6 +1052,7 @@ export async function requestWeeklySummary(
 	userId: string,
 	weekStart: string,
 	weekEnd: string,
+	referenceDate: string,
 	context: ExecutionContext,
 ): Promise<WeeklySummaryResult> {
 	const rowsResult = await database.prepare(
@@ -867,8 +1069,12 @@ export async function requestWeeklySummary(
 	).bind(userId, weekStart, weekEnd).all<WeeklyContextRow>();
 
 	const rows = rowsResult.results ?? [];
-	const weeklyContext = buildWeeklySummaryContext(rows, weekStart, weekEnd);
-	const contextJson = JSON.stringify(weeklyContext);
+	const weeklyContext = buildWeeklySummaryContext(rows, weekStart, weekEnd, referenceDate);
+	const daysRecorded = weeklyContext.daysRecorded;
+	if (daysRecorded < WEEKLY_SUMMARY_MIN_DAYS) {
+		return insufficientWeeklyResult(weekStart, weekEnd, daysRecorded);
+	}
+	const contextJson = sanitizeWeeklyContextJson(JSON.stringify(weeklyContext));
 	const contextHash = await sha256(WEEKLY_SUMMARY_PROMPT_VERSION + ":" + contextJson);
 	const now = new Date().toISOString();
 
@@ -917,11 +1123,25 @@ export async function requestWeeklySummary(
 	}
 
 	if (record?.status === "pending" && record.context_hash === contextHash) {
+		const recommendationDismissed =
+			parseStoredWeeklyContent(record.content)?.recommendationDismissed ?? false;
 		const claim = await database.prepare(
 			"UPDATE weekly_summaries SET status = 'generating', updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'pending'"
 		).bind(now, userId, weekStart, contextHash).run();
 		if (claim.meta.changes > 0) {
-			context.waitUntil(generateWeeklySummary(database, ai, userId, weekStart, weekEnd, contextHash, contextJson, now));
+			context.waitUntil(
+				generateWeeklySummary(
+					database,
+					ai,
+					userId,
+					weekStart,
+					weekEnd,
+					contextHash,
+					contextJson,
+					now,
+					recommendationDismissed,
+				),
+			);
 			record = { ...record, status: "generating", updated_at: now };
 		} else {
 			record = await database.prepare(
@@ -930,14 +1150,18 @@ export async function requestWeeklySummary(
 		}
 	}
 
+	const stored = parseStoredWeeklyContent(record?.content);
 	return {
 		weekStart,
 		weekEnd,
 		status: record?.status ?? "error",
-		content: record?.content ?? null,
+		content: stored?.summary ?? null,
+		recommendation: stored && !stored.recommendationDismissed ? stored.recommendation : null,
 		generatedAt: record?.generated_at ?? null,
-		isCurrent: record?.context_hash === contextHash && record?.status === "completed",
-		contextHash: record?.context_hash ?? null
+		isCurrent: Boolean(record && record.context_hash === contextHash && record.status === "completed"),
+		contextHash: record?.context_hash ?? null,
+		daysRecorded,
+		minDays: WEEKLY_SUMMARY_MIN_DAYS,
 	};
 }
 
@@ -950,50 +1174,106 @@ async function generateWeeklySummary(
 	contextHash: string,
 	contextJson: string,
 	generationStartedAt: string,
+	recommendationDismissed: boolean,
 ): Promise<void> {
 	try {
 		const parsedContext = JSON.parse(contextJson) as {
 			daysRecorded: number;
-			reviews: Array<{ date: string; questionKey: string; question: string; answer: unknown; detail?: string }>;
+			recommendationAllowed?: boolean;
+			reviews: Array<{ date: string; weekday?: string; questionKey: string; question: string; answer: unknown; detail?: string }>;
 		};
-		if (parsedContext.daysRecorded === 0) {
-			await database.prepare(
-				"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
-			).bind("Esta semana todavía no has registrado ningún día. Cuando quieras, aquí iremos recogiendo lo que vayas viviendo.", new Date().toISOString(), new Date().toISOString(), userId, weekStart, contextHash, generationStartedAt).run();
-			return;
-		}
-
+		const recommendationAllowed =
+			parsedContext.recommendationAllowed === true && !recommendationDismissed;
+		const modelContextJson = JSON.stringify({ ...parsedContext, recommendationAllowed });
 		const systemPrompt = WEEKLY_SUMMARY_SYSTEM_PROMPT;
+		const responseFormat = {
+			type: "json_schema",
+			json_schema: {
+				type: "object",
+				properties: {
+					summary: { type: "string" },
+					recommendation: { type: "string" },
+				},
+				required: ["summary", "recommendation"],
+			},
+		};
+
+		let best: WeeklySummaryContent | null = null;
+		let bestScore = Number.NEGATIVE_INFINITY;
+		const consider = (raw: unknown) => {
+			const candidate = parseWeeklySummaryCandidate(raw);
+			if (!candidate) return;
+			const normalized: WeeklySummaryContent = {
+				summary: candidate.summary,
+				recommendation:
+					recommendationAllowed && !recommendationDismissed ? candidate.recommendation : null,
+			};
+			const candidateScore = scoreWeeklySummaryCandidate(
+				normalized,
+				recommendationAllowed && !recommendationDismissed,
+			);
+			if (candidateScore > bestScore) {
+				best = normalized;
+				bestScore = candidateScore;
+			}
+		};
 
 		const result = await ai.run(MODEL, {
 			messages: [
 				{ role: "system", content: systemPrompt },
-				{ role: "user", content: "Semana del " + weekStart + " al " + weekEnd + ". Datos registrados en orden cronológico (JSON):\n" + contextJson }
+				{
+					role: "user",
+					content:
+						"Semana del " + weekStart + " al " + weekEnd +
+						". Datos registrados en orden cronológico (JSON). Respeta recommendationAllowed: si es false, recommendation debe ser cadena vacía.\n" +
+						modelContextJson,
+				},
 			],
 			temperature: 0.35,
-			max_tokens: 260,
-			response_format: {
-				type: "json_schema",
-				json_schema: {
-					type: "object",
-					properties: { summary: { type: "string" } },
-					required: ["summary"]
-				}
-			}
+			max_tokens: 500,
+			response_format: responseFormat,
 		});
+		consider(result);
 
-		const payload = result && typeof result === "object" ? result as Record<string, unknown> : {};
-		const candidate = payload.response ?? payload.result ?? payload;
-		const parsed = typeof candidate === "string" ? JSON.parse(candidate) : candidate;
-		const summary = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).summary : null;
-		if (typeof summary !== "string" || summary.trim().length < 20 || summary.trim().length > 1200) {
-			throw new Error("Invalid weekly summary response");
+		for (let attempt = 0; attempt < 2 && (best === null || bestScore < WEEKLY_SUMMARY_MIN_SCORE); attempt++) {
+			const retry = await ai.run(MODEL, {
+				messages: [
+					{ role: "system", content: systemPrompt },
+					{
+						role: "user",
+						content:
+							"Tu respuesta anterior se quedó corta, genérica o incluyó alguna expresión prohibida. Reescríbela con 3 o 5 frases (260-700 caracteres), citando días concretos y lo que se repite en ellos, sin afirmar causas, sin cifras de escalas y sin las expresiones «equilibrio», «bajar el ritmo», «darte un respiro» ni «sin sobresaltos». Mantén recommendation vacía si recommendationAllowed es false o si no encaja una recomendación concreta de bajo esfuerzo. Contexto:\n" +
+							modelContextJson,
+					},
+				],
+				temperature: 0.55,
+				max_tokens: 500,
+				response_format: responseFormat,
+			});
+			consider(retry);
 		}
+
+		const bestCandidate = best as WeeklySummaryContent | null;
+		const validBest =
+			bestCandidate &&
+			!weeklyTextHasBannedPhrase(`${bestCandidate.summary} ${bestCandidate.recommendation ?? ""}`) &&
+			weeklySummaryCitesEvidence(bestCandidate.summary)
+				? bestCandidate
+				: null;
+		const selected: WeeklySummaryContent = validBest ?? {
+			summary: WEEKLY_SUMMARY_FALLBACK,
+			recommendation: null,
+		};
+		const stored: StoredWeeklyContent = {
+			summary: selected.summary,
+			recommendation: recommendationDismissed ? null : selected.recommendation,
+			recommendationDismissed,
+		};
 
 		const generatedAt = new Date().toISOString();
 		await database.prepare(
 			"UPDATE weekly_summaries SET status = 'completed', content = ?, generated_at = ?, updated_at = ? WHERE user_id = ? AND week_start = ? AND context_hash = ? AND status = 'generating' AND updated_at = ?"
-		).bind(summary.trim(), generatedAt, generatedAt, userId, weekStart, contextHash, generationStartedAt).run();
+		).bind(JSON.stringify(stored), generatedAt, generatedAt, userId, weekStart, contextHash, generationStartedAt).run();
 	} catch {
 		const failedAt = new Date().toISOString();
 		await database.prepare(

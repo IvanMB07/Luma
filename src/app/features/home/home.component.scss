@@ -172,6 +172,35 @@
   font-size: 13px;
   line-height: 1.62;
 }
+.weekly-recommendation {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+.recommendation-label {
+  color: var(--luma-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.weekly-recommendation p {
+  margin: 6px 0 10px;
+  color: var(--luma-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.recommendation-dismiss {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(190, 123, 76, .35);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--luma-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.recommendation-dismiss:hover { color: var(--luma-text); }
+.recommendation-dismiss:disabled { opacity: .6; cursor: default; }
 .week-dots {
   display: flex;
   justify-content: space-between;

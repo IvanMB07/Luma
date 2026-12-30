@@ -71,8 +71,20 @@
     } @else {
     <p class="weekly-narrative">No hemos podido cargar el resumen de esta semana. Tus revisiones siguen guardadas.</p>
     }
+    } @else if (weeklyIsEarly()) {
+    <p class="weekly-narrative">Aún es pronto. Esta mirada semanal aparece cuando hay al menos tres días registrados en la semana.</p>
     } @else if (weeklyNarrative() && weeklySummaryIsCurrent()) {
     <p class="weekly-narrative">{{ weeklyNarrative() }}</p>
+    @if (weeklyRecommendation(); as recommendation) {
+    <div class="weekly-recommendation">
+      <span class="recommendation-label">UNA IDEA PARA ESTA SEMANA</span>
+      <p>{{ recommendation }}</p>
+      <button class="recommendation-dismiss" type="button" (click)="dismissWeeklyRecommendation()"
+        [disabled]="dismissingWeeklyRecommendation()">
+        {{ dismissingWeeklyRecommendation() ? 'Descartando…' : 'Descartar' }}
+      </button>
+    </div>
+    }
     } @else if (weeklySummaryStatus() === 'pending' || weeklySummaryStatus() === 'generating') {
     <p class="weekly-narrative weekly-narrative-loading">Estamos preparando una mirada a tu semana…</p>
     } @else if (weeklySummaryStatus() === 'error' && weeklyNarrative()) {
@@ -82,7 +94,7 @@
     <p class="weekly-narrative">No hemos podido preparar el resumen de esta semana. Tus revisiones siguen guardadas y
       podrás volver a intentarlo más adelante.</p>
     } @else {
-    <p class="weekly-narrative">Con solo un día registrado, podrás ver aquí tu evolución semanal.</p>
+    <p class="weekly-narrative">Aún es pronto. Esta mirada semanal aparece cuando hay al menos tres días registrados en la semana.</p>
     }
     @if (summary()) {
     <div class="week-dots" aria-label="Semana de lunes a domingo">
