@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { DailyReviewApiService, ReviewSummaryEntry, ReviewSummaryResponse } from '../../core/services/daily-review-api.service';
 import { StatisticsComponent } from './statistics.component';
 
-const TREND_FETCH_DAYS = 56;
+const TREND_FETCH_DAYS = 3650;
 
 describe('StatisticsComponent', () => {
   let api: { getReviewSummary: ReturnType<typeof vi.fn> };
@@ -110,12 +110,23 @@ describe('StatisticsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Aún es pronto · 1 día');
   });
 
-  it('shows 7 and 28 day trends with current day counts and no comparison when the previous period is empty', async () => {
+  it('strips the custom: prefix from custom emotions when counting', async () => {
+    const fixture = await createLoaded([
+      { ...summary.reviews[0], emotion: 'custom:Concentración, tranquilo' },
+      { ...summary.reviews[1], emotion: 'custom:concentración' },
+      { ...summary.reviews[2], emotion: 'tranquilo' }
+    ]);
+    const stats = fixture.componentInstance.emotionStats();
+    expect(stats.find(e => e.label === 'Concentración')?.days).toBe(2);
+    expect(fixture.nativeElement.textContent).not.toContain('ustom:');
+  });
+
+  it('shows 7 and 30 day trends with current day counts and no comparison when the previous period is empty', async () => {
     const component = TestBed.createComponent(StatisticsComponent).componentInstance;
     component.summary.set(summary);
 
     const sections = component.trendSections();
-    expect(sections.map(section => section.days)).toEqual([7, 28]);
+    expect(sections.map(section => section.days)).toEqual([7, 30]);
     for (const section of sections) {
       for (const row of section.rows) {
         expect(row.current.average, `${section.days}d ${row.key}`).not.toBeNull();

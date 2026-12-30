@@ -186,7 +186,7 @@ describe("Daily review read APIs", () => {
       reviews: [],
     });
 
-    for (const days of ["0", "57", "abc"]) {
+    for (const days of ["0", "3651", "abc"]) {
       const invalid = await SELF.fetch(
         `https://example.com/api/reviews/summary?date=2026-12-06&days=${days}`,
         { headers: { Cookie: cookie } },
