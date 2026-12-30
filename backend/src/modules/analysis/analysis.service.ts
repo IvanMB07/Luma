@@ -634,6 +634,7 @@ export interface ReviewSummaryEntry {
   physicalActivity: string | null;
   learning: string | null;
   goals: string | null;
+  memory: string | null;
 }
 
 export async function getReviewSummary(database: D1Database, userId: string, fromDate: string, toDate: string) {
@@ -644,7 +645,7 @@ export async function getReviewSummary(database: D1Database, userId: string, fro
      INNER JOIN questions ON questions.id = answers.question_id
      WHERE daily_reviews.user_id = ? AND daily_reviews.status = 'completed'
        AND daily_reviews.review_date BETWEEN ? AND ?
-       AND questions.question_key IN ('day-rating', 'energy', 'rest', 'social-time', 'progress', 'self-care', 'main-emotion', 'physical-activity', 'learning', 'goals')
+       AND questions.question_key IN ('day-rating', 'energy', 'rest', 'social-time', 'progress', 'self-care', 'main-emotion', 'physical-activity', 'learning', 'goals', 'memory')
      ORDER BY daily_reviews.review_date ASC`
   ).bind(userId, fromDate, toDate).all<ReviewSummaryAnswer>();
   const byDate = new Map<string, ReviewSummaryEntry>();
@@ -652,7 +653,7 @@ export async function getReviewSummary(database: D1Database, userId: string, fro
     const entry = byDate.get(row.review_date) ?? {
       date: row.review_date, dayRating: null, energy: null, rest: null,
       socialTime: null, progress: null, selfCare: null, emotion: null,
-      physicalActivity: null, learning: null, goals: null
+      physicalActivity: null, learning: null, goals: null, memory: null
     };
     const value = JSON.parse(row.value_json) as unknown;
     const numeric = typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -667,6 +668,7 @@ export async function getReviewSummary(database: D1Database, userId: string, fro
       case 'physical-activity': entry.physicalActivity = typeof value === 'string' ? value : null; break;
       case 'learning': entry.learning = typeof value === 'string' ? value : null; break;
       case 'goals': entry.goals = typeof value === 'string' ? value : null; break;
+      case 'memory': entry.memory = typeof value === 'string' ? value : null; break;
     }
     byDate.set(row.review_date, entry);
   }
