@@ -35,9 +35,30 @@
     </section>
   }
   @else {
-    <p class="period-label">{{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }} en las últimas 8 semanas</p>
+    @for (section of trendSections(); track section.days) {
+      <section class="metric-section">
+        <h2>Últimos {{ section.days }} días</h2>
+        <p class="period-label">Comparado con los {{ section.days }} días anteriores</p>
+        <div class="metric-grid metric-grid-5">
+          @for (row of section.rows; track row.key) {
+            <article class="metric-card">
+              <span>{{ row.label }}</span>
+              @if (row.current.average) {
+                <strong>{{ row.current.average }}<small>/{{ row.max }} · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }}</small></strong>
+                <span>{{ row.comparison }}</span>
+              } @else {
+                <strong>—</strong>
+                <span>Aún es pronto · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }} registrados</span>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }    <section class="metric-section"><h2>En conjunto</h2>
+      <p class="period-label">{{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }} en total</p>
+    </section>
     <section class="metric-section"><h2>Cómo te has sentido</h2>
-      <div class="metric-grid">
+      <div class="metric-grid metric-grid-5">
         @for (metric of metrics; track metric.key) {
           <article class="metric-card">
             <span>{{ metric.label }}</span>
@@ -91,26 +112,6 @@
         <p class="period-label">Aún no has guardado ningún momento.</p>
       }
     </section>
-    @for (section of trendSections(); track section.days) {
-      <section class="metric-section">
-        <h2>Últimos {{ section.days }} días</h2>
-        <p class="period-label">Comparado con los {{ section.days }} días anteriores</p>
-        <div class="metric-grid">
-          @for (row of section.rows; track row.key) {
-            <article class="metric-card">
-              <span>{{ row.label }}</span>
-              @if (row.current.average) {
-                <strong>{{ row.current.average }}<small>/{{ row.max }} · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }}</small></strong>
-                <span>{{ row.comparison }}</span>
-              } @else {
-                <strong>—</strong>
-                <span>Aún es pronto · {{ row.current.days }} {{ row.current.days === 1 ? 'día' : 'días' }} registrados</span>
-              }
-            </article>
-          }
-        </div>
-      </section>
-    }
   }
 </main>
 <app-navigation />
