@@ -154,13 +154,160 @@ describe('StatisticsComponent', () => {
     expect(component.categoricalSummary('physicalActivity', ['si'])).toBe('2 de 2 días');
   });
 
-  it('summarizes the most frequent emotion with its day count and handles an empty history', () => {
+  it('counts multiple emotions per day, legacy single emotions and custom emotions without double-counting a day', () => {
     const component = TestBed.createComponent(StatisticsComponent).componentInstance;
-    component.summary.set(summary);
-    expect(component.emotionSummary()).toBe('Tranquilo · 2 de 3 días');
+    component.summary.set({
+      ...summary,
+      reviews: [
+        { ...summary.reviews[0], date: '2026-12-01', emotion: 'tranquilo' },
+        { ...summary.reviews[1], date: '2026-12-02', emotion: 'Tranquilo, cansado,  ' },
+        { ...summary.reviews[2], date: '2026-12-03', emotion: 'cansado, Mi emoción rara, cansado' },
+        { ...summary.reviews[0], date: '2026-12-04', emotion: ' , ' }
+      ]
+    });
+
+    expect(component.emotionStats().map(item => [item.label, item.days, item.recordedDays])).toEqual([
+      ['Cansado', 2, 3],
+      ['Tranquilo', 2, 3],
+      ['Mi emoción rara', 1, 3]
+    ]);
+    expect(component.emotionRecordedDays()).toBe(3);
+    expect(component.topEmotions()).toHaveLength(3);
 
     component.summary.set({ ...summary, reviews: [] });
-    expect(component.emotionSummary()).toBe('Aún no hay emociones registradas');
+    expect(component.emotionStats()).toEqual([]);
+    expect(component.emotionRecordedDays()).toBe(0);
+  });
+
+  it('withholds rest relations with fewer than 7 paired days or fewer than 3 days per rest group', () => {
+    const component = TestBed.createComponent(StatisticsComponent).componentInstance;
+    const sixDays = Array.from({ length: 6 }, (_, index) => ({
+      ...summary.reviews[0],
+      date: `2026-12-0${index + 1}`,
+      rest: index < 3 ? 8 : 2,
+      energy: index < 3 ? 8 : 3
+    }));
+    component.summary.set({ ...summary, reviews: sixDays });
+
+    for (const relation of component.relations()) {
+      expect(relation.verdict).toBe('Aún es pronto');
+      expect(relation.detail).toContain('6 de 7 días');
+    }
+
+    const sevenDaysSkewed = Array.from({ length: 7 }, (_, index) => ({
+      ...summary.reviews[0],
+      date: `2026-12-0${index + 1}`,
+      rest: index < 2 ? 8 : 2,
+      energy: index < 2 ? 8 : 3
+    }));
+    component.summary.set({ ...summary, reviews: sevenDaysSkewed });
+    for (const relation of component.relations()) {
+      expect(relation.verdict).toBe('Aún es pronto');
+      expect(relation.detail).toContain('faltan días de descanso alto o bajo');
+    }
+  });
+
+  it('states descriptive rest relations only when there is enough sample and a clear difference', () => {
+    const component = TestBed.createComponent(StatisticsComponent).componentInstance;
+    const reviews = [
+      // High rest: energy 8,7,8; social 6,7,6; active 3 of 3
+      { rest: 8, energy: 8, socialTime: 6, physicalActivity: 'si' },
+      { rest: 9, energy: 7, socialTime: 7, physicalActivity: 'algo' },
+      { rest: 7, energy: 8, socialTime: 6, physicalActivity: 'SI' },
+      // Low rest: energy 3,4,3; social 3,4,3; active 1 of 3
+      { rest: 2, energy: 3, socialTime: 3, physicalActivity: 'no' },
+      { rest: 4, energy: 4, socialTime: 4, physicalActivity: 'si' },
+      { rest: 1, energy: 3, socialTime: 3, physicalActivity: 'no' },
+      // Seventh paired day, low rest
+      { rest: 3, energy: 4, socialTime: 4, physicalActivity: 'no' }
+    ].map((values, index) => ({
+      ...summary.reviews[0],
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      ...values
+    }));
+    component.summary.set({ ...summary, reviews });
+
+    const [energy, social, activity] = component.relations();
+    expect(energy.label).toBe('Descanso y energía');
+    expect(energy.verdict).toBe('En días de descanso alto, la energía media fue 7,7 (3 días); en días de descanso bajo, 3,5 (4 días).');
+    expect(energy.detail).toBe('7 días con ambos datos (descanso alto: 3, bajo: 4)');
+    expect(social.verdict).toBe('En días de descanso alto, el tiempo compartido medio fue 6,3 (3 días); en días de descanso bajo, 3,5 (4 días).');
+    expect(activity.verdict).toBe('En días de descanso alto, hubo actividad en 3 de 3 días (100 %); en días de descanso bajo, en 1 de 4 días (25 %).');
+    for (const relation of [energy, social, activity]) {
+      expect(relation.verdict).not.toMatch(/porque|gracias a|debido a|causa|provoca/i);
+    }
+  });
+
+  it('does not claim a relation when the difference between rest groups is noise', () => {
+    const component = TestBed.createComponent(StatisticsComponent).componentInstance;
+    const reviews = [
+      { rest: 8, energy: 6, socialTime: 5, physicalActivity: 'si' },
+      { rest: 9, energy: 6, socialTime: 5, physicalActivity: 'si' },
+      { rest: 7, energy: 6, socialTime: 5, physicalActivity: 'no' },
+      { rest: 2, energy: 5.5, socialTime: 5, physicalActivity: 'si' },
+      { rest: 4, energy: 5.5, socialTime: 5, physicalActivity: 'si' },
+      { rest: 1, energy: 5.5, socialTime: 5, physicalActivity: 'no' },
+      { rest: 3, energy: 5.5, socialTime: 5, physicalActivity: 'no' }
+    ].map((values, index) => ({
+      ...summary.reviews[0],
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      ...values
+    }));
+    component.summary.set({ ...summary, reviews });
+
+    for (const relation of component.relations()) {
+      expect(relation.verdict).toBe('Sin diferencias claras');
+      expect(relation.detail).toBe('7 días con ambos datos (descanso alto: 3, bajo: 4)');
+    }
+  });
+
+  it('lists recent saved moments with their date, ignoring empty values and missing fields', () => {
+    const component = TestBed.createComponent(StatisticsComponent).componentInstance;
+    component.summary.set({
+      ...summary,
+      reviews: [
+        { ...summary.reviews[0], date: '2026-12-01', memory: '  Una tarde en el parque  ' },
+        { ...summary.reviews[1], date: '2026-12-03', memory: 'La cena con mis amigos' },
+        { ...summary.reviews[2], date: '2026-12-02', memory: '   ' },
+        { ...summary.reviews[0], date: '2026-12-04' }
+      ]
+    });
+
+    expect(component.savedMoments()).toEqual([
+      { date: '2026-12-03', dateLabel: '3 de diciembre de 2026', text: 'La cena con mis amigos' },
+      { date: '2026-12-01', dateLabel: '1 de diciembre de 2026', text: 'Una tarde en el parque' }
+    ]);
+
+    component.summary.set({ ...summary, reviews: [{ ...summary.reviews[0], memory: null }] });
+    expect(component.savedMoments()).toEqual([]);
+  });
+
+  it('renders relations, emotions and moments with their sample sizes and empty states', async () => {
+    const reviews = [
+      { rest: 8, energy: 8, socialTime: 6, physicalActivity: 'si', emotion: 'tranquilo, cansado', memory: 'Un paseo al sol' },
+      { rest: 9, energy: 7, socialTime: 7, physicalActivity: 'si', emotion: 'tranquilo', memory: null },
+      { rest: 7, energy: 8, socialTime: 6, physicalActivity: 'no', emotion: 'cansado, calma', memory: 'Leer por la noche' },
+      { rest: 2, energy: 3, socialTime: 3, physicalActivity: 'no', emotion: 'nervioso', memory: null },
+      { rest: 4, energy: 4, socialTime: 4, physicalActivity: 'si', emotion: 'tranquilo', memory: null },
+      { rest: 1, energy: 3, socialTime: 3, physicalActivity: 'no', emotion: null, memory: null },
+      { rest: 3, energy: 4, socialTime: 3, physicalActivity: 'no', emotion: '', memory: null }
+    ].map((values, index) => ({
+      ...summary.reviews[0],
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      ...values
+    }));
+    const fixture = await createLoaded(reviews);
+    const text = fixture.nativeElement.textContent as string;
+
+    expect(text).toContain('Emociones más frecuentes');
+    expect(text).toContain('Sobre 5 días con emociones registradas.');
+    expect(text).toContain('Tranquilo');
+    expect(text).toContain('Cansado');
+    expect(text).toContain('Lo que parece ir junto');
+    expect(text).toContain('7 días con ambos datos (descanso alto: 3, bajo: 4)');
+    expect(text).toContain('Momentos que quisiste recordar');
+    expect(text).toContain('3 de diciembre de 2026');
+    expect(text).toContain('Leer por la noche');
   });
 
   it('uses the Luma review date in Europe/Madrid before the 06:00 cutoff and requests trend data', () => {

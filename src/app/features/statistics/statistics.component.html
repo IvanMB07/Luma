@@ -27,10 +27,44 @@
       </div>
     </section>
     <section class="metric-section"><h2>Lo que ha formado parte de tus días</h2>
-      <article class="detail-card"><span>Emoción más repetida</span><strong>{{ emotionSummary() }}</strong></article>
       <article class="detail-card"><span>Actividad física</span><strong>{{ categoricalSummary('physicalActivity', ['si','algo']) }}</strong></article>
       <article class="detail-card"><span>Aprendizajes registrados</span><strong>{{ categoricalSummary('learning', ['si','sí']) }}</strong></article>
       <article class="detail-card"><span>Objetivos cumplidos</span><strong>{{ categoricalSummary('goals', ['si','sí']) }}</strong></article>
+    </section>
+    <section class="metric-section"><h2>Emociones más frecuentes</h2>
+      @if (topEmotions().length) {
+        <p class="period-label">Sobre {{ emotionRecordedDays() }} {{ emotionRecordedDays() === 1 ? 'día' : 'días' }} con emociones registradas.</p>
+        @for (emotion of topEmotions(); track emotion.key) {
+          <article class="detail-card">
+            <span>{{ emotion.label }}</span>
+            <strong>{{ emotion.days }} de {{ emotion.recordedDays }} {{ emotion.recordedDays === 1 ? 'día' : 'días' }}</strong>
+          </article>
+        }
+      } @else {
+        <p class="period-label">Aún no hay emociones registradas.</p>
+      }
+    </section>
+    <section class="metric-section"><h2>Lo que parece ir junto</h2>
+      <p class="period-label">Compara días de descanso alto (6–10) y bajo (1–5). Muestra lo que coincide, no lo que causa.</p>
+      @for (relation of relations(); track relation.key) {
+        <article class="detail-card stack-card">
+          <span>{{ relation.label }}</span>
+          <strong>{{ relation.verdict }}</strong>
+          <small>{{ relation.detail }}</small>
+        </article>
+      }
+    </section>
+    <section class="metric-section"><h2>Momentos que quisiste recordar</h2>
+      @if (savedMoments().length) {
+        @for (moment of savedMoments(); track moment.date) {
+          <article class="detail-card stack-card moment-card">
+            <span>{{ moment.dateLabel }}</span>
+            <strong>{{ moment.text }}</strong>
+          </article>
+        }
+      } @else {
+        <p class="period-label">Aún no has guardado ningún momento.</p>
+      }
     </section>
     @for (section of trendSections(); track section.days) {
       <section class="metric-section">

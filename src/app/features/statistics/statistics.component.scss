@@ -138,6 +138,28 @@
   line-height: 1.35;
   text-align: right;
 }
+.metric-section > .stack-card {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-top: 7px;
+}
+.stack-card strong {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+}
+.stack-card small {
+  color: var(--luma-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.moment-card strong {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .empty-state {
   padding: 22px 19px;

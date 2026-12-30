@@ -33,6 +33,7 @@ export interface ReviewSummaryEntry {
   physicalActivity: string | null;
   learning: string | null;
   goals: string | null;
+  memory?: string | null;
 }
 
 export interface WeeklySummaryResponse {
