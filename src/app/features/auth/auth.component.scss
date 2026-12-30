@@ -170,6 +170,15 @@ input:focus {
   text-decoration: none;
   font-weight: 700;
 }
+.privacy-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(190, 123, 76, .18);
+  color: var(--luma-text-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
 .form-error, .field-error {
   margin: 2px 0;
   color: #ff9a83;

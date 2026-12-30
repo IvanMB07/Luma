@@ -3,14 +3,28 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    name: Deploy
+    needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
@@ -21,8 +35,11 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
 
-      - name: Install root dependencies
+      - name: Install frontend dependencies
         run: npm ci
 
       - name: Build frontend
@@ -32,9 +49,30 @@ jobs:
         working-directory: backend
         run: npm ci
 
+      - name: Apply D1 migrations
+        working-directory: backend
+        run: npx wrangler d1 migrations apply luma-db --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Deploy to Cloudflare Workers
         working-directory: backend
         run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Check production health
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS https://backend.ivanmoreno6700.workers.dev/api/health; then
+              echo
+              echo "Health check OK"
+              exit 0
+            fi
+            echo "Health check failed (attempt $attempt), retrying..."
+            sleep 10
+          done
+          echo "Health check failed after 5 attempts"
+          exit 1

@@ -1,10 +1,10 @@
-import { QuestionDefinition } from '../../../core/models/question.model';
+import { QuestionDefinition, ReviewScreenDefinition } from '../../../core/models/question.model';
 
 export const DAILY_QUESTIONS: QuestionDefinition[] = [
   {
     id: 'day-rating',
-    version: 1,
-    text: '¿Cómo valorarías el día de hoy?',
+    version: 2,
+    text: '¿Qué tal hoy?',
     type: 'scale',
     required: false,
     scale: { min: 1, max: 10, minLabel: 'Muy mal', maxLabel: 'Excelente' },
@@ -12,8 +12,8 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
   },
   {
     id: 'main-emotion',
-    version: 1,
-    text: '¿Qué emoción ha predominado hoy?',
+    version: 2,
+    text: 'Emociones',
     type: 'choice',
     required: false,
     options: [
@@ -27,13 +27,13 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
       { value: 'cansancio', label: 'Cansancio' },
       { value: 'otra', label: 'Otra' }
     ],
-    followUp: { when: 'otra', label: '¿Qué emoción ha sido?', placeholder: 'Escribe la emoción...' },
+    followUp: { when: 'otra', label: '¿Qué emoción ha sido?', placeholder: 'Ponle nombre...' },
     section: 'daily'
   },
   {
     id: 'energy',
-    version: 1,
-    text: '¿Cuál ha sido tu nivel de energía medio?',
+    version: 2,
+    text: 'Energía',
     type: 'scale',
     required: false,
     scale: { min: 1, max: 10, minLabel: 'Sin energía', maxLabel: 'Muchísima energía' },
@@ -41,8 +41,8 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
   },
   {
     id: 'rest',
-    version: 1,
-    text: '¿Cómo has descansado?',
+    version: 2,
+    text: '¿Cómo dormiste anoche?',
     type: 'scale',
     required: false,
     scale: { min: 1, max: 10, minLabel: 'Muy mal descanso', maxLabel: 'Descanso excelente' },
@@ -50,8 +50,8 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
   },
   {
     id: 'physical-activity',
-    version: 1,
-    text: '¿Has realizado alguna actividad física?',
+    version: 2,
+    text: 'Actividad física',
     type: 'choice',
     required: false,
     options: [
@@ -59,13 +59,13 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
       { value: 'algo', label: 'Algo' },
       { value: 'no', label: 'No' }
     ],
-    followUp: { when: 'si', label: '¿Qué actividad has realizado?', placeholder: 'Describe brevemente la actividad...' },
+    followUp: { when: 'si', label: '¿Qué actividad has realizado?', placeholder: '¿Qué has hecho?' },
     section: 'daily'
   },
   {
     id: 'social-time',
-    version: 1,
-    text: '¿Cómo valorarías el tiempo que has compartido con otras personas?',
+    version: 2,
+    text: 'Tiempo con otras personas',
     type: 'scale',
     required: false,
     scale: { min: 1, max: 10, minLabel: 'Muy insatisfactorio', maxLabel: 'Muy satisfactorio' },
@@ -73,63 +73,76 @@ export const DAILY_QUESTIONS: QuestionDefinition[] = [
   },
   {
     id: 'learning',
-    version: 1,
-    text: '¿Has aprendido algo nuevo hoy?',
+    version: 2,
+    text: '¿Has aprendido algo hoy?',
     type: 'yes-no',
     required: false,
-    followUp: { when: 'si', label: '¿Qué has aprendido?', placeholder: 'Anota lo que has aprendido...' },
+    followUp: { when: 'si', label: '¿Qué has aprendido?', placeholder: 'Cuéntalo a tu manera...' },
     section: 'daily'
   },
   {
     id: 'goals',
-    version: 1,
-    text: '¿Has conseguido cumplir algún objetivo hoy?',
+    version: 2,
+    text: 'Objetivo del día',
     type: 'yes-no',
     required: false,
-    followUp: { when: 'si', label: '¿Qué objetivo has cumplido?', placeholder: 'Describe el objetivo...' },
+    followUp: { when: 'si', label: '¿Cuál?', placeholder: '¿Qué te habías propuesto?' },
     section: 'daily'
   },
   {
     id: 'progress',
-    version: 1,
-    text: '¿Cómo valoras tu progreso en tus responsabilidades y objetivos?',
+    version: 2,
+    text: 'Sensación de avance',
     type: 'scale',
     required: false,
-    scale: { min: 1, max: 5, minLabel: 'Ningún progreso', maxLabel: 'Muchísimo progreso' },
+    scale: { min: 1, max: 10, minLabel: 'Ningún progreso', maxLabel: 'Muchísimo progreso' },
     section: 'daily'
   },
   {
     id: 'improvement',
-    version: 1,
-    text: '¿Crees que hay algo que podrías haber hecho mejor?',
+    version: 2,
+    text: '¿Crees que podrías haber hecho algo mejor?',
     type: 'text',
     required: false,
     section: 'reflection'
   },
   {
     id: 'memory',
-    version: 1,
-    text: '¿Qué momento del día te gustaría recordar?',
+    version: 2,
+    text: '¿Qué momento te gustaría recordar?',
     type: 'text',
     required: false,
     section: 'reflection'
   },
   {
     id: 'tomorrow',
-    version: 1,
-    text: '¿Qué te gustaría hacer mañana?',
+    version: 2,
+    text: '¿Qué planes tienes para mañana?',
     type: 'text',
     required: false,
     section: 'reflection'
   },
   {
     id: 'additional-notes',
-    version: 1,
-    text: '¿Algo que te gustaría añadir?',
+    version: 2,
+    text: '¿Algo más antes de cerrar el día?',
     type: 'text',
     required: false,
     section: 'reflection'
   }
+];
+
+export const DAILY_SCREENS: ReviewScreenDefinition[] = [
+  { id: 'today', title: '¿Qué tal hoy?', questionIds: ['day-rating'] },
+  { id: 'emotions', title: 'Emociones', questionIds: ['main-emotion'], helper: 'Elige hasta 3, en orden de toque.' },
+  { id: 'self-view', title: '¿Cómo te has visto?', questionIds: ['energy', 'rest', 'physical-activity'] },
+  { id: 'social', title: 'Tiempo con otras personas', questionIds: ['social-time'] },
+  { id: 'learning', title: '¿Has aprendido algo hoy?', questionIds: ['learning'] },
+  { id: 'goal', title: 'Objetivo del día', questionIds: ['goals', 'progress'] },
+  { id: 'improvement', title: '¿Crees que podrías haber hecho algo mejor?', questionIds: ['improvement'] },
+  { id: 'memory', title: '¿Qué momento te gustaría recordar?', questionIds: ['memory'] },
+  { id: 'tomorrow', title: '¿Qué planes tienes para mañana?', questionIds: ['tomorrow'] },
+  { id: 'closing', title: '¿Algo más antes de cerrar el día?', questionIds: ['additional-notes'] }
 ];
 
 export const COMPLEMENTARY_QUESTIONS: QuestionDefinition[] = [

@@ -82,6 +82,40 @@
   outline-offset: 2px;
   border-radius: 16px;
 }
+.nav-orb-link.is-done .nav-orb-art {
+  animation: none;
+  opacity: .82;
+  transform: scale(.92);
+  filter: drop-shadow(0 0 5px rgba(255, 111, 25, .24));
+}
+.nav-orb-link.is-draft .nav-orb-art {
+  animation-duration: 6.5s;
+  filter: drop-shadow(0 0 8px rgba(255, 111, 25, .32));
+}
+.nav-orb-check, .nav-orb-dot {
+  position: absolute;
+  transform: translate(15px, 10px);
+  pointer-events: none;
+}
+.nav-orb-check {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid rgba(255, 153, 75, .55);
+  border-radius: 50%;
+  background: #1b1612;
+  color: #ffb16c;
+  font-size: 11px;
+  font-weight: 700;
+}
+.nav-orb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--luma-accent);
+  box-shadow: 0 0 7px rgba(255, 126, 36, .45);
+}
 @keyframes nav-orb-breathe {
   0%, 100% { transform: scale(.96); }
   50% { transform: scale(1.04); }

@@ -31,4 +31,12 @@ describe('getActiveReviewDateKey', () => {
   it('handles month and year boundaries when moving to the previous review date', () => {
     expect(getActiveReviewDateKey(new Date('2027-01-01T04:59:59.000Z'))).toBe('2026-12-31');
   });
+
+  it('keeps the logical day for 23:59, 00:30, 05:59 and 06:00 in Madrid', () => {
+    // Madrid in December is UTC+1.
+    expect(getActiveReviewDateKey(new Date('2026-12-29T22:59:00.000Z'))).toBe('2026-12-29');
+    expect(getActiveReviewDateKey(new Date('2026-12-29T23:30:00.000Z'))).toBe('2026-12-29');
+    expect(getActiveReviewDateKey(new Date('2026-12-30T04:59:00.000Z'))).toBe('2026-12-29');
+    expect(getActiveReviewDateKey(new Date('2026-12-30T05:00:00.000Z'))).toBe('2026-12-30');
+  });
 });

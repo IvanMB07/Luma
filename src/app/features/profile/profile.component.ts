@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationApiService, NotificationSettings } from '../../core/services/notification-api.service';
@@ -16,7 +17,7 @@ function encodeBase64Url(value: ArrayBuffer): string {
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [NavigationComponent],
+  imports: [NavigationComponent, ReactiveFormsModule],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss'
 })
@@ -31,12 +32,23 @@ export class ProfileComponent implements OnInit {
   readonly permission = signal<NotificationPermission>('default');
   readonly message = signal('');
   readonly error = signal('');
+  readonly passwordSubmitting = signal(false);
+  readonly passwordMessage = signal('');
+  readonly passwordError = signal('');
+  readonly passwordForm: FormGroup;
 
   constructor(
     readonly auth: AuthService,
     private readonly router: Router,
-    private readonly notifications: NotificationApiService
-  ) {}
+    private readonly notifications: NotificationApiService,
+    private readonly formBuilder: FormBuilder
+  ) {
+    this.passwordForm = this.formBuilder.nonNullable.group({
+      currentPassword: ['', [Validators.required]],
+      newPassword: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
+      confirmPassword: ['', [Validators.required]]
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     this.supported.set('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
@@ -157,6 +169,37 @@ export class ProfileComponent implements OnInit {
       this.error.set('No se han podido guardar las preferencias.');
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  async changePassword(): Promise<void> {
+    if (this.passwordSubmitting()) return;
+    this.passwordMessage.set('');
+    this.passwordError.set('');
+
+    const { currentPassword, newPassword, confirmPassword } = this.passwordForm.getRawValue();
+    if (!currentPassword) {
+      this.passwordError.set('Escribe tu contraseña actual.');
+      return;
+    }
+    if (!newPassword || newPassword.length < 12 || newPassword.length > 128) {
+      this.passwordError.set('La contraseña nueva debe tener entre 12 y 128 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      this.passwordError.set('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+
+    this.passwordSubmitting.set(true);
+    try {
+      await this.auth.changePassword(currentPassword, newPassword);
+      this.passwordForm.reset();
+      this.passwordMessage.set('Contraseña actualizada correctamente.');
+    } catch (error) {
+      this.passwordError.set(this.auth.errorMessage(error));
+    } finally {
+      this.passwordSubmitting.set(false);
     }
   }
 

@@ -1,0 +1,15 @@
+{
+    "mcp": {
+        "servers": {
+            "openboard-luma": {
+                "type": "local",
+                "command": [
+                    "C:\\Users\\Lenovo\\Documents\\Ivan\\Herramientas y Config\\OpenBoard-windows-x64\\bin\\openboard.exe",
+                    "mcp"
+                ],
+                "cwd": "C:\\Users\\Lenovo\\Documents\\Ivan\\Herramientas y Config\\OpenBoard-windows-x64",
+                "pool": true
+            }
+        }
+    }
+}

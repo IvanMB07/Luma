@@ -63,6 +63,12 @@ export class AuthService {
     this.lastSessionRefreshAt = Date.now();
   }
 
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post('/api/auth/password', { currentPassword, newPassword }, { withCredentials: true })
+    );
+  }
+
   async logout(): Promise<void> {
     try {
       await firstValueFrom(this.http.post('/api/auth/logout', {}, { withCredentials: true }));

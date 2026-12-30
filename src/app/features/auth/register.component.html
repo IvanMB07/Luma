@@ -4,7 +4,7 @@
       <img class="brand-orb" src="/assets/brand/luma-orb-static.webp" alt="Luma">
     </header>
     <h1 id="register-title">Empieza a guardar<br>tus momentos.</h1>
-    <p class="intro">Crea tu acceso personal a Luma.</p>
+    <p class="intro">Crea tu acceso personal a Luma. Unos minutos cada noche para cerrar el día y ordenarlo, con una mirada de la IA al final.</p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <label for="username">Nombre de usuario</label>
@@ -47,5 +47,6 @@
       </button>
     </form>
     <p class="auth-footnote">¿Ya tienes una cuenta? <a routerLink="/login">Iniciar sesión</a></p>
+    <p class="privacy-note">Tu diario es tuyo: tus revisiones se guardan en tu cuenta para tu historial y tus estadísticas, y una IA de Cloudflare las procesa para generar tu análisis. Luma no usa publicidad ni analítica.</p>
   </section>
 </main>

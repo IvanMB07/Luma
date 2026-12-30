@@ -44,7 +44,15 @@ describe("Daily review read APIs", () => {
             questionText: "¿Cómo te has sentido?",
             questionType: "choice",
             section: "daily",
-            value: "tranquilo",
+            value: "tranquilo, cansado",
+          },
+          {
+            questionId: "memory",
+            questionVersion: 1,
+            questionText: "¿Qué momento te gustaría recordar?",
+            questionType: "text",
+            section: "reflection",
+            value: "Una tarde en el parque",
           },
         ],
       }),
@@ -75,7 +83,8 @@ describe("Daily review read APIs", () => {
         {
           date: "2026-12-01",
           dayRating: 4,
-          emotion: "tranquilo",
+          emotion: "tranquilo, cansado",
+          memory: "Una tarde en el parque",
           energy: null,
           rest: null,
         },
@@ -161,5 +170,28 @@ describe("Daily review read APIs", () => {
       to: "2026-12-13",
       reviews: [],
     });
+  });
+
+  it("returns a bounded day range for trend summaries and rejects invalid ranges", async () => {
+    const cookie = await registerAccount();
+
+    const summary = await SELF.fetch(
+      "https://example.com/api/reviews/summary?date=2026-12-06&days=56",
+      { headers: { Cookie: cookie } },
+    );
+    expect(summary.status).toBe(200);
+    await expect(summary.json()).resolves.toEqual({
+      from: "2026-10-12",
+      to: "2026-12-06",
+      reviews: [],
+    });
+
+    for (const days of ["0", "57", "abc"]) {
+      const invalid = await SELF.fetch(
+        `https://example.com/api/reviews/summary?date=2026-12-06&days=${days}`,
+        { headers: { Cookie: cookie } },
+      );
+      expect(invalid.status, days).toBe(400);
+    }
   });
 });

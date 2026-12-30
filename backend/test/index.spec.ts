@@ -6,6 +6,7 @@ import {
 } from "cloudflare:test";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import worker from "../src/index";
+import { GOOD_WEEKLY_SUMMARY, seedWeeklyReviews, weeklyModelResponse, type SeedDay } from "./weekly-fixtures";
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 
@@ -284,33 +285,47 @@ describe("Manual push notification test", () => {
 	});
 });
 
+const WEEKLY_TEST_DAYS: SeedDay[] = [
+	{ date: "2026-11-10", answers: { energy: 4, rest: 5, "main-emotion": "cansado" } },
+	{ date: "2026-11-11", answers: { energy: 5, rest: 5, "main-emotion": "tranquilo" } },
+	{ date: "2026-11-12", answers: { energy: 3, rest: 5, "main-emotion": "cansado" } },
+];
+
+async function registerWeeklyUser(username: string): Promise<{ cookie: string; userId: string }> {
+	const registration = await postJson("/api/auth/register", {
+		username,
+		password: "correct horse battery staple",
+	});
+	const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+	const user = await env.luma_db.prepare("SELECT id FROM users WHERE username = ?")
+		.bind(username).first<{ id: string }>();
+	expect(user).toBeTruthy();
+	await seedWeeklyReviews(env.luma_db, user!.id, WEEKLY_TEST_DAYS);
+	return { cookie, userId: user!.id };
+}
+
 describe("Weekly AI home summary", () => {
 	beforeEach(async () => {
 		await resetUsers();
 	});
 
 	it("recovers a stale weekly generation when the summary is requested again", async () => {
-		const registration = await postJson("/api/auth/register", {
-			username: "weekly_recovery",
-			password: "correct horse battery staple",
-		});
-		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const { cookie, userId } = await registerWeeklyUser("weekly_recovery");
 		const staleAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
 		const now = new Date().toISOString();
-		const user = await env.luma_db.prepare("SELECT id FROM users WHERE username = ?")
-			.bind("weekly_recovery").first<{ id: string }>();
-		expect(user).toBeTruthy();
 
 		await env.luma_db.prepare(
 			"INSERT INTO weekly_summaries (id, user_id, week_start, week_end, context_hash, prompt_version, status, content, generated_at, requested_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'generating', NULL, NULL, ?, ?)"
-		).bind(crypto.randomUUID(), user!.id,
+		).bind(crypto.randomUUID(), userId,
 			"2026-11-09", "2026-11-15", "stale-context-hash", "weekly-home-summary-v3", now, staleAt).run();
 
+		const aiRun = vi.fn().mockResolvedValue(weeklyModelResponse(GOOD_WEEKLY_SUMMARY));
+		const testEnv = { ...env, AI: { run: aiRun } } as unknown as Env;
 		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
 			headers: { Cookie: cookie },
 		});
 		const context = createExecutionContext();
-		const response = await worker.fetch(request, env, context);
+		const response = await worker.fetch(request, testEnv, context);
 		const responseBody = await response.json() as {
 			status: string;
 			contextHash: string;
@@ -329,21 +344,20 @@ describe("Weekly AI home summary", () => {
 		await expect(status.json()).resolves.toMatchObject({
 			status: "completed",
 			isCurrent: true,
-			content: expect.any(String),
+			content: GOOD_WEEKLY_SUMMARY,
 		});
+		expect(aiRun).toHaveBeenCalledOnce();
 	});
 
 	it("persists the first weekly summary and reuses it when the data has not changed", async () => {
-		const registration = await postJson("/api/auth/register", {
-			username: "weekly",
-			password: "correct horse battery staple",
-		});
-		const cookie = registration.headers.get("Set-Cookie")!.split(";")[0];
+		const { cookie } = await registerWeeklyUser("weekly");
+		const aiRun = vi.fn().mockResolvedValue(weeklyModelResponse(GOOD_WEEKLY_SUMMARY));
+		const testEnv = { ...env, AI: { run: aiRun } } as unknown as Env;
 		const request = new IncomingRequest("http://example.com/api/reviews/weekly-summary?date=2026-11-13", {
 			headers: { Cookie: cookie },
 		});
 		const firstContext = createExecutionContext();
-		const initial = await worker.fetch(request, env, firstContext);
+		const initial = await worker.fetch(request, testEnv, firstContext);
 		await waitOnExecutionContext(firstContext);
 		expect(initial.status).toBe(200);
 
@@ -353,11 +367,12 @@ describe("Weekly AI home summary", () => {
 		});
 		expect(first.status).toBe(200);
 		const firstBody = await first.json() as {
-			status: string; content: string | null; generatedAt: string | null; isCurrent: boolean; contextHash: string;
+			status: string; content: string | null; recommendation: string | null; generatedAt: string | null; isCurrent: boolean; contextHash: string;
 		};
 		expect(firstBody).toMatchObject({
 			status: "completed",
-			content: expect.any(String),
+			content: GOOD_WEEKLY_SUMMARY,
+			recommendation: null,
 			isCurrent: true,
 		});
 
@@ -370,6 +385,7 @@ describe("Weekly AI home summary", () => {
 		};
 		expect(secondBody.content).toBe(firstBody.content);
 		expect(secondBody.generatedAt).toBe(firstBody.generatedAt);
+		expect(aiRun).toHaveBeenCalledOnce();
 
 		const status = await SELF.fetch("https://example.com/api/reviews/weekly-summary/status?date=2026-11-13&contextHash=" + firstBody.contextHash, {
 			headers: { Cookie: cookie },
@@ -380,9 +396,12 @@ describe("Weekly AI home summary", () => {
 			weekEnd: "2026-11-15",
 			status: "completed",
 			content: firstBody.content,
+			recommendation: null,
 			generatedAt: firstBody.generatedAt,
 			isCurrent: true,
 			contextHash: firstBody.contextHash,
+			daysRecorded: 3,
+			minDays: 3,
 		});
 		expect(await env.luma_db.prepare("SELECT COUNT(*) AS total FROM weekly_summaries").first<{ total: number }>()).toMatchObject({ total: 1 });
 	});

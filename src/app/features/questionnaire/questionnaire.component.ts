@@ -1,13 +1,25 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DailyAnswer } from '../../core/models/answer.model';
 import { getActiveReviewDateKey } from '../../core/utils/review-date';
-import { DailyReviewApiService, AnalysisContent, AnalysisStatus } from '../../core/services/daily-review-api.service';
-import { QuestionDefinition } from '../../core/models/question.model';
-import { COMPLEMENTARY_QUESTIONS, DAILY_QUESTIONS } from './data/questionnaire.config';
+import { getGreeting } from '../../core/utils/greeting';
+import { REVIEW_DRAFT_KEY, clearReviewDraft, hasMeaningfulReviewDraft, readReviewDraft } from '../../core/utils/review-draft';
+import {
+  DailyReviewApiService,
+  AnalysisContent,
+  AnalysisStatus,
+  ExistingDailyReview
+} from '../../core/services/daily-review-api.service';
+import { QuestionDefinition, ReviewScreenDefinition } from '../../core/models/question.model';
+import { DAILY_QUESTIONS, DAILY_SCREENS } from './data/questionnaire.config';
+import { AutoResizeDirective } from './auto-resize.directive';
 
-type Screen = 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
+type Screen = 'checking' | 'welcome' | 'questions' | 'review' | 'closing' | 'analysis';
+
+interface ScreenView extends ReviewScreenDefinition {
+  questions: QuestionDefinition[];
+}
 
 interface AnswerDraft {
   value: string | number | null;
@@ -17,16 +29,13 @@ interface AnswerDraft {
 @Component({
   selector: 'app-questionnaire',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AutoResizeDirective],
   templateUrl: './questionnaire.component.html',
   styleUrl: './questionnaire.component.scss'
 })
 export class QuestionnaireComponent {
   readonly Math = Math;
-  readonly greeting = (() => {
-    const hour = new Date().getHours();
-    return hour < 12 ? 'Buenos días' : hour < 20 ? 'Buenas tardes' : 'Buenas noches';
-  })();
+  readonly greeting = getGreeting();
   get todayLabel(): string {
     return new Intl.DateTimeFormat('es-ES', {
       day: 'numeric',
@@ -35,23 +44,29 @@ export class QuestionnaireComponent {
       timeZone: 'Europe/Madrid'
     }).format(new Date(`${getActiveReviewDateKey()}T12:00:00+01:00`));
   }
-  readonly screen = signal<Screen>('welcome');
+  readonly screen = signal<Screen>('checking');
+  readonly resumedDraft = signal(false);
   readonly isTransitioning = signal(false);
   readonly isWelcomeAnimating = signal(false);
   readonly questionTransition = signal(true);
   private questionTransitionTimer?: ReturnType<typeof setTimeout>;
   private transitionTimer?: ReturnType<typeof setTimeout>;
-  readonly includeComplementary = signal(false);
-  readonly questions = computed(() => [
-    ...DAILY_QUESTIONS,
-    ...(this.includeComplementary() ? COMPLEMENTARY_QUESTIONS : [])
-  ]);
+  readonly questions = computed(() => DAILY_QUESTIONS);
+  readonly screens = computed<ScreenView[]>(() => DAILY_SCREENS.map(screen => ({
+    ...screen,
+    questions: screen.questionIds
+      .map(id => DAILY_QUESTIONS.find(question => question.id === id))
+      .filter((question): question is QuestionDefinition => !!question)
+  })));
   readonly currentIndex = signal(0);
   readonly editingFromReview = signal(false);
   readonly answers = signal<Record<string, AnswerDraft>>({});
   readonly customEmotions = signal<string[]>([]);
-  readonly currentQuestion = computed(() => this.questions()[this.currentIndex()]);
-  readonly progress = computed(() => ((this.currentIndex() + 1) / this.questions().length) * 100);
+  readonly currentScreen = computed(() => this.screens()[this.currentIndex()]);
+  readonly currentQuestion = computed(() => this.currentScreen()?.questions[0]);
+  private static readonly TRANSITION_MS = 640;
+  readonly progress = computed(() => ((this.currentIndex() + 1) / Math.max(this.screens().length, 1)) * 100);
+  readonly progressLabel = computed(() => `${this.currentIndex() + 1} de ${this.screens().length}`);
   readonly completedCount = computed(() =>
     this.questions().filter(question => this.hasAnswer(question)).length
   );
@@ -61,6 +76,8 @@ export class QuestionnaireComponent {
     : 0
   );
   readonly customEmotion = computed(() => this.answers()['main-emotion']?.detail ?? '');
+  readonly maxEmotions = 3;
+  readonly selectedEmotions = computed(() => this.parseEmotionValues(this.answers()['main-emotion']?.value));
   readonly analysisStatus = signal<AnalysisStatus | 'idle' | 'saving'>('idle');
   readonly analysisContent = signal<AnalysisContent | null>(null);
   readonly analysisMessage = signal('');
@@ -68,19 +85,78 @@ export class QuestionnaireComponent {
   readonly historicalAnalysisId = signal<string | null>(null);
   readonly isRegeneratingAnalysis = signal(false);
   private activeReviewDate: string | null = null;
+  private draftRestored = false;
+  private checkFailed = false;
+  private readonly initialCheck: Promise<ExistingDailyReview | null>;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(private readonly reviewApi: DailyReviewApiService, private readonly router: Router, private readonly route: ActivatedRoute) {
     void this.loadCustomEmotions();
     this.restoreDraft();
     const analysisId = this.route.snapshot.queryParamMap.get('analysisId');
-    if (analysisId) void this.openHistoricalAnalysis(analysisId);
+    if (analysisId) {
+      this.initialCheck = Promise.resolve(null);
+      void this.openHistoricalAnalysis(analysisId);
+    } else {
+      this.initialCheck = this.initializeReview();
+    }
+    this.syncMobileViewport();
+  }
+
+  private async initializeReview(): Promise<ExistingDailyReview | null> {
+    try {
+      const existing = await this.reviewApi.getTodayReview(getActiveReviewDateKey());
+      if (existing) {
+        this.showExistingReview(existing);
+        return existing;
+      }
+      if (this.draftRestored) {
+        this.resumedDraft.set(true);
+        this.screen.set('questions');
+      } else {
+        this.screen.set('welcome');
+      }
+      return null;
+    } catch {
+      this.checkFailed = true;
+      this.isTransitioning.set(false);
+      this.analysisStatus.set('error');
+      this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
+      this.screen.set('analysis');
+      return null;
+    }
+  }
+
+  private showExistingReview(existing: ExistingDailyReview): void {
+    this.activeReviewDate = getActiveReviewDateKey();
+    clearReviewDraft();
+    this.existingReviewNotice.set(true);
+    this.analysisStatus.set('pending');
+    this.analysisContent.set(null);
+    this.analysisMessage.set('');
+    this.screen.set('analysis');
+    void this.waitForAnalysis(existing.analysisId);
+  }
+
+  private syncMobileViewport(): void {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const host = this.host.nativeElement;
+    const sync = () => host.style.setProperty('--luma-viewport-height', `${Math.round(viewport.height)}px`);
+    sync();
+    viewport.addEventListener('resize', sync);
+    this.destroyRef.onDestroy(() => {
+      viewport.removeEventListener('resize', sync);
+      host.style.removeProperty('--luma-viewport-height');
+    });
   }
 
   private async openHistoricalAnalysis(analysisId: string): Promise<void> {
     this.historicalAnalysisId.set(analysisId);
     this.screen.set('analysis');
     this.analysisStatus.set('saving');
-    this.analysisMessage.set('Cargando la reflexión que guardaste aquel día…');
+    this.analysisMessage.set('Cargando tu reflexión…');
     try {
       const analysis = await this.reviewApi.getAnalysis(analysisId);
       this.analysisStatus.set(analysis.status);
@@ -134,23 +210,21 @@ export class QuestionnaireComponent {
   async start(): Promise<void> {
     if (this.isTransitioning()) return;
     this.isTransitioning.set(true);
-    this.analysisMessage.set('');
-    this.existingReviewNotice.set(false);
 
     try {
       // Keep the review date stable for the whole questionnaire, even if it crosses 06:00.
-      this.activeReviewDate = getActiveReviewDateKey();
-      const existing = await this.reviewApi.getTodayReview(this.activeReviewDate);
-      if (existing) {
-        this.analysisStatus.set('pending');
-        this.analysisContent.set(null);
-        this.existingReviewNotice.set(true);
-        this.analysisMessage.set('Ya has completado la revisión de hoy. Solo puedes guardar una revisión al día; aquí puedes consultar el análisis de la que ya hiciste.');
-        this.screen.set('analysis');
-        await this.waitForAnalysis(existing.analysisId);
+      if (!this.activeReviewDate) this.activeReviewDate = getActiveReviewDateKey();
+      const existing = await this.initialCheck;
+      if (this.checkFailed) {
         this.isTransitioning.set(false);
         return;
       }
+      if (existing) {
+        this.isTransitioning.set(false);
+        return;
+      }
+      this.analysisMessage.set('');
+      this.existingReviewNotice.set(false);
 
       // Wait until the orb image is ready before starting the visual zoom.
       await this.ensureOrbReady();
@@ -160,10 +234,11 @@ export class QuestionnaireComponent {
         this.screen.set('questions');
         this.isWelcomeAnimating.set(false);
         this.isTransitioning.set(false);
-      }, 1450);
+      }, QuestionnaireComponent.TRANSITION_MS);
     } catch {
       this.isWelcomeAnimating.set(false);
       this.isTransitioning.set(false);
+      this.checkFailed = true;
       this.analysisStatus.set('error');
       this.analysisMessage.set('No hemos podido comprobar si ya existe una revisión de hoy. Comprueba tu conexión e inténtalo de nuevo.');
       this.screen.set('analysis');
@@ -174,12 +249,13 @@ export class QuestionnaireComponent {
     this.screen.set('closing');
   }
 
-  toggleComplementary(value: boolean): void {
-    this.includeComplementary.set(value);
-  }
-
   ticks(scale: { min: number; max: number }): number[] {
     return Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index);
+  }
+
+  /** Obtiene si la pregunta actual tiene un valor seleccionado */
+  hasValue(questionId: string): boolean {
+    return this.answerValue(questionId) !== null;
   }
 
   optionsFor(question: QuestionDefinition) {
@@ -203,8 +279,49 @@ export class QuestionnaireComponent {
   }
 
   setValue(question: QuestionDefinition, value: string | number): void {
-    const detail = question.id === 'main-emotion' && value !== 'otra' ? '' : this.answerDetail(question.id);
+    if (question.id === 'main-emotion') {
+      const emotion = String(value ?? '');
+      this.updateAnswer(question.id, {
+        value: emotion || null,
+        detail: emotion === 'otra' ? this.answerDetail(question.id) : ''
+      });
+      return;
+    }
+    const detail = this.answerDetail(question.id);
     this.updateAnswer(question.id, { value, detail });
+  }
+
+  toggleEmotion(question: QuestionDefinition, value: string): void {
+    const current = this.emotionValues();
+    let next: string[];
+    if (current.includes(value)) {
+      next = current.filter(item => item !== value);
+    } else {
+      if (current.length >= this.maxEmotions) return;
+      next = [...current, value];
+    }
+    this.updateAnswer(question.id, {
+      value: next.length ? next.join(', ') : null,
+      detail: next.includes('otra') ? this.answerDetail(question.id) : ''
+    });
+  }
+
+  isEmotionSelected(value: string): boolean {
+    return this.emotionValues().includes(value);
+  }
+
+  isEmotionDisabled(value: string): boolean {
+    return !this.isEmotionSelected(value) && this.emotionValues().length >= this.maxEmotions;
+  }
+
+  private parseEmotionValues(value: string | number | null | undefined): string[] {
+    // shortcut: emotions stay a comma-separated string for backend/AI compatibility; switch to an array if custom names may contain commas.
+    if (typeof value !== 'string' || !value.trim()) return [];
+    return value.split(',').map(item => item.trim()).filter(Boolean);
+  }
+
+  private emotionValues(): string[] {
+    return this.parseEmotionValues(this.answerValue('main-emotion'));
   }
 
   setDetail(question: QuestionDefinition, detail: string): void {
@@ -213,6 +330,9 @@ export class QuestionnaireComponent {
 
   isFollowUpVisible(question: QuestionDefinition): boolean {
     if (!question.followUp) return false;
+    if (question.id === 'main-emotion') {
+      return this.emotionValues().includes('otra');
+    }
     const value = this.answerValue(question.id);
     return String(value ?? '').toLowerCase() === String(question.followUp.when).toLowerCase()
       || (question.id === 'physical-activity' && (value === 'si' || value === 'algo'));
@@ -223,8 +343,9 @@ export class QuestionnaireComponent {
       this.returnToReview();
       return;
     }
+    this.resumedDraft.set(false);
     void this.saveCustomEmotionIfNeeded();
-    if (this.currentIndex() < this.questions().length - 1) {
+    if (this.currentIndex() < this.screens().length - 1) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index + 1);
         this.saveDraft();
@@ -240,13 +361,14 @@ export class QuestionnaireComponent {
       this.returnToReview();
       return;
     }
+    this.resumedDraft.set(false);
     if (this.currentIndex() > 0) {
       this.animateQuestionChange(() => {
         this.currentIndex.update(index => index - 1);
         this.saveDraft();
       });
     } else {
-      this.screen.set('welcome');
+      this.exit();
     }
   }
 
@@ -268,9 +390,23 @@ export class QuestionnaireComponent {
     this.next();
   }
 
+  exit(): void {
+    if (this.screen() === 'questions' || this.screen() === 'review' || this.screen() === 'closing') {
+      this.saveDraft();
+    }
+    void this.router.navigateByUrl('/');
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    this.exit();
+  }
+
   editAnswer(index: number): void {
     this.editingFromReview.set(true);
-    this.currentIndex.set(index);
+    this.currentIndex.set(Math.min(Math.max(index, 0), this.screens().length - 1));
     this.questionTransition.set(false);
     this.screen.set('questions');
     this.questionTransitionTimer = setTimeout(() => this.questionTransition.set(true), 40);
@@ -318,13 +454,6 @@ export class QuestionnaireComponent {
       };
       this.screen.set('analysis');
       try {
-        localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
-        localStorage.removeItem('luma:questionnaire-draft');
-      } catch {
-        // The server remains the source of truth for completed reviews.
-      }
-
-      try {
         const saved = await this.reviewApi.completeReview(
           reviewDate,
           answers.map((answer, index) => ({
@@ -333,6 +462,12 @@ export class QuestionnaireComponent {
             section: questions[index].section
           }))
         );
+        try {
+          localStorage.setItem('luma:last-completed-review', JSON.stringify(review));
+        } catch {
+          // The server remains the source of truth for completed reviews.
+        }
+        clearReviewDraft();
         await this.waitForAnalysis(saved.analysisId);
       } catch {
         this.analysisStatus.set('error');
@@ -340,23 +475,29 @@ export class QuestionnaireComponent {
       } finally {
         this.isTransitioning.set(false);
       }
-    }, 1450);
+    }, QuestionnaireComponent.TRANSITION_MS);
   }
 
   private async waitForAnalysis(analysisId: string): Promise<void> {
     for (let attempt = 0; attempt < 30; attempt++) {
-      const analysis = await this.reviewApi.getAnalysis(analysisId);
-      this.analysisStatus.set(analysis.status);
-      if (analysis.status === 'completed') {
-        this.analysisContent.set(analysis.content);
-        return;
-      }
-      if (analysis.status === 'insufficient_data') {
-        this.analysisMessage.set('Hoy has dejado pocas respuestas para elaborar una reflexión con fundamento. La revisión sí se ha guardado.');
-        return;
-      }
-      if (analysis.status === 'error') {
-        this.analysisMessage.set('La revisión se ha guardado, pero no se ha podido generar el análisis.');
+      try {
+        const analysis = await this.reviewApi.getAnalysis(analysisId);
+        this.analysisStatus.set(analysis.status);
+        if (analysis.status === 'completed') {
+          this.analysisContent.set(analysis.content);
+          return;
+        }
+        if (analysis.status === 'insufficient_data') {
+          this.analysisMessage.set('Hoy has dejado pocas respuestas para elaborar una reflexión con fundamento. La revisión sí se ha guardado.');
+          return;
+        }
+        if (analysis.status === 'error') {
+          this.analysisMessage.set('La revisión se ha guardado, pero no se ha podido generar el análisis.');
+          return;
+        }
+      } catch {
+        this.analysisStatus.set('error');
+        this.analysisMessage.set('No hemos podido cargar tu reflexión ahora mismo. Tu revisión sigue guardada.');
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 2000));
@@ -370,7 +511,6 @@ export class QuestionnaireComponent {
     this.isTransitioning.set(false);
     this.answers.set({});
     this.currentIndex.set(0);
-    this.includeComplementary.set(false);
     this.editingFromReview.set(false);
     this.existingReviewNotice.set(false);
     this.activeReviewDate = null;
@@ -383,10 +523,21 @@ export class QuestionnaireComponent {
   displayValue(question: QuestionDefinition): string {
     const value = this.answerValue(question.id);
     if (value === null || value === '') return this.answerDetail(question.id).trim() || 'Sin respuesta';
+    if (question.id === 'main-emotion') {
+      const tokens = this.emotionValues();
+      if (!tokens.length) return this.answerDetail(question.id).trim() || 'Sin respuesta';
+      const options = this.optionsFor(question);
+      return tokens.map(token => {
+        if (token === 'otra') return this.answerDetail(question.id).trim() || 'Otra';
+        const option = options.find(item => item.value === token);
+        if (option) return option.label;
+        return token.startsWith('custom:') ? token.slice('custom:'.length) : token;
+      }).join(', ');
+    }
     const option = this.optionsFor(question).find(item => item.value === value);
-    const shownValue = option?.label ?? String(value);
+    const yesNo = question.type === 'yes-no' ? ({ si: 'Sí', no: 'No' } as Record<string, string>) : undefined;
+    const shownValue = option?.label ?? yesNo?.[String(value)] ?? String(value);
     const detail = this.answerDetail(question.id);
-    if (question.id === 'main-emotion' && value === 'otra' && detail) return detail;
     return detail ? `${shownValue} · ${detail}` : shownValue;
   }
 
@@ -395,26 +546,34 @@ export class QuestionnaireComponent {
     return answer !== undefined && (answer.value !== null && answer.value !== '' || answer.detail.trim().length > 0);
   }
 
+  screenHasAnswer(screen: ScreenView): boolean {
+    return screen.questions.some(question => this.hasAnswer(question));
+  }
+
   private updateAnswer(questionId: string, answer: AnswerDraft): void {
     this.answers.update(current => ({ ...current, [questionId]: answer }));
     this.saveDraft();
   }
 
   private saveDraft(): void {
+    const draft = {
+      date: this.activeReviewDate ?? getActiveReviewDateKey(),
+      currentIndex: this.currentIndex(),
+      answers: this.answers()
+    };
+    if (!hasMeaningfulReviewDraft(draft)) {
+      clearReviewDraft();
+      return;
+    }
     try {
-      localStorage.setItem('luma:questionnaire-draft', JSON.stringify({
-        date: this.activeReviewDate ?? getActiveReviewDateKey(),
-        currentIndex: this.currentIndex(),
-        includeComplementary: this.includeComplementary(),
-        answers: this.answers()
-      }));
+      localStorage.setItem(REVIEW_DRAFT_KEY, JSON.stringify(draft));
     } catch {
       // Draft autosave is best-effort until a backend is connected.
     }
   }
 
   private async saveCustomEmotionIfNeeded(): Promise<void> {
-    if (this.currentQuestion()?.id !== 'main-emotion' || this.answerValue('main-emotion') !== 'otra') return;
+    if (!this.currentScreen()?.questionIds.includes('main-emotion') || !this.emotionValues().includes('otra')) return;
     const emotion = this.answerDetail('main-emotion').trim();
     if (!emotion || this.customEmotions().some(item => item.toLocaleLowerCase() === emotion.toLocaleLowerCase())) return;
     const updated = [...this.customEmotions(), emotion];
@@ -468,23 +627,16 @@ export class QuestionnaireComponent {
   }
 
   private restoreDraft(): void {
-    try {
-      const raw = localStorage.getItem('luma:questionnaire-draft');
-      if (!raw) return;
-      const draft = JSON.parse(raw) as {
-        date: string;
-        currentIndex: number;
-        includeComplementary: boolean;
-        answers: Record<string, AnswerDraft>;
-      };
-      if (draft.date !== getActiveReviewDateKey()) return;
-      this.activeReviewDate = draft.date;
-      this.includeComplementary.set(draft.includeComplementary);
-      this.answers.set(draft.answers ?? {});
-      this.currentIndex.set(Math.min(Math.max(draft.currentIndex ?? 0, 0), this.questions().length - 1));
-    } catch {
-      localStorage.removeItem('luma:questionnaire-draft');
+    const draft = readReviewDraft(getActiveReviewDateKey());
+    if (!draft) return;
+    if (!hasMeaningfulReviewDraft(draft)) {
+      clearReviewDraft();
+      return;
     }
+    this.activeReviewDate = draft.date;
+    this.answers.set(draft.answers);
+    this.currentIndex.set(Math.min(Math.max(draft.currentIndex, 0), this.screens().length - 1));
+    this.draftRestored = true;
   }
 
 }

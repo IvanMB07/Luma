@@ -68,6 +68,21 @@ describe('AuthService', () => {
     expect(service.user()).toEqual({ id: 'user-2', username: 'new_user' });
   });
 
+  it('changes the password with the current and new password', async () => {
+    const change = service.changePassword('current password', 'a sufficiently long password');
+    const request = http.expectOne('/api/auth/password');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      currentPassword: 'current password',
+      newPassword: 'a sufficiently long password'
+    });
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ message: 'Contraseña actualizada.' });
+
+    await change;
+  });
+
   it('clears local authentication state after logout succeeds', async () => {
     service.user.set(user);
     const logout = service.logout();

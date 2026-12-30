@@ -38,6 +38,33 @@
     @if (error()) { <p class="error-message" role="alert">{{ error() }}</p> }
   </section>
 
+  <section class="settings-card password-card">
+    <p class="eyebrow">SEGURIDAD</p>
+    <h2>Cambiar contraseña</h2>
+    <p class="settings-description">Introduce tu contraseña actual y elige una nueva de al menos 12 caracteres.</p>
+
+    <form class="password-form" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <label for="current-password">Contraseña actual</label>
+      <input id="current-password" type="password" formControlName="currentPassword"
+        autocomplete="current-password" [disabled]="passwordSubmitting()">
+
+      <label for="new-password">Contraseña nueva</label>
+      <input id="new-password" type="password" formControlName="newPassword"
+        autocomplete="new-password" placeholder="Mínimo 12 caracteres" [disabled]="passwordSubmitting()">
+
+      <label for="confirm-new-password">Repite la contraseña nueva</label>
+      <input id="confirm-new-password" type="password" formControlName="confirmPassword"
+        autocomplete="new-password" [disabled]="passwordSubmitting()">
+
+      <button type="submit" class="save-button password-submit" [disabled]="passwordSubmitting()">
+        {{ passwordSubmitting() ? 'Cambiando contraseña…' : 'Cambiar contraseña' }}
+      </button>
+
+      @if (passwordMessage()) { <p class="success-message" role="status">{{ passwordMessage() }}</p> }
+      @if (passwordError()) { <p class="error-message" role="alert">{{ passwordError() }}</p> }
+    </form>
+  </section>
+
   <button class="logout-button" type="button" (click)="logout()">Cerrar sesión</button>
 </main>
 <app-navigation />

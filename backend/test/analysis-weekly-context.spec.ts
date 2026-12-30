@@ -51,6 +51,13 @@ describe("buildWeeklySummaryContext", () => {
     ]);
     expect(context.reviews.slice(0, 4).every((answer) => answer.date === "2026-12-01")).toBe(true);
     expect(context.reviews.slice(4).every((answer) => answer.date === "2026-12-03")).toBe(true);
+    expect(context.recommendationAllowed).toBe(true);
+  });
+
+  it("marks recommendations as disallowed before Thursday", () => {
+    const context = buildWeeklySummaryContext([], "2026-11-30", "2026-12-06", "2026-12-02");
+    expect(context.recommendationAllowed).toBe(false);
+    expect(context.daysRecorded).toBe(0);
   });
 
   it("preserves answer details when the main answer is null", () => {
@@ -65,6 +72,7 @@ describe("buildWeeklySummaryContext", () => {
     expect(context.reviews).toEqual([
       {
         date: "2026-12-01",
+        weekday: "martes",
         questionKey: "learning",
         question: "¿Has aprendido algo?",
         answer: null,
@@ -115,6 +123,7 @@ describe("buildWeeklySummaryContext", () => {
     expect(context.reviews).toEqual([
       {
         date: "2026-12-01",
+        weekday: "martes",
         questionKey: "memory",
         question: "Recuerdo",
         answer: "Un momento importante",

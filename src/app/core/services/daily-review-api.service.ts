@@ -33,16 +33,22 @@ export interface ReviewSummaryEntry {
   physicalActivity: string | null;
   learning: string | null;
   goals: string | null;
+  memory?: string | null;
 }
+
+export type WeeklySummaryStatus = 'pending' | 'generating' | 'completed' | 'error' | 'insufficient_data';
 
 export interface WeeklySummaryResponse {
   weekStart: string;
   weekEnd: string;
-  status: 'pending' | 'generating' | 'completed' | 'error';
+  status: WeeklySummaryStatus;
   content: string | null;
+  recommendation?: string | null;
   generatedAt: string | null;
   isCurrent: boolean;
   contextHash: string | null;
+  daysRecorded?: number;
+  minDays?: number;
 }
 
 export interface ReviewSummaryResponse {
@@ -111,9 +117,11 @@ export class DailyReviewApiService {
     );
   }
 
-  getReviewSummary(date: string): Promise<ReviewSummaryResponse> {
+  getReviewSummary(date: string, days?: number): Promise<ReviewSummaryResponse> {
+    const params = new URLSearchParams({ date });
+    if (days !== undefined) params.set('days', String(days));
     return firstValueFrom(
-      this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?date=${encodeURIComponent(date)}`, { withCredentials: true })
+      this.http.get<ReviewSummaryResponse>(`/api/reviews/summary?${params.toString()}`, { withCredentials: true })
     );
   }
 
@@ -126,6 +134,14 @@ export class DailyReviewApiService {
     if (contextHash) params.set('contextHash', contextHash);
     return firstValueFrom(this.http.get<WeeklySummaryResponse>(
       `/api/reviews/weekly-summary/status?${params.toString()}`,
+      { withCredentials: true }
+    ));
+  }
+
+  dismissWeeklyRecommendation(date: string): Promise<{ dismissed: boolean }> {
+    return firstValueFrom(this.http.post<{ dismissed: boolean }>(
+      `/api/reviews/weekly-summary/dismiss?date=${encodeURIComponent(date)}`,
+      {},
       { withCredentials: true }
     ));
   }

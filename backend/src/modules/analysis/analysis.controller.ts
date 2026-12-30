@@ -8,6 +8,7 @@ import {
 	getReviewHistory,
 	getReviewCalendar,
 	getWeeklySummaryStatus,
+	dismissWeeklyRecommendation,
 	requestWeeklySummary,
 	recoverStaleAnalysisGeneration,
 	requestAnalysisRegeneration,
@@ -19,6 +20,16 @@ function json(body: unknown, status = 200, headers?: HeadersInit): Response {
 		status,
 		headers: { "Cache-Control": "no-store", ...headers },
 	});
+}
+
+function getWeekRange(date: string): { weekStart: string; weekEnd: string } {
+	const monday = new Date(date + "T12:00:00.000Z");
+	const day = monday.getUTCDay();
+	monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
+	const weekStart = monday.toISOString().slice(0, 10);
+	const sunday = new Date(monday);
+	sunday.setUTCDate(sunday.getUTCDate() + 6);
+	return { weekStart, weekEnd: sunday.toISOString().slice(0, 10) };
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -87,13 +98,7 @@ export async function handleAnalysisRequest(
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
 		}
-		const monday = new Date(date + "T12:00:00.000Z");
-		const day = monday.getUTCDay();
-		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
-		const weekStart = monday.toISOString().slice(0, 10);
-		const sunday = new Date(monday);
-		sunday.setUTCDate(sunday.getUTCDate() + 6);
-		const weekEnd = sunday.toISOString().slice(0, 10);
+		const { weekStart, weekEnd } = getWeekRange(date);
 		const expectedContextHash = url.searchParams.get("contextHash");
 		if (expectedContextHash !== null && !/^[a-f0-9]{64}$/.test(expectedContextHash)) {
 			return json({ error: "El contexto del resumen no es válido." }, 400, session.responseHeaders);
@@ -102,20 +107,27 @@ export async function handleAnalysisRequest(
 		return json(weeklySummary, 200, session.responseHeaders);
 	}
 
+	if (url.pathname === "/api/reviews/weekly-summary/dismiss") {
+		if (request.method !== "POST") {
+			return json({ error: "Method not allowed" }, 405, { Allow: "POST", ...session.responseHeaders });
+		}
+		const date = url.searchParams.get("date");
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const { weekStart } = getWeekRange(date);
+		const dismissed = await dismissWeeklyRecommendation(database, session.user.id, weekStart);
+		return json({ dismissed }, 200, session.responseHeaders);
+	}
+
 	if (url.pathname === "/api/reviews/weekly-summary") {
 		if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, { Allow: "GET" });
 		const date = url.searchParams.get("date");
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
 		}
-		const monday = new Date(date + "T12:00:00.000Z");
-		const day = monday.getUTCDay();
-		monday.setUTCDate(monday.getUTCDate() - ((day + 6) % 7));
-		const weekStart = monday.toISOString().slice(0, 10);
-		const sunday = new Date(monday);
-		sunday.setUTCDate(sunday.getUTCDate() + 6);
-		const weekEnd = sunday.toISOString().slice(0, 10);
-		const weeklySummary = await requestWeeklySummary(database, ai, session.user.id, weekStart, weekEnd, context);
+		const { weekStart, weekEnd } = getWeekRange(date);
+		const weeklySummary = await requestWeeklySummary(database, ai, session.user.id, weekStart, weekEnd, date, context);
 		return json(weeklySummary, 200, session.responseHeaders);
 	}
 
@@ -124,6 +136,20 @@ export async function handleAnalysisRequest(
 		const date = url.searchParams.get("date");
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
 			return json({ error: "La fecha del resumen no es válida." }, 400, session.responseHeaders);
+		}
+		const daysParam = url.searchParams.get("days");
+		if (daysParam !== null) {
+			const days = Number(daysParam);
+			if (!/^\d+$/.test(daysParam) || days < 1 || days > 56) {
+				return json({ error: "El número de días del resumen no es válido." }, 400, session.responseHeaders);
+			}
+			const to = new Date(date + "T12:00:00.000Z");
+			const from = new Date(to);
+			from.setUTCDate(from.getUTCDate() - (days - 1));
+			const fromDate = from.toISOString().slice(0, 10);
+			const toDate = to.toISOString().slice(0, 10);
+			const reviews = await getReviewSummary(database, session.user.id, fromDate, toDate);
+			return json({ from: fromDate, to: toDate, reviews }, 200, session.responseHeaders);
 		}
 		const monday = new Date(date + "T12:00:00.000Z");
 		const day = monday.getUTCDay();

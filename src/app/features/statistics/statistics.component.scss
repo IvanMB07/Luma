@@ -1,3 +1,4 @@
+@use '../../../styles/ambient-glow' as *;
 @use '../../../styles/desktop-card' as *;
 
 :host {
@@ -11,16 +12,20 @@
 .page-shell {
   width: 100%;
   max-width: 560px;
+  position: relative;
   height: 100%;
   min-height: 0;
   margin: 0 auto;
+  isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(112px, calc(92px + env(safe-area-inset-bottom)));
+  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
   background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+.page-shell::before { @include ambient-glow(); }
+.page-shell > * { position: relative; z-index: 1; }
 .page-shell::-webkit-scrollbar { display: none; }
 
 .page-header {
@@ -81,13 +86,13 @@
   justify-content: space-between;
   gap: 7px;
   padding: 12px 13px 11px;
-  border: 1px solid rgba(190, 145, 112, .19);
+  border: 1px solid rgba(255, 150, 63, .2);
   border-radius: 14px;
   background: var(--luma-card-surface-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .018);
 }
 .metric-card span {
-  color: #c9beb4;
+  color: var(--luma-text-secondary);
   font-size: 11px;
   line-height: 1.3;
 }
@@ -115,28 +120,52 @@
   gap: 12px;
   margin: 7px 0 0;
   padding: 10px 13px;
-  border: 1px solid rgba(190, 145, 112, .14);
+  border: 1px solid rgba(255, 150, 63, .15);
   border-radius: 12px;
   background: var(--luma-card-surface-alt);
 }
 .detail-card span {
   min-width: 0;
-  color: #c9beb4;
+  color: var(--luma-text-secondary);
   font-size: 11px;
   line-height: 1.35;
 }
 .detail-card strong {
   max-width: 58%;
-  color: var(--luma-text);
+  color: #f5b477;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
   text-align: right;
 }
+.metric-section > .stack-card {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-top: 7px;
+}
+.stack-card strong {
+  max-width: 100%;
+  color: var(--luma-text);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+}
+.stack-card small {
+  color: var(--luma-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.moment-card strong {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .empty-state {
+  margin: 0 0 30px;
   padding: 22px 19px;
-  border: 1px solid rgba(190, 123, 76, .2);
+  border: 1px solid rgba(255, 150, 63, .28);
   border-radius: 17px;
   background: var(--luma-card-surface);
 }
