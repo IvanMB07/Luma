@@ -8,6 +8,31 @@
       <p>Aún es pronto</p>
       <span>Llevas {{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }}. Con al menos {{ minDays }} días verás medias y tendencias calculadas sobre varios días.</span>
     </section>
+    <section class="metric-section"><h2>Emociones más frecuentes</h2>
+      @if (topEmotions().length) {
+        <p class="period-label">Sobre {{ emotionRecordedDays() }} {{ emotionRecordedDays() === 1 ? 'día' : 'días' }} con emociones registradas.</p>
+        @for (emotion of topEmotions(); track emotion.key) {
+          <article class="detail-card">
+            <span>{{ emotion.label }}</span>
+            <strong>{{ emotion.days }} de {{ emotion.recordedDays }} {{ emotion.recordedDays === 1 ? 'día' : 'días' }}</strong>
+          </article>
+        }
+      } @else {
+        <p class="period-label">Aún no hay emociones registradas.</p>
+      }
+    </section>
+    <section class="metric-section"><h2>Momentos que quisiste recordar</h2>
+      @if (savedMoments().length) {
+        @for (moment of savedMoments(); track moment.date) {
+          <article class="detail-card stack-card moment-card">
+            <span>{{ moment.dateLabel }}</span>
+            <strong>{{ moment.text }}</strong>
+          </article>
+        }
+      } @else {
+        <p class="period-label">Aún no has guardado ningún momento.</p>
+      }
+    </section>
   }
   @else {
     <p class="period-label">{{ count() }} {{ count() === 1 ? 'día registrado' : 'días registrados' }} en las últimas 8 semanas</p>

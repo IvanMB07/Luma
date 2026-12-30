@@ -13,11 +13,11 @@
 
   <section class="daily-card home-arrive" aria-live="polite">
     @if (state() === 'loading') {
-    <p class="card-label">TU DÍA, A SU RITMO</p>
+    <p class="card-label">TU DÍA, A TU RITMO</p>
     <h2>Un momento para ti.</h2>
     <p class="card-description">Estamos preparando tu espacio…</p>
     } @else if (state() === 'error') {
-    <p class="card-label">TU DÍA, A SU RITMO</p>
+    <p class="card-label">TU DÍA, A TU RITMO</p>
     <h2>No hemos podido cargar tu día.</h2>
     <p class="card-description">Comprueba tu conexión e inténtalo de nuevo.</p>
     <button class="primary-action" type="button" (click)="loadToday()">Volver a intentar <span>→</span></button>

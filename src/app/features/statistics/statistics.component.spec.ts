@@ -77,6 +77,9 @@ describe('StatisticsComponent', () => {
     expect(text).toContain('Aún es pronto');
     expect(text).toContain('1 día registrado');
     expect(text).not.toContain('/10');
+    expect(text).toContain('Emociones más frecuentes');
+    expect(text).toContain('Momentos que quisiste recordar');
+    expect(text).not.toContain('Lo que parece ir junto');
   });
 
   it('calculates averages using only recorded numeric values and shows how many days they cover', async () => {
