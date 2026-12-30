@@ -57,10 +57,13 @@
 | F1 | Día lógico, saludo y calendario alineados | Pequeña | Hecha |
 | F2 | Esfera y modo noche visual | Mediana | Hecha |
 | F3 | Revisión en 10 preguntas | Grande | Hecha y verificada en local |
-| F4 | Estado "revisión hecha", salir y editar | Mediana | Pendiente | Hecha, pendiente de prueba visual conjunta | F5 | Textos, ortografía y privacidad en la puerta | Mediana | Hecha y verificada en local |
+| F4 | Estado "revisión hecha", salir y editar | Mediana | Hecha, pendiente de prueba visual conjunta |
+| F5 | Textos, ortografía y privacidad en la puerta | Mediana | Hecha y verificada en local |
 | F6 | Cambiar contraseña en Perfil | Pequeña | Hecha |
 | F7 | IA diaria: una mirada, no un espejo | Grande | Hecha y verificada en local |
-| F8 | IA semanal y recomendaciones | Grande | Pendiente | Hecha, pendiente de prueba visual conjunta | F9 | Estadísticas que responden a algo | Grande | En curso (F9.1 y F9.2 hechas) | Hecha, pendiente de prueba visual conjunta | F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
+| F8 | IA semanal y recomendaciones | Grande | Hecha, pendiente de prueba visual conjunta |
+| F9 | Estadísticas que responden a algo | Grande | Hecha, pendiente de prueba visual conjunta |
+| F10 | Despliegue continuo al fusionar en `main` | Mediana | En curso (falta la prueba real) |
 | F11 | QA final nocturna y de accesibilidad | Pequeña | Pendiente |
 
 Estados posibles: Pendiente · En curso · En revisión · Hecha · Descartada (con motivo).
