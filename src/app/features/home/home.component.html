@@ -40,10 +40,16 @@
     <div class="analysis-preview">
       <span class="preview-label">TU REFLEXIÓN</span>
       <p>{{ analysis()?.status === 'insufficient_data' ? 'Hoy no había suficientes respuestas para elaborar una
-        reflexión.' : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p>
+        reflexión.' : analysisLoadFailed() ? 'No hemos podido cargar tu reflexión ahora mismo. Tu revisión sigue guardada.'
+        : 'Tu revisión está guardada, pero el análisis no está disponible.' }}</p>
     </div>
     <button class="primary-action" type="button" (click)="openAnalysis()">Ver mi revisión <span>→</span></button>
     }
+    } @else if (state() === 'draft') {
+    <p class="card-label">TU DÍA, A TU RITMO</p>
+    <h2>Tienes una revisión a medias.</h2>
+    <p class="card-description">Puedes seguir donde lo dejaste, sin prisa.</p>
+    <button class="primary-action" type="button" (click)="continueReview()">Seguir donde lo dejaste <span>→</span></button>
     } @else {
     <p class="card-label">TU DÍA, TU MOMENTO</p>
     <h2>¿Cómo has estado hoy?</h2>
@@ -89,4 +95,4 @@
     <a class="summary-link" routerLink="/statistics">Ver evolución <span>→</span></a>
   </section>
 </main>
-<app-navigation />
+<app-navigation [orbState]="orbState()" />

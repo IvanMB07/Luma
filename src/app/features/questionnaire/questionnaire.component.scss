@@ -1563,16 +1563,15 @@
   justify-content: space-between;
   gap: 12px;
 }
-.question-screen .exit-button {
+.exit-button {
   width: 44px;
   min-height: 44px;
-  margin: -10px -12px -6px 0;
   padding: 0;
   font-size: 24px;
   line-height: 1;
   opacity: .65;
 }
-.question-screen .exit-button:hover, .question-screen .exit-button:active { opacity: 1; }
+.exit-button:hover, .exit-button:active { opacity: 1; }
 
 /* Separador también entre el título y el primer subtítulo agrupado. */
 .question-content:has(> .question-field + .question-field) > .question-field:first-of-type {
