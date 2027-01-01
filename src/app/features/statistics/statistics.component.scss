@@ -19,7 +19,7 @@
   isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
+  padding: max(64px, calc(env(safe-area-inset-top) + 34px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
   background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
