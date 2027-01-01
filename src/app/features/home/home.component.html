@@ -1,8 +1,7 @@
 <main class="home-shell">
   <header class="home-top home-arrive">
     <div class="home-greeting">
-      <p class="eyebrow">{{ greeting }}@if (username()) {, {{ username() }}}</p>
-      <p class="home-date">{{ dateLabel }}</p>
+      <p class="eyebrow">{{ greeting }}@if (username()) {, {{ username() }}} <span class="home-date">· {{ dateLabel }}</span></p>
     </div>
   </header>
 

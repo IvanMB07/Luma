@@ -22,7 +22,7 @@
   isolation: isolate;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: max(58px, calc(env(safe-area-inset-top) + 28px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
+  padding: max(64px, calc(env(safe-area-inset-top) + 34px)) 25px max(140px, calc(120px + env(safe-area-inset-bottom)));
   background: var(--luma-bg);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -47,13 +47,13 @@
   text-transform: uppercase;
 }
 .home-date {
-  margin: 0;
   color: var(--luma-text-muted);
-  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: none;
 }
-.home-date::first-letter { text-transform: uppercase; }
 
-.welcome-copy { margin: clamp(25px, 4.2svh, 37px) 0 25px; }
+.welcome-copy { margin: 8px 0 25px; }
 .welcome-copy h1 {
   max-width: 440px;
   margin: 0;
