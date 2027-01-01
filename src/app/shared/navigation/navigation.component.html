@@ -7,11 +7,11 @@
     <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5c2.1-4.7 4.1-7 6.2-7s3.5 4 5.6 4 3.6-5.8 6.2-8"/></svg>
     <span>Estadísticas</span>
   </a>
-  <a class="nav-orb-link" [class.is-done]="orbState === 'done'" [class.is-draft]="orbState === 'draft'" routerLink="/review" [attr.aria-label]="orbLabel">
+  <a class="nav-orb-link" [class.is-done]="effectiveOrbState === 'done'" [class.is-draft]="effectiveOrbState === 'draft'" routerLink="/review" [attr.aria-label]="orbLabel">
     <img class="nav-orb-art" src="/assets/brand/luma-orb-static.webp" alt="" aria-hidden="true">
-    @if (orbState === 'done') {
+    @if (effectiveOrbState === 'done') {
     <span class="nav-orb-check" aria-hidden="true">✓</span>
-    } @else if (orbState === 'draft') {
+    } @else if (effectiveOrbState === 'draft') {
     <span class="nav-orb-dot" aria-hidden="true"></span>
     }
   </a>

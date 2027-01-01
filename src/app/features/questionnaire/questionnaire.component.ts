@@ -143,12 +143,18 @@ export class QuestionnaireComponent {
     if (typeof window === 'undefined' || !window.visualViewport) return;
     const viewport = window.visualViewport;
     const host = this.host.nativeElement;
-    const sync = () => host.style.setProperty('--luma-viewport-height', `${Math.round(viewport.height)}px`);
+    const sync = () => {
+      host.style.setProperty('--luma-viewport-height', `${Math.round(viewport.height)}px`);
+      host.style.setProperty('--luma-viewport-offset', `${Math.round(viewport.offsetTop)}px`);
+    };
     sync();
     viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
     this.destroyRef.onDestroy(() => {
       viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
       host.style.removeProperty('--luma-viewport-height');
+      host.style.removeProperty('--luma-viewport-offset');
     });
   }
 

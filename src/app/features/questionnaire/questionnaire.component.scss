@@ -1332,8 +1332,14 @@
 }
 
 /* F3.4 · Comfortable writing, keyboard-safe actions and 44px scale touch targets. */
+:host {
+  position: fixed;
+  inset: 0;
+  height: var(--luma-viewport-height, 100dvh);
+  transform: translateY(var(--luma-viewport-offset, 0px));
+}
 .app-viewport {
-  height: min(100%, var(--luma-viewport-height, 100%));
+  height: 100%;
 }
 
 /* Ajustes tras la prueba manual: círculos con aire, Omitir discreto y
