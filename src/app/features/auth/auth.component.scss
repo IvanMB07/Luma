@@ -102,7 +102,7 @@ input {
   background: rgba(21, 18, 16, .9);
   color: var(--luma-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   transition: border-color 160ms ease, background 160ms ease;
 }
 input::placeholder { color: #85796f; }
@@ -204,7 +204,7 @@ input:focus {
   .brand-orb { width: 54px; height: 54px; }
   h1 { font-size: clamp(34px, 9vw, 40px); }
   .intro { margin-bottom: 19px; font-size: 13px; }
-  input { height: 46px; font-size: 14px; }
+  input { height: 46px; font-size: 16px; }
   .submit-button { min-height: 47px; }
 }
 @media (max-height: 740px) {
