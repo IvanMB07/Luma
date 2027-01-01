@@ -68,6 +68,8 @@ html, body {
 body {
   height: 100vh;
   height: 100dvh;
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 app-root {
   display: block;
